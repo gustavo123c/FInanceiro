@@ -1,0 +1,395 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { criarClienteServidor, usuarioAtual } from "@/lib/supabase/server";
+import { chaveDuplicata, capitalizar, normalizar } from "@/lib/financas/texto";
+import { formatarData, hojeISO, FUSO } from "@/lib/financas/datas";
+import { formatarBRL } from "@/lib/financas/dinheiro";
+
+const uuid = z.uuid();
+const dataISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "data inválida");
+type Cliente = NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>["supabase"];
+
+const esquemaLancamento = z.object({
+  tipo: z.enum(["entrada", "saida", "investimento", "transferencia"]),
+  valorCentavos: z.number().int().positive("Informe um valor maior que zero").max(100_000_000_00, "Valor alto demais"),
+  data: dataISO.nullable(),
+  descricao: z.string().trim().max(120),
+  categoriaId: uuid.nullable(),
+  pessoa: z.string().trim().max(60).nullable(),
+  contaId: uuid.nullable(),
+  contaDestinoId: uuid.nullable(),
+  observacao: z.string().trim().max(500).nullable(),
+  ehPagamentoFatura: z.boolean(),
+});
+
+export type DadosLancamento = z.infer<typeof esquemaLancamento>;
+
+export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; erro: string } | { ok: false; duplicata: string };
+
+/** Endereço do site: variável de ambiente ou o próprio domínio da requisição (Vercel, celular na rede etc.). */
+async function origemDoSite(): Promise<string> {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+function revalidar() {
+  revalidatePath("/", "layout");
+}
+
+async function resolverPessoa(supabase: Cliente, nome: string | null): Promise<string | null> {
+  if (!nome) return null;
+  const norm = normalizar(nome);
+  if (!norm) return null;
+  const { data: existe } = await supabase.from("pessoas").select("id").eq("nome_normalizado", norm).maybeSingle();
+  if (existe) return existe.id;
+  const { data, error } = await supabase.from("pessoas").insert({ nome: capitalizar(nome), nome_normalizado: norm }).select("id").single();
+  if (error) throw new Error("Não foi possível salvar a pessoa.");
+  return data.id;
+}
+
+async function contaPadrao(supabase: Cliente): Promise<string | null> {
+  const { data } = await supabase.from("contas").select("id").eq("arquivada", false).order("criado_em").limit(1).maybeSingle();
+  return data?.id ?? null;
+}
+
+function horaAgora(): string {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+}
+
+async function nomeCategoria(supabase: Cliente, id: string | null) {
+  if (!id) return null;
+  const { data } = await supabase.from("categorias").select("nome").eq("id", id).maybeSingle();
+  return data?.nome ?? null;
+}
+
+/** Descrição padrão quando o usuário não escreve nenhuma. */
+function descricaoFinal(t: DadosLancamento, categoria: string | null): string {
+  if (t.descricao) return t.descricao;
+  if (t.pessoa) return capitalizar(t.pessoa);
+  if (t.tipo === "investimento") return "Investimento";
+  if (t.tipo === "transferencia") return "Transferência entre contas";
+  return categoria ?? (t.tipo === "entrada" ? "Entrada" : "Gasto");
+}
+
+async function montarLinha(supabase: Cliente, t: DadosLancamento) {
+  const categoria = t.tipo === "saida" ? await nomeCategoria(supabase, t.categoriaId) : null;
+  const descricao = descricaoFinal(t, categoria);
+  const contaId = t.contaId ?? (await contaPadrao(supabase));
+  const pessoaId = await resolverPessoa(supabase, t.tipo === "transferencia" ? null : t.pessoa);
+  return {
+    linha: {
+      tipo: t.tipo,
+      valor_centavos: t.valorCentavos,
+      data: t.data,
+      descricao,
+      descricao_normalizada: normalizar(descricao),
+      conta_id: contaId,
+      conta_destino_id: t.tipo === "transferencia" ? t.contaDestinoId : null,
+      categoria_id: t.tipo === "saida" ? t.categoriaId : null,
+      pessoa_id: pessoaId,
+      observacao: t.observacao || null,
+      eh_pagamento_fatura: t.tipo === "saida" && t.ehPagamentoFatura,
+      chave_dedup: chaveDuplicata({ data: t.data, valorCentavos: t.valorCentavos, descricao, contaId }),
+    },
+    descricao,
+  };
+}
+
+// ---------------------------------------------------------------- criar
+export async function criarLancamento(
+  entrada: DadosLancamento & { confirmarDuplicata?: boolean; categoriaSugeridaId?: string | null },
+): Promise<Resultado<{ id: string; mensagem: string }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const p = esquemaLancamento.safeParse(entrada);
+  if (!p.success) return { ok: false, erro: p.error.issues[0]?.message ?? "Dados inválidos" };
+  const t = p.data;
+  const { supabase } = u;
+  try {
+    const { linha, descricao } = await montarLinha(supabase, t);
+    if (!entrada.confirmarDuplicata) {
+      const { data: igual } = await supabase.from("transacoes").select("id").eq("chave_dedup", linha.chave_dedup).limit(1);
+      if (igual?.length) {
+        return { ok: false, duplicata: `Já existe "${descricao}" de ${formatarBRL(t.valorCentavos)} em ${formatarData(t.data)}.` };
+      }
+    }
+    const hora = t.data === hojeISO() ? horaAgora() : null;
+    const { data, error } = await supabase.from("transacoes").insert({ ...linha, hora, origem: "manual" }).select("id").single();
+    if (error) return { ok: false, erro: "Não foi possível salvar. Tente de novo." };
+
+    // Aprende: usuário trocou a categoria sugerida → próximas iguais já vêm certas.
+    if (t.tipo === "saida" && t.categoriaId && entrada.categoriaSugeridaId !== t.categoriaId && linha.descricao_normalizada) {
+      await supabase
+        .from("regras_categorizacao")
+        .upsert({ usuario_id: u.id, padrao: linha.descricao_normalizada, categoria_id: t.categoriaId, atualizado_em: new Date().toISOString() }, { onConflict: "usuario_id,padrao" });
+    }
+    revalidar();
+    const sinal = t.tipo === "entrada" ? "+" : t.tipo === "saida" ? "−" : "";
+    return { ok: true, id: data.id, mensagem: `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo` };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao salvar" };
+  }
+}
+
+// ---------------------------------------------------------------- editar
+export async function atualizarLancamento(id: string, entrada: DadosLancamento): Promise<Resultado<{ anterior: DadosLancamento }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou." };
+  const p = esquemaLancamento.safeParse(entrada);
+  if (!p.success) return { ok: false, erro: p.error.issues[0]?.message ?? "Dados inválidos" };
+  const { supabase } = u;
+  const { data: antes } = await supabase
+    .from("transacoes")
+    .select("tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, pessoa:pessoas(nome)")
+    .eq("id", uuid.parse(id))
+    .single<{ tipo: DadosLancamento["tipo"]; valor_centavos: number; data: string | null; descricao: string; categoria_id: string | null; conta_id: string | null; conta_destino_id: string | null; observacao: string | null; eh_pagamento_fatura: boolean; pessoa: { nome: string } | null }>();
+  if (!antes) return { ok: false, erro: "Lançamento não encontrado." };
+  try {
+    const { linha } = await montarLinha(supabase, p.data);
+    const { error } = await supabase.from("transacoes").update(linha).eq("id", id);
+    if (error) return { ok: false, erro: "Não foi possível salvar a edição." };
+    revalidar();
+    return {
+      ok: true,
+      anterior: {
+        tipo: antes.tipo,
+        valorCentavos: Number(antes.valor_centavos),
+        data: antes.data,
+        descricao: antes.descricao,
+        categoriaId: antes.categoria_id,
+        pessoa: antes.pessoa?.nome ?? null,
+        contaId: antes.conta_id,
+        contaDestinoId: antes.conta_destino_id,
+        observacao: antes.observacao,
+        ehPagamentoFatura: antes.eh_pagamento_fatura,
+      },
+    };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao salvar" };
+  }
+}
+
+/** Quantas outras transações com a mesma descrição estão em outra categoria. */
+export async function contarSemelhantes(id: string, categoriaId: string): Promise<{ total: number; descricao: string }> {
+  const u = await usuarioAtual();
+  if (!u) return { total: 0, descricao: "" };
+  const { data: t } = await u.supabase.from("transacoes").select("descricao, descricao_normalizada").eq("id", uuid.parse(id)).single();
+  if (!t) return { total: 0, descricao: "" };
+  const { count } = await u.supabase
+    .from("transacoes")
+    .select("id", { count: "exact", head: true })
+    .eq("tipo", "saida")
+    .eq("descricao_normalizada", t.descricao_normalizada)
+    .neq("id", id)
+    .or(`categoria_id.is.null,categoria_id.neq.${uuid.parse(categoriaId)}`);
+  return { total: count ?? 0, descricao: t.descricao };
+}
+
+/** Aplica a categoria a todas as transações com a mesma descrição e cria a regra. */
+export async function aplicarCategoriaSemelhantes(id: string, categoriaId: string) {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, alteradas: 0 };
+  const { data: t } = await u.supabase.from("transacoes").select("descricao_normalizada").eq("id", uuid.parse(id)).single();
+  if (!t) return { ok: false, alteradas: 0 };
+  const { data } = await u.supabase
+    .from("transacoes")
+    .update({ categoria_id: uuid.parse(categoriaId) })
+    .eq("tipo", "saida")
+    .eq("descricao_normalizada", t.descricao_normalizada)
+    .select("id");
+  await u.supabase
+    .from("regras_categorizacao")
+    .upsert({ usuario_id: u.id, padrao: t.descricao_normalizada, categoria_id: categoriaId, atualizado_em: new Date().toISOString() }, { onConflict: "usuario_id,padrao" });
+  revalidar();
+  return { ok: true, alteradas: data?.length ?? 0 };
+}
+
+// ---------------------------------------------------------------- excluir / desfazer
+const COLUNAS_RESTAURAVEIS =
+  "id, tipo, valor_centavos, data, hora, descricao, descricao_normalizada, conta_id, conta_destino_id, categoria_id, pessoa_id, forma_pagamento, origem, importacao_id, reembolso_de_id, eh_pagamento_fatura, recorrencia_id, chave_dedup, confianca, observacao, criado_em";
+
+export type LinhaRestauravel = Record<string, unknown>;
+
+export async function excluirLancamentos(ids: string[]): Promise<{ ok: boolean; removidas: LinhaRestauravel[] }> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, removidas: [] };
+  const lista = z.array(uuid).min(1).max(1000).parse(ids);
+  const { data, error } = await u.supabase.from("transacoes").delete().in("id", lista).select(COLUNAS_RESTAURAVEIS);
+  if (error) return { ok: false, removidas: [] };
+  revalidar();
+  return { ok: true, removidas: data ?? [] };
+}
+
+export async function restaurarLancamentos(linhas: LinhaRestauravel[]) {
+  const u = await usuarioAtual();
+  if (!u || !linhas.length) return { ok: false };
+  const permitidas = COLUNAS_RESTAURAVEIS.split(",").map((c) => c.trim());
+  const limpas = linhas.slice(0, 1000).map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => permitidas.includes(k))));
+  const { error } = await u.supabase.from("transacoes").insert(limpas);
+  revalidar();
+  return { ok: !error };
+}
+
+export async function duplicarLancamento(id: string): Promise<Resultado<{ id: string }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou." };
+  const { data: t } = await u.supabase.from("transacoes").select(COLUNAS_RESTAURAVEIS).eq("id", uuid.parse(id)).single();
+  if (!t) return { ok: false, erro: "Lançamento não encontrado." };
+  const hoje = hojeISO();
+  const { id: _id, criado_em: _c, importacao_id: _i, ...resto } = t as Record<string, unknown>;
+  void _id; void _c; void _i;
+  const nova = {
+    ...resto,
+    data: hoje,
+    hora: horaAgora(),
+    origem: "manual",
+    chave_dedup: chaveDuplicata({ data: hoje, valorCentavos: Number(t.valor_centavos), descricao: String(t.descricao), contaId: t.conta_id as string | null }),
+  };
+  const { data, error } = await u.supabase.from("transacoes").insert(nova).select("id").single();
+  if (error) return { ok: false, erro: "Não foi possível duplicar." };
+  revalidar();
+  return { ok: true, id: data.id };
+}
+
+export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string) {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false };
+  await u.supabase
+    .from("transacoes")
+    .update({ categoria_id: uuid.parse(categoriaId) })
+    .in("id", z.array(uuid).max(1000).parse(ids))
+    .eq("tipo", "saida");
+  revalidar();
+  return { ok: true };
+}
+
+export async function definirData(id: string, data: string) {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false };
+  const d = dataISO.parse(data);
+  const { data: t } = await u.supabase.from("transacoes").select("valor_centavos, descricao, conta_id").eq("id", uuid.parse(id)).single();
+  if (!t) return { ok: false };
+  await u.supabase
+    .from("transacoes")
+    .update({ data: d, chave_dedup: chaveDuplicata({ data: d, valorCentavos: Number(t.valor_centavos), descricao: t.descricao, contaId: t.conta_id }) })
+    .eq("id", id);
+  revalidar();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- busca (⌘K)
+export interface ResultadoBusca {
+  id: string;
+  descricao: string;
+  data: string | null;
+  valorCentavos: number;
+  tipo: DadosLancamento["tipo"];
+  categoria: string | null;
+}
+
+export async function buscarLancamentos(q: string): Promise<ResultadoBusca[]> {
+  const u = await usuarioAtual();
+  const termo = normalizar(q).slice(0, 60);
+  if (!u || termo.length < 2) return [];
+  const { data } = await u.supabase
+    .from("transacoes")
+    .select("id, descricao, data, valor_centavos, tipo, categoria:categorias(nome)")
+    .ilike("descricao_normalizada", `%${termo.replace(/[%_]/g, "")}%`)
+    .order("data", { ascending: false, nullsFirst: true })
+    .limit(12)
+    .returns<{ id: string; descricao: string; data: string | null; valor_centavos: number; tipo: DadosLancamento["tipo"]; categoria: { nome: string } | null }[]>();
+  return (data ?? []).map((t) => ({ id: t.id, descricao: t.descricao, data: t.data, valorCentavos: Number(t.valor_centavos), tipo: t.tipo, categoria: t.categoria?.nome ?? null }));
+}
+
+// ---------------------------------------------------------------- recorrências
+export async function lancarRecorrencia(id: string): Promise<Resultado<{ mensagem: string }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou." };
+  const { data: r } = await u.supabase
+    .from("recorrencias")
+    .select("id, descricao, tipo, valor_centavos, categoria_id, pessoa_id, conta_id, forma_pagamento, frequencia, proxima_data")
+    .eq("id", uuid.parse(id))
+    .single();
+  if (!r) return { ok: false, erro: "Recorrência não encontrada." };
+  const contaId = r.conta_id ?? (await contaPadrao(u.supabase));
+  const { error } = await u.supabase.from("transacoes").insert({
+    tipo: r.tipo,
+    valor_centavos: r.valor_centavos,
+    data: r.proxima_data,
+    descricao: r.descricao,
+    descricao_normalizada: normalizar(r.descricao),
+    categoria_id: r.categoria_id,
+    pessoa_id: r.pessoa_id,
+    conta_id: contaId,
+    forma_pagamento: r.forma_pagamento,
+    origem: "recorrencia",
+    recorrencia_id: r.id,
+    chave_dedup: chaveDuplicata({ data: r.proxima_data, valorCentavos: Number(r.valor_centavos), descricao: r.descricao, contaId }),
+  });
+  if (error) return { ok: false, erro: "Não foi possível lançar." };
+  const prox = new Date(`${r.proxima_data}T12:00:00Z`);
+  if (r.frequencia === "semanal") prox.setUTCDate(prox.getUTCDate() + 7);
+  else if (r.frequencia === "anual") prox.setUTCFullYear(prox.getUTCFullYear() + 1);
+  else prox.setUTCMonth(prox.getUTCMonth() + 1);
+  await u.supabase.from("recorrencias").update({ proxima_data: prox.toISOString().slice(0, 10) }).eq("id", r.id);
+  revalidar();
+  return { ok: true, mensagem: `${r.descricao} lançado` };
+}
+
+// ---------------------------------------------------------------- conta e sessão
+export async function salvarModoCartao(modo: "por_compra" | "so_fatura") {
+  const u = await usuarioAtual();
+  if (!u) return;
+  await u.supabase.from("usuarios").update({ modo_cartao: z.enum(["por_compra", "so_fatura"]).parse(modo) }).eq("id", u.id);
+  revalidar();
+}
+
+export async function concluirOnboarding(entrada: { modo: "por_compra" | "so_fatura"; remover: string[] }) {
+  const u = await usuarioAtual();
+  if (!u) redirect("/entrar");
+  const modo = z.enum(["por_compra", "so_fatura"]).parse(entrada.modo);
+  const remover = z.array(uuid).parse(entrada.remover);
+  if (remover.length) await u.supabase.from("categorias").update({ arquivada: true }).in("id", remover);
+  await u.supabase.from("usuarios").update({ modo_cartao: modo, onboarding_ok: true }).eq("id", u.id);
+  redirect("/?novo=1");
+}
+
+export async function enviarLinkMagico(_: unknown, form: FormData): Promise<{ ok: boolean; mensagem: string }> {
+  const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
+  if (!email.success) return { ok: false, mensagem: "Digite um e-mail válido." };
+  const supabase = await criarClienteServidor();
+  const origem = await origemDoSite();
+  const { error } = await supabase.auth.signInWithOtp({ email: email.data, options: { emailRedirectTo: `${origem}/auth/callback` } });
+  if (error) return { ok: false, mensagem: "Não foi possível enviar o link agora. Tente em alguns minutos." };
+  return { ok: true, mensagem: `Enviamos um link para ${email.data}. Abra o e-mail e toque no link para entrar.` };
+}
+
+export async function entrarComGoogle() {
+  const supabase = await criarClienteServidor();
+  const origem = await origemDoSite();
+  const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${origem}/auth/callback` } });
+  if (error || !data.url) redirect("/entrar?erro=google");
+  redirect(data.url);
+}
+
+export async function sair() {
+  const supabase = await criarClienteServidor();
+  await supabase.auth.signOut();
+  redirect("/entrar");
+}
+
+export async function excluirMinhaConta() {
+  const u = await usuarioAtual();
+  if (!u) redirect("/entrar");
+  const { error } = await u.supabase.rpc("excluir_minha_conta");
+  if (error) throw new Error("Não foi possível excluir a conta.");
+  await u.supabase.auth.signOut();
+  redirect("/entrar?excluida=1");
+}

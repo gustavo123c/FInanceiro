@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { FileSpreadsheet, Sparkles } from "lucide-react";
+import { Folha } from "@/components/ui/Folha";
+import { criarLancamento, excluirLancamentos } from "@/app/acoes";
+import { hojeISO } from "@/lib/financas/datas";
+import { sugerirCategoria } from "@/lib/financas/categorias";
+import { interpretarTexto } from "@/lib/financas/texto-livre";
+import { normalizar } from "@/lib/financas/texto";
+import type { TipoMovimento } from "@/lib/financas/tipos";
+import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
+import { useApp } from "./contexto";
+
+export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: boolean; tipoInicial: TipoMovimento; onFechar: () => void }) {
+  const { dados, toast, destacar } = useApp();
+  const hoje = hojeISO();
+  const [estado, setEstado] = useState<EstadoLancamento>(() => estadoVazio(dados, tipoInicial, hoje));
+  const [sugeridaId, setSugeridaId] = useState<string | null>(null);
+  const [rapido, setRapido] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [duplicata, setDuplicata] = useState<string | null>(null);
+  const [salvando, iniciar] = useTransition();
+  const [chave, setChave] = useState(0); // remonta o campo de valor para focar de novo
+  const outroRef = useRef(false);
+
+  useEffect(() => {
+    if (aberta) {
+      setEstado(estadoVazio(dados, tipoInicial, hojeISO()));
+      setRapido("");
+      setErro(null);
+      setDuplicata(null);
+      setSugeridaId(null);
+      setChave((k) => k + 1);
+    }
+    // Só ao abrir: os dados mudam a cada salvamento e não devem limpar o formulário.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberta, tipoInicial]);
+
+  const idCategoria = (nome: string | null) =>
+    nome ? dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null : null;
+
+  function mudar(p: Partial<EstadoLancamento>) {
+    setErro(null);
+    setDuplicata(null);
+    setEstado((e) => {
+      const novo = { ...e, ...p };
+      if (p.descricao !== undefined && !novo.categoriaManual && novo.tipo === "saida") {
+        const id = idCategoria(sugerirCategoria(p.descricao, dados.regras));
+        novo.categoriaId = id;
+        setSugeridaId(id);
+      }
+      return novo;
+    });
+  }
+
+  function aplicarTextoRapido() {
+    const r = interpretarTexto(rapido, hoje, dados.regras);
+    if (!r) return;
+    const catId = idCategoria(r.categoria);
+    setSugeridaId(catId);
+    setEstado((e) => ({
+      ...e,
+      tipo: r.tipo,
+      valorCentavos: r.valorCentavos ?? e.valorCentavos,
+      data: r.data,
+      descricao: r.descricao,
+      categoriaId: catId,
+      categoriaManual: false,
+      pessoa: r.pessoa ?? "",
+    }));
+    setRapido("");
+  }
+
+  function salvar(confirmarDuplicata = false) {
+    if (estado.valorCentavos <= 0) {
+      setErro("Digite o valor.");
+      return;
+    }
+    if (estado.tipo === "transferencia" && !estado.contaDestinoId) {
+      setErro("Escolha a conta de destino.");
+      return;
+    }
+    const outro = outroRef.current;
+    iniciar(async () => {
+      const r = await criarLancamento({ ...paraEnvio(estado, dados), confirmarDuplicata, categoriaSugeridaId: sugeridaId });
+      if (!r.ok) {
+        if ("duplicata" in r) setDuplicata(r.duplicata);
+        else setErro(r.erro);
+        return;
+      }
+      destacar(r.id);
+      toast({
+        mensagem: r.mensagem,
+        acao: {
+          rotulo: "Desfazer",
+          executar: async () => {
+            await excluirLancamentos([r.id]);
+          },
+        },
+      });
+      if (outro) {
+        setEstado((e) => ({ ...estadoVazio(dados, e.tipo, hoje), data: e.data, contaId: e.contaId }));
+        setSugeridaId(null);
+        setChave((k) => k + 1);
+      } else {
+        onFechar();
+      }
+    });
+  }
+
+  return (
+    <Folha
+      aberta={aberta}
+      onFechar={onFechar}
+      titulo="Novo lançamento"
+      rodape={
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="submit"
+            form="form-adicionar"
+            onClick={() => (outroRef.current = true)}
+            disabled={salvando}
+            className="btn btn-secundario"
+          >
+            Salvar e adicionar outro
+          </button>
+          <button type="submit" form="form-adicionar" onClick={() => (outroRef.current = false)} disabled={salvando} className="btn btn-primario min-w-24">
+            {salvando ? "Salvando…" : "Salvar"}
+          </button>
+        </div>
+      }
+    >
+      <form
+        id="form-adicionar"
+        className="space-y-5 px-5 pt-2 pb-5 md:px-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          salvar();
+        }}
+      >
+        <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar({ tipo })} />
+        <CampoValor key={chave} valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} autoFoco />
+
+        <div className="flex items-center gap-2 rounded-xl bg-superficie-2 px-3">
+          <Sparkles className="size-4 shrink-0 text-marca" aria-hidden />
+          <label htmlFor="texto-rapido" className="sr-only">Escrever rápido</label>
+          <input
+            id="texto-rapido"
+            value={rapido}
+            onChange={(e) => setRapido(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                aplicarTextoRapido();
+              }
+            }}
+            onBlur={() => rapido && aplicarTextoRapido()}
+            placeholder='Ou escreva: "uber 23,50 ontem"'
+            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-texto-3"
+            autoComplete="off"
+          />
+          {rapido && (
+            <button type="button" onClick={aplicarTextoRapido} className="btn btn-sm btn-fantasma text-marca">Preencher</button>
+          )}
+        </div>
+
+        <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
+
+        {erro && <p role="alert" className="text-sm text-perigo">{erro}</p>}
+        {duplicata && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-alerta-suave p-3 text-sm">
+            <span className="min-w-0 flex-1">{duplicata}</span>
+            <button type="button" className="btn btn-sm btn-secundario" onClick={() => salvar(true)}>Salvar mesmo assim</button>
+          </div>
+        )}
+
+        <Link href="/adicionar/planilha" onClick={onFechar} className="flex items-center gap-2 text-sm text-texto-2 hover:text-texto">
+          <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
+        </Link>
+      </form>
+    </Folha>
+  );
+}

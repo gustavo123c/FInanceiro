@@ -1,0 +1,182 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Copy, Pencil, Trash2 } from "lucide-react";
+import type { TransacaoVista } from "@/lib/tipos-app";
+import type { ModoCartao } from "@/lib/financas/tipos";
+import { contaComoSaida } from "@/lib/financas/calculos";
+import { rotuloDiaLongo } from "@/lib/financas/periodo";
+import { IconeCategoria } from "@/components/Icone";
+import { ValorLiquido, ValorTransacao } from "@/components/ui/Valor";
+import { useApp } from "@/components/app/contexto";
+
+/** Efeito no saldo do dia: entradas somam; gastos e investimentos subtraem; transferências não mexem. */
+export function efeitoNoSaldo(t: TransacaoVista, modo: ModoCartao): number {
+  if (t.tipo === "entrada") return t.valorCentavos;
+  if (t.tipo === "investimento") return -t.valorCentavos;
+  if (t.tipo === "saida" && contaComoSaida(t, modo)) return -t.valorCentavos;
+  return 0;
+}
+
+export function agruparPorDia(ts: TransacaoVista[]) {
+  const grupos: { dia: string | null; itens: TransacaoVista[] }[] = [];
+  for (const t of ts) {
+    const g = grupos[grupos.length - 1];
+    if (g && g.dia === t.data) g.itens.push(t);
+    else grupos.push({ dia: t.data, itens: [t] });
+  }
+  return grupos;
+}
+
+const COR_TIPO: Record<string, string> = {
+  entrada: "var(--entrada)",
+  investimento: "var(--invest)",
+  transferencia: "var(--texto-3)",
+};
+
+function Linha({
+  t,
+  modo,
+  selecao,
+  deslizar,
+}: {
+  t: TransacaoVista;
+  modo: ModoCartao;
+  selecao?: { marcada: boolean; alternar: (id: string, intervalo: boolean) => void };
+  deslizar?: boolean;
+}) {
+  const { abrirEdicao, excluir, duplicar, destacado } = useApp();
+  const [dx, setDx] = useState(0);
+  const inicio = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
+  const cor = t.tipo === "saida" ? t.categoriaCor ?? "var(--texto-3)" : COR_TIPO[t.tipo];
+  const faturaIgnorada = t.tipo === "saida" && !contaComoSaida(t, modo);
+  const meta = [
+    t.tipo === "saida" ? t.categoria ?? "Sem categoria" : t.tipo === "entrada" ? "Entrada" : t.tipo === "investimento" ? "Investimento" : "Transferência",
+    t.pessoa,
+    t.hora,
+    t.contaNome,
+  ].filter(Boolean);
+
+  const toque = deslizar
+    ? {
+        onTouchStart: (e: React.TouchEvent) => {
+          inicio.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, horizontal: null };
+        },
+        onTouchMove: (e: React.TouchEvent) => {
+          const s = inicio.current;
+          if (!s) return;
+          const mx = e.touches[0].clientX - s.x;
+          const my = e.touches[0].clientY - s.y;
+          if (s.horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s.horizontal = Math.abs(mx) > Math.abs(my);
+          if (s.horizontal) setDx(Math.max(-120, Math.min(120, mx)));
+        },
+        onTouchEnd: () => {
+          if (dx <= -90) void excluir([t.id]);
+          else if (dx >= 90) abrirEdicao(t);
+          setDx(0);
+          inicio.current = null;
+        },
+      }
+    : {};
+
+  return (
+    <li className="relative overflow-hidden rounded-xl">
+      {deslizar && dx !== 0 && (
+        <div aria-hidden className="absolute inset-0 flex items-center justify-between px-5 text-sm font-medium">
+          <span className="flex items-center gap-2 text-marca"><Pencil className="size-4" /> Editar</span>
+          <span className="flex items-center gap-2 text-perigo">Excluir <Trash2 className="size-4" /></span>
+        </div>
+      )}
+      <div
+        {...toque}
+        style={dx ? { transform: `translateX(${dx}px)` } : undefined}
+        className={`linha relative flex items-center gap-3 rounded-xl bg-fundo px-2 transition-[background-color] duration-150 hover:bg-superficie-2 md:px-3 ${
+          destacado === t.id ? "recem-criado" : ""
+        } ${selecao?.marcada ? "bg-marca-suave hover:bg-marca-suave" : ""}`}
+      >
+        {selecao && (
+          <input
+            type="checkbox"
+            checked={selecao.marcada}
+            onChange={() => {}}
+            onClick={(e) => selecao.alternar(t.id, e.shiftKey)}
+            aria-label={`Selecionar ${t.descricao}`}
+            className="size-4 shrink-0 cursor-pointer accent-[var(--marca)]"
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => abrirEdicao(t)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          style={{ paddingBlock: "var(--linha-py)" }}
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${cor} 16%, transparent)`, color: cor }}>
+            <IconeCategoria nome={t.categoriaIcone} tipo={t.tipo} className="size-[17px]" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14px] font-medium">{t.descricao}</span>
+            <span className="block truncate text-[12px] text-texto-3">
+              {meta.join(" · ")}
+              {faturaIgnorada && " · não entra no total (modo por compra)"}
+            </span>
+          </span>
+          <ValorTransacao tipo={t.tipo} centavos={t.valorCentavos} className={`text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`} />
+        </button>
+        <div className="linha-acoes hidden shrink-0 items-center md:flex">
+          <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Editar" data-dica="Editar" onClick={() => abrirEdicao(t)}>
+            <Pencil className="size-4" />
+          </button>
+          <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Duplicar" data-dica="Duplicar" onClick={() => void duplicar(t.id)}>
+            <Copy className="size-4" />
+          </button>
+          <button type="button" className="btn btn-fantasma btn-icone size-8 hover:text-perigo" aria-label="Excluir" data-dica="Excluir" onClick={() => void excluir([t.id])}>
+            <Trash2 className="size-4" />
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export function ListaTransacoes({
+  transacoes,
+  hoje,
+  modo,
+  selecionadas,
+  alternar,
+  deslizar,
+}: {
+  transacoes: TransacaoVista[];
+  hoje: string;
+  modo: ModoCartao;
+  selecionadas?: Set<string>;
+  alternar?: (id: string, intervalo: boolean) => void;
+  deslizar?: boolean;
+}) {
+  return (
+    <div className="space-y-4">
+      {agruparPorDia(transacoes).map((g) => {
+        const liquido = g.itens.reduce((s, t) => s + efeitoNoSaldo(t, modo), 0);
+        return (
+          <section key={g.dia ?? "sem-data"} aria-label={rotuloDiaLongo(g.dia, hoje)}>
+            <header className="flex items-baseline justify-between px-2 pb-1 md:px-3">
+              <h3 className="text-[13px] font-semibold text-texto-2">{rotuloDiaLongo(g.dia, hoje)}</h3>
+              {g.dia ? <ValorLiquido centavos={liquido} className="text-[12px]" /> : <span className="text-[12px] text-texto-3">fora dos totais</span>}
+            </header>
+            <ul>
+              {g.itens.map((t) => (
+                <Linha
+                  key={t.id}
+                  t={t}
+                  modo={modo}
+                  deslizar={deslizar}
+                  selecao={selecionadas && alternar ? { marcada: selecionadas.has(t.id), alternar } : undefined}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

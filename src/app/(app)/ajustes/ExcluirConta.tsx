@@ -1,0 +1,49 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Trash2 } from "lucide-react";
+import { excluirMinhaConta } from "@/app/acoes";
+import { Folha } from "@/components/ui/Folha";
+
+export function ExcluirConta() {
+  const [aberto, setAberto] = useState(false);
+  const [confirmacao, setConfirmacao] = useState("");
+  const [excluindo, iniciar] = useTransition();
+
+  return (
+    <>
+      <button type="button" onClick={() => setAberto(true)} className="btn btn-perigo">
+        <Trash2 className="size-4" aria-hidden /> Excluir minha conta
+      </button>
+      <Folha
+        aberta={aberto}
+        onFechar={() => setAberto(false)}
+        titulo="Excluir conta"
+        rodape={
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-secundario" onClick={() => setAberto(false)}>Cancelar</button>
+            <button
+              type="button"
+              className="btn bg-perigo text-white hover:opacity-90"
+              disabled={confirmacao.trim() !== "EXCLUIR" || excluindo}
+              onClick={() => iniciar(() => excluirMinhaConta())}
+            >
+              {excluindo ? "Excluindo…" : "Excluir tudo para sempre"}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4 px-5 pb-5 md:px-6">
+          <p className="text-[14px] text-texto-2">
+            Isso apaga <b className="text-texto">para sempre</b> sua conta, lançamentos, categorias, pessoas, metas e arquivos importados. Não dá para desfazer.
+            Se quiser guardar uma cópia, exporte seus dados antes.
+          </p>
+          <label className="block">
+            <span className="rotulo">Digite <b className="text-texto">EXCLUIR</b> para confirmar</span>
+            <input className="campo mt-1" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} autoComplete="off" />
+          </label>
+        </div>
+      </Folha>
+    </>
+  );
+}

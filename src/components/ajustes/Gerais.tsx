@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Download, FileSpreadsheet, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { sair } from "@/app/acoes";
+import { exportarTudo, salvarCartao, salvarNome } from "@/app/acoes-ajustes";
+import type { ModoCartao } from "@/lib/financas/tipos";
+import { aplicarDensidade, aplicarTema, alternarPrivado, lerDensidade, lerTema, type Densidade, type Tema } from "@/lib/preferencias";
+import { baixar, paraCSV, paraXLSX } from "@/lib/exportar";
+import { hojeISO } from "@/lib/financas/datas";
+import { SeletorModoCartao } from "@/app/(app)/ajustes/ModoCartao";
+import { ExcluirConta } from "@/app/(app)/ajustes/ExcluirConta";
+import { useApp } from "@/components/app/contexto";
+import { OPCOES_DIA, Secao, useAcao } from "./comum";
+
+export function SecaoConta() {
+  const { dados } = useApp();
+  const [nome, setNome] = useState(dados.perfil.nome ?? "");
+  const { pendente, rodar } = useAcao();
+  return (
+    <Secao id="conta" titulo="Conta" descricao="Seus dados de acesso.">
+      <form
+        className="grid gap-4 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          rodar(() => salvarNome(nome), "Nome salvo");
+        }}
+      >
+        <label className="block">
+          <span className="rotulo">Como quer ser chamado</span>
+          <div className="mt-1 flex gap-2">
+            <input className="campo" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} placeholder="Seu nome" />
+            <button className="btn btn-secundario" disabled={pendente || nome === (dados.perfil.nome ?? "")}>Salvar</button>
+          </div>
+        </label>
+        <div>
+          <span className="rotulo">E-mail</span>
+          <p className="mt-1 flex h-10 items-center truncate text-[14px]">{dados.email}</p>
+        </div>
+      </form>
+      <form action={sair} className="mt-4">
+        <button className="btn btn-secundario">
+          <LogOut className="size-4" aria-hidden /> Sair
+        </button>
+      </form>
+    </Secao>
+  );
+}
+
+export function SecaoCartao() {
+  const { dados } = useApp();
+  const p = dados.perfil;
+  const [modo, setModo] = useState<ModoCartao>(p.modo_cartao);
+  const [fech, setFech] = useState<number | null>(p.cartao_dia_fechamento);
+  const [venc, setVenc] = useState<number | null>(p.cartao_dia_vencimento);
+  const { pendente, rodar } = useAcao();
+  const mudou = modo !== p.modo_cartao || fech !== p.cartao_dia_fechamento || venc !== p.cartao_dia_vencimento;
+  return (
+    <Secao id="cartao" titulo="Cartão de crédito" descricao="Como o cartão entra nos seus gastos. Isso evita contar a mesma compra duas vezes.">
+      <SeletorModoCartao nome="modo-cartao" valor={modo} aoMudar={setModo} />
+      <div className="mt-4 flex flex-wrap items-end gap-4">
+        {(
+          [
+            ["Fecha no dia", fech, setFech],
+            ["Vence no dia", venc, setVenc],
+          ] as const
+        ).map(([rotulo, v, set]) => (
+          <label key={rotulo} className="block">
+            <span className="rotulo">{rotulo}</span>
+            <select className="campo mt-1 w-36" value={v ?? ""} onChange={(e) => set(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">Não informar</option>
+              {OPCOES_DIA.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </label>
+        ))}
+        <button
+          type="button"
+          className="btn btn-primario"
+          disabled={!mudou || pendente}
+          onClick={() => rodar(() => salvarCartao({ modo, fechamento: fech, vencimento: venc }), "Cartão atualizado. Os totais já foram recalculados.")}
+        >
+          Salvar
+        </button>
+      </div>
+      <p className="mt-2 text-[12px] text-texto-3">Com o vencimento, a fatura aparece em “O que vence nos próximos dias” no Início.</p>
+    </Secao>
+  );
+}
+
+export function SecaoAparencia() {
+  const [tema, setTema] = useState<Tema>("sistema");
+  const [dens, setDens] = useState<Densidade>("confortavel");
+  const [privado, setPrivado] = useState(false);
+  useEffect(() => {
+    setTema(lerTema());
+    setDens(lerDensidade());
+    const ler = () => setPrivado(document.documentElement.dataset.privado === "1");
+    ler();
+    window.addEventListener("privado", ler);
+    return () => window.removeEventListener("privado", ler);
+  }, []);
+  const TEMAS: { v: Tema; r: string; I: typeof Sun }[] = [
+    { v: "sistema", r: "Automático", I: Monitor },
+    { v: "claro", r: "Claro", I: Sun },
+    { v: "escuro", r: "Escuro", I: Moon },
+  ];
+  return (
+    <Secao id="aparencia" titulo="Aparência" descricao="Fica salvo neste navegador.">
+      <div className="space-y-5">
+        <div>
+          <span className="rotulo">Tema</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {TEMAS.map(({ v, r, I }) => (
+              <button key={v} type="button" className="chip" aria-pressed={tema === v} onClick={() => { setTema(v); aplicarTema(v); }}>
+                <I className="size-4" aria-hidden /> {r}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <span className="rotulo">Densidade da lista</span>
+          <div className="mt-2 flex gap-2">
+            {(
+              [
+                ["confortavel", "Confortável"],
+                ["compacta", "Compacta"],
+              ] as const
+            ).map(([v, r]) => (
+              <button key={v} type="button" className="chip" aria-pressed={dens === v} onClick={() => { setDens(v); aplicarDensidade(v); }}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <span>
+            <span className="block text-[14px] font-medium">Esconder valores</span>
+            <span className="block text-[13px] text-texto-2">Borra os números para usar em público. Atalho: <kbd>⇧H</kbd></span>
+          </span>
+          <input type="checkbox" role="switch" className="size-5 accent-[var(--marca)]" checked={privado} onChange={() => setPrivado(alternarPrivado())} />
+        </label>
+      </div>
+    </Secao>
+  );
+}
+
+export function SecaoDados() {
+  const { toast } = useApp();
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  async function exportar(formato: "csv" | "xlsx") {
+    setOcupado(formato);
+    try {
+      const ts = await exportarTudo();
+      const nome = `meus-gastos-${hojeISO()}.${formato}`;
+      if (formato === "csv") baixar(nome, paraCSV(ts));
+      else baixar(nome, await paraXLSX(ts));
+      toast({ mensagem: `${ts.length} lançamentos exportados` });
+    } catch {
+      toast({ mensagem: "Não foi possível exportar.", tipo: "erro" });
+    } finally {
+      setOcupado(null);
+    }
+  }
+  return (
+    <Secao id="dados" titulo="Seus dados" descricao="Leve tudo com você quando quiser, ou traga de outro lugar.">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-secundario" disabled={!!ocupado} onClick={() => exportar("csv")}>
+          <Download className="size-4" aria-hidden /> {ocupado === "csv" ? "Exportando…" : "Exportar CSV"}
+        </button>
+        <button type="button" className="btn btn-secundario" disabled={!!ocupado} onClick={() => exportar("xlsx")}>
+          <Download className="size-4" aria-hidden /> {ocupado === "xlsx" ? "Exportando…" : "Exportar Excel"}
+        </button>
+        <Link href="/adicionar/planilha" className="btn btn-secundario">
+          <FileSpreadsheet className="size-4" aria-hidden /> Importar CSV, Excel ou OFX
+        </Link>
+      </div>
+    </Secao>
+  );
+}
+
+export function SecaoPerigo() {
+  return (
+    <Secao id="perigo" titulo="Zona de perigo" descricao="Apaga sua conta e todos os dados deste site, conforme a LGPD.">
+      <ExcluirConta />
+    </Secao>
+  );
+}

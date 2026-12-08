@@ -1,0 +1,231 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Lightbulb } from "lucide-react";
+import { exigirUsuario, transacoesDoPeriodo } from "@/lib/dados";
+import { calcularResumo, filtrarPeriodo, totaisPorPessoa } from "@/lib/financas/calculos";
+import { compararCategorias, gastoPorDia, gerarInsights, resumoPorMes, taxaDeEconomia } from "@/lib/financas/analise";
+import { hojeISO } from "@/lib/financas/datas";
+import { formatarBRL, variacaoPercentual } from "@/lib/financas/dinheiro";
+import { PERIODOS, deslocarMes, intervaloAnterior, intervaloDoPeriodo, mesSelecionado, nomeMes, rotuloMes, type Periodo } from "@/lib/financas/periodo";
+import type { TransacaoVista } from "@/lib/tipos-app";
+import { EsqueletoPagina } from "@/components/Esqueleto";
+import { GraficoMensal } from "@/components/graficos/GraficoMensal";
+import { Calendario } from "@/components/graficos/Calendario";
+
+export const metadata: Metadata = { title: "Resumo" };
+
+const ehPeriodo = (v: unknown): v is Periodo => PERIODOS.some((p) => p.valor === v);
+const pct = (f: number) => `${Math.round(f * 100)}%`;
+const dataBR = (iso: string) => iso.split("-").reverse().join("/");
+
+function Variacao({ atual, anterior, rotulo, bomSubir }: { atual: number; anterior: number; rotulo: string; bomSubir?: boolean }) {
+  const v = variacaoPercentual(atual, anterior);
+  if (v === null) return <p className="mt-1 text-[12px] text-texto-3">Sem dados de {rotulo}</p>;
+  const cor = v === 0 ? "text-texto-3" : bomSubir && v > 0 ? "text-entrada" : "text-texto-2";
+  return (
+    <p className={`mt-1 text-[12px] ${cor}`}>
+      <span aria-hidden>{v > 0 ? "▲" : v < 0 ? "▼" : "="}</span> <span className="tabular">{Math.abs(v)}%</span> vs. {rotulo}
+    </p>
+  );
+}
+
+async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["searchParams"] }) {
+  const { supabase, perfil } = await exigirUsuario();
+  const hoje = hojeISO();
+  const sp = await searchParams;
+  const mes = mesSelecionado(sp.mes, hoje);
+  const periodo: Periodo = ehPeriodo(sp.periodo) ? sp.periodo : "mes";
+  const de = typeof sp.de === "string" ? sp.de : undefined;
+  const ate = typeof sp.ate === "string" ? sp.ate : undefined;
+  const modo = perfil.modo_cartao;
+
+  const atual = intervaloDoPeriodo(periodo, mes, de, ate);
+  const anterior = intervaloAnterior(atual);
+  const mesesBarras = atual.meses.length >= 6 ? atual.meses.slice(-12) : Array.from({ length: 6 }, (_, i) => deslocarMes(atual.meses[atual.meses.length - 1], i - 5));
+  const inicioBusca = [anterior.inicio, `${mesesBarras[0]}-01`].sort()[0];
+  const todas = await transacoesDoPeriodo(supabase, inicioBusca, atual.fim);
+  const doAtual = filtrarPeriodo(todas, atual.inicio, atual.fim) as TransacaoVista[];
+  const doAnterior = filtrarPeriodo(todas, anterior.inicio, anterior.fim) as TransacaoVista[];
+
+  const r = calcularResumo(doAtual, modo);
+  const ra = calcularResumo(doAnterior, modo);
+  const taxa = taxaDeEconomia(r);
+  const taxaAnt = taxaDeEconomia(ra);
+  const rotuloAnt = periodo === "mes" ? nomeMes(anterior.meses[0]) : "o período anterior";
+  const categorias = compararCategorias(r, ra);
+  const cores = new Map(todas.filter((t) => t.categoria).map((t) => [t.categoria!, t.categoriaCor ?? "var(--texto-3)"]));
+  const pessoas = totaisPorPessoa(doAtual).slice(0, 6);
+  const insights = gerarInsights(doAtual, doAnterior, modo, rotuloAnt);
+  const mensal = resumoPorMes(todas, mesesBarras, modo);
+  const maxCat = Math.max(1, ...categorias.map((c) => c.total));
+
+  const dias = atual.meses.flatMap((m) => {
+    const g = gastoPorDia(doAtual, m, modo);
+    return g.map((gasto, i) => ({ data: `${m}-${String(i + 1).padStart(2, "0")}`, gasto }));
+  }).filter((d) => d.data >= atual.inicio && d.data <= atual.fim);
+
+  const tituloPeriodo =
+    periodo === "mes" ? rotuloMes(mes) : periodo === "personalizado" && atual.inicio === de ? `${dataBR(atual.inicio)} a ${dataBR(atual.fim)}` : `${rotuloMes(atual.meses[0])} a ${rotuloMes(atual.meses[atual.meses.length - 1])}`;
+  const link = (p: Periodo) => {
+    const q = new URLSearchParams();
+    if (typeof sp.mes === "string") q.set("mes", sp.mes);
+    if (p !== "mes") q.set("periodo", p);
+    const s = q.toString();
+    return `/resumo${s ? `?${s}` : ""}`;
+  };
+  const paramMes = typeof sp.mes === "string" ? `mes=${sp.mes}&` : "";
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-tight md:text-[32px]">Resumo</h1>
+          <p className="text-[13px] text-texto-2">{tituloPeriodo}</p>
+        </div>
+        <nav aria-label="Período" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+          {PERIODOS.map((p) => (
+            <Link key={p.valor} href={link(p.valor)} scroll={false} className="chip" data-ativo={periodo === p.valor} aria-current={periodo === p.valor ? "true" : undefined}>
+              {p.rotulo}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {periodo === "personalizado" && (
+        <form className="card flex flex-wrap items-end gap-3 p-4" action="/resumo">
+          {typeof sp.mes === "string" && <input type="hidden" name="mes" value={sp.mes} />}
+          <input type="hidden" name="periodo" value="personalizado" />
+          <label className="rotulo">De<input type="date" name="de" defaultValue={atual.inicio} className="campo mt-1 w-44" required /></label>
+          <label className="rotulo">Até<input type="date" name="ate" defaultValue={atual.fim} className="campo mt-1 w-44" required /></label>
+          <button className="btn btn-primario">Ver período</button>
+        </form>
+      )}
+
+      {/* KPIs */}
+      <section aria-label="Números do período" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {(
+          [
+            ["Entradas", r.entradas, ra.entradas, true],
+            ["Gastos", r.saidas, ra.saidas, false],
+            ["Investido", r.investido, ra.investido, true],
+            ["Saldo", r.saldo, ra.saldo, true],
+          ] as const
+        ).map(([rotulo, v, a, bom]) => (
+          <div key={rotulo} className="card p-4">
+            <p className="text-[12px] text-texto-3">{rotulo}</p>
+            <p className="valor mt-1 text-[20px] font-semibold tracking-tight">{formatarBRL(v)}</p>
+            <Variacao atual={v} anterior={a} rotulo={rotuloAnt} bomSubir={bom} />
+          </div>
+        ))}
+        <div className="card col-span-2 p-4 lg:col-span-1">
+          <p className="text-[12px] text-texto-3">Taxa de economia</p>
+          <p className="valor mt-1 text-[20px] font-semibold tracking-tight">{taxa === null ? "—" : pct(taxa)}</p>
+          <p className="mt-1 text-[12px] text-texto-3">
+            {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `${pct(taxaAnt)} em ${rotuloAnt}`}
+          </p>
+        </div>
+      </section>
+
+      {insights.length > 0 && (
+        <section aria-labelledby="titulo-insights" className="card p-5">
+          <h2 id="titulo-insights" className="titulo-secao mb-3 flex items-center gap-2">
+            <Lightbulb className="size-4 text-marca" aria-hidden /> O que chamou atenção
+          </h2>
+          <ul className="grid gap-3 md:grid-cols-3">
+            {insights.map((t) => (
+              <li key={t} className="rounded-xl bg-superficie-2 p-4 text-[14px] leading-relaxed">{t}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="card p-5">
+        <GraficoMensal meses={mensal} />
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section aria-labelledby="titulo-cats" className="card min-w-0 p-5 lg:col-span-7">
+          <h2 id="titulo-cats" className="titulo-secao">Em que categorias gastei?</h2>
+          <p className="mt-0.5 mb-4 text-[13px] text-texto-2">Comparado com {rotuloAnt}.</p>
+          {categorias.length === 0 ? (
+            <p className="text-[14px] text-texto-2">Nenhum gasto no período.</p>
+          ) : (
+            <ul className="-mx-2">
+              {categorias.map((c) => {
+                const cor = cores.get(c.categoria) ?? "var(--texto-3)";
+                const v = c.variacao;
+                return (
+                  <li key={c.categoria}>
+                    <Link href={`/transacoes?${paramMes}categoria=${encodeURIComponent(c.categoria)}`} className="block rounded-lg px-2 py-2 hover:bg-superficie-2">
+                      <div className="flex items-center gap-2 text-[14px]">
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
+                        <span className="valor font-medium">{formatarBRL(c.total)}</span>
+                        <span className="tabular w-10 text-right text-[12px] text-texto-3">{pct(c.participacao)}</span>
+                        <span className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`} title={`Antes: ${formatarBRL(c.anterior)}`}>
+                          {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 mr-28 ml-4 h-1.5 rounded-full bg-superficie-2">
+                        <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <div className="min-w-0 space-y-6 lg:col-span-5">
+          <section className="card p-5">
+            <Calendario dias={dias} hoje={hoje} />
+          </section>
+
+          <section aria-labelledby="titulo-pessoas-r" className="card p-5">
+            <h2 id="titulo-pessoas-r" className="titulo-secao mb-3">Quanto foi para cada pessoa?</h2>
+            {pessoas.length === 0 ? (
+              <p className="text-[14px] text-texto-2">Nenhuma transação com pessoas no período.</p>
+            ) : (
+              <table className="w-full text-[13px]">
+                <thead className="text-left text-[12px] text-texto-3">
+                  <tr>
+                    <th className="pb-2 font-medium">Pessoa</th>
+                    <th className="pb-2 text-right font-medium">Enviou</th>
+                    <th className="pb-2 text-right font-medium">Recebeu</th>
+                    <th className="pb-2 text-right font-medium">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pessoas.map((p) => (
+                    <tr key={p.pessoa} className="border-t border-borda">
+                      <td className="py-2 font-medium">{p.pessoa}</td>
+                      <td className="valor py-2 text-right">{formatarBRL(p.enviado)}</td>
+                      <td className="valor py-2 text-right">{formatarBRL(p.recebido)}</td>
+                      <td className={`valor py-2 text-right ${p.saldo > 0 ? "text-entrada" : ""}`}>{formatarBRL(p.saldo, { sinal: true })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {r.faturasIgnoradas > 0 && (
+        <p className="text-[12px] text-texto-3">
+          {formatarBRL(r.faturasIgnoradas)} em pagamento de fatura não entraram nos gastos: você acompanha o cartão por compra (<Link href="/ajustes#cartao" className="underline">mudar</Link>).
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function Resumo({ searchParams }: PageProps<"/resumo">) {
+  return (
+    <Suspense fallback={<EsqueletoPagina />}>
+      <Conteudo searchParams={searchParams} />
+    </Suspense>
+  );
+}

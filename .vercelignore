@@ -1,0 +1,9 @@
+# Nunca enviar segredos nem artefatos locais
+.env
+.env.*
+!.env.example
+.next
+.next-build
+node_modules
+docs
+tsconfig.tsbuildinfo
