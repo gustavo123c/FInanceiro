@@ -33,8 +33,16 @@ describe("mês selecionado e períodos", () => {
 describe("exportação CSV", () => {
   it("gera CSV que o Excel em português abre (ponto e vírgula, vírgula decimal, gasto negativo)", () => {
     const t = {
-      id: "1", tipo: "saida", valorCentavos: 2093, data: "2026-12-03", hora: null, descricao: 'Uber; "centro"',
-      categoria: "Transporte", pessoa: null, contaNome: "Conta principal", observacao: null,
+      id: "1",
+      tipo: "saida",
+      valorCentavos: 2093,
+      data: "2026-12-03",
+      hora: null,
+      descricao: 'Uber; "centro"',
+      categoria: "Transporte",
+      pessoa: null,
+      contaNome: "Conta principal",
+      observacao: null,
     } as unknown as TransacaoVista;
     const csv = paraCSV([t]);
     expect(csv.startsWith("﻿Data;Hora;Descrição")).toBe(true);

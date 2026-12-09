@@ -19,7 +19,10 @@ export function formatarBRL(centavos: number, opcoes: { sinal?: boolean } = {}):
  * Aceita "20,93", "R$ 1.204,00", "80", "1204.5", "1.204". Retorna null se não for valor.
  */
 export function parseValorBR(texto: string): number | null {
-  let t = texto.trim().replace(/^r\$\s*/i, "").replace(/\s/g, "");
+  let t = texto
+    .trim()
+    .replace(/^r\$\s*/i, "")
+    .replace(/\s/g, "");
   if (!t || !/^\d[\d.,]*$/.test(t)) return null;
 
   const temVirgula = t.includes(",");

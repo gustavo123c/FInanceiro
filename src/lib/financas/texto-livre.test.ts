@@ -7,13 +7,22 @@ const ler = (t: string) => interpretarTexto(t, HOJE)!;
 describe("texto livre", () => {
   it("uber 20,93 → saída, Transporte, hoje", () => {
     expect(ler("uber 20,93")).toMatchObject({
-      tipo: "saida", valorCentavos: 2093, data: HOJE, descricao: "Uber", categoria: "Transporte", pessoa: null,
+      tipo: "saida",
+      valorCentavos: 2093,
+      data: HOJE,
+      descricao: "Uber",
+      categoria: "Transporte",
+      pessoa: null,
     });
   });
 
   it("recebi 65 do zeca ontem → entrada, Zeca, ontem", () => {
     expect(ler("recebi 65 do zeca ontem")).toMatchObject({
-      tipo: "entrada", valorCentavos: 6500, data: "2026-12-07", pessoa: "Zeca", descricao: "Zeca",
+      tipo: "entrada",
+      valorCentavos: 6500,
+      data: "2026-12-07",
+      pessoa: "Zeca",
+      descricao: "Zeca",
     });
   });
 
@@ -23,19 +32,29 @@ describe("texto livre", () => {
 
   it("gasolina 80 sábado → Combustível, último sábado", () => {
     expect(ler("gasolina 80 sábado")).toMatchObject({
-      tipo: "saida", valorCentavos: 8000, data: "2026-12-05", descricao: "Gasolina", categoria: "Combustível",
+      tipo: "saida",
+      valorCentavos: 8000,
+      data: "2026-12-05",
+      descricao: "Gasolina",
+      categoria: "Combustível",
     });
   });
 
   it("mandei 58,70 pra Malu → transferência para pessoa", () => {
     expect(ler("mandei 58,70 pra Malu")).toMatchObject({
-      tipo: "saida", valorCentavos: 5870, pessoa: "Malu", categoria: "Transferência para pessoas",
+      tipo: "saida",
+      valorCentavos: 5870,
+      pessoa: "Malu",
+      categoria: "Transferência para pessoas",
     });
   });
 
   it("pagamento de fatura", () => {
     expect(ler("paguei fatura do cartão 62,02")).toMatchObject({
-      tipo: "saida", valorCentavos: 6202, categoria: "Cartão de crédito", ehPagamentoFatura: true,
+      tipo: "saida",
+      valorCentavos: 6202,
+      categoria: "Cartão de crédito",
+      ehPagamentoFatura: true,
     });
   });
 
@@ -45,7 +64,11 @@ describe("texto livre", () => {
 
   it("data dd/mm, forma de pagamento e R$", () => {
     expect(ler("spotify R$ 12,90 no crédito 06/12")).toMatchObject({
-      valorCentavos: 1290, data: "2026-12-06", categoria: "Assinaturas", formaPagamento: "credito", descricao: "Spotify",
+      valorCentavos: 1290,
+      data: "2026-12-06",
+      categoria: "Assinaturas",
+      formaPagamento: "credito",
+      descricao: "Spotify",
     });
   });
 

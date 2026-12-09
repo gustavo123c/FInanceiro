@@ -12,15 +12,92 @@ export const CATEGORIA_CARTAO = "Cartão de crédito";
 export const CATEGORIA_OUTROS = "Outros";
 
 export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
-  { nome: "Alimentação", cor: "#d28e05", icone: "utensils", palavras: ["comida", "ifood", "rappi", "almoco", "jantar", "lanche", "restaurante", "mercado", "supermercado", "padaria", "cafe", "pizza", "hamburguer", "acougue", "feira"] },
-  { nome: "Transporte", cor: "#338ced", icone: "car", palavras: ["uber", "99", "99pop", "taxi", "onibus", "metro", "trem", "brt", "passagem", "bilhete unico", "estacionamento", "pedagio", "cabify", "indrive"] },
-  { nome: "Combustível", cor: "#e76624", icone: "fuel", palavras: ["gasolina", "combustivel", "etanol", "alcool", "diesel", "posto", "shell", "ipiranga", "petrobras"] },
-  { nome: "Lazer", cor: "#e24d8b", icone: "party-popper", palavras: ["bar", "cerveja", "chopp", "balada", "cinema", "show", "ingresso", "festa", "boteco", "role"] },
-  { nome: "Assinaturas", cor: "#9887ef", icone: "repeat", palavras: ["spotify", "netflix", "disney", "prime", "amazon prime", "hbo", "hbo max","youtube", "deezer", "icloud", "google one", "chatgpt", "claude", "globoplay", "academia"] },
-  { nome: "Moradia", cor: "#00a888", icone: "home", palavras: ["aluguel", "condominio", "luz", "energia", "enel", "agua", "sabesp", "internet", "gas", "iptu", "vivo", "claro", "tim"] },
-  { nome: "Saúde", cor: "#0aac23", icone: "heart-pulse", palavras: ["farmacia", "remedio", "drogaria", "drogasil", "medico", "consulta", "exame", "dentista", "plano de saude", "hospital"] },
-  { nome: "Educação", cor: "#6aabf1", icone: "graduation-cap", palavras: ["curso", "faculdade", "escola", "livro", "mensalidade", "udemy", "alura", "material escolar"] },
-  { nome: "Compras", cor: "#eb6263", icone: "shopping-bag", palavras: ["shopee", "mercado livre", "amazon", "shein", "magalu", "roupa", "loja", "presente", "aliexpress"] },
+  {
+    nome: "Alimentação",
+    cor: "#d28e05",
+    icone: "utensils",
+    palavras: [
+      "comida",
+      "ifood",
+      "rappi",
+      "almoco",
+      "jantar",
+      "lanche",
+      "restaurante",
+      "mercado",
+      "supermercado",
+      "padaria",
+      "cafe",
+      "pizza",
+      "hamburguer",
+      "acougue",
+      "feira",
+    ],
+  },
+  {
+    nome: "Transporte",
+    cor: "#338ced",
+    icone: "car",
+    palavras: ["uber", "99", "99pop", "taxi", "onibus", "metro", "trem", "brt", "passagem", "bilhete unico", "estacionamento", "pedagio", "cabify", "indrive"],
+  },
+  {
+    nome: "Combustível",
+    cor: "#e76624",
+    icone: "fuel",
+    palavras: ["gasolina", "combustivel", "etanol", "alcool", "diesel", "posto", "shell", "ipiranga", "petrobras"],
+  },
+  {
+    nome: "Lazer",
+    cor: "#e24d8b",
+    icone: "party-popper",
+    palavras: ["bar", "cerveja", "chopp", "balada", "cinema", "show", "ingresso", "festa", "boteco", "role"],
+  },
+  {
+    nome: "Assinaturas",
+    cor: "#9887ef",
+    icone: "repeat",
+    palavras: [
+      "spotify",
+      "netflix",
+      "disney",
+      "prime",
+      "amazon prime",
+      "hbo",
+      "hbo max",
+      "youtube",
+      "deezer",
+      "icloud",
+      "google one",
+      "chatgpt",
+      "claude",
+      "globoplay",
+      "academia",
+    ],
+  },
+  {
+    nome: "Moradia",
+    cor: "#00a888",
+    icone: "home",
+    palavras: ["aluguel", "condominio", "luz", "energia", "enel", "agua", "sabesp", "internet", "gas", "iptu", "vivo", "claro", "tim"],
+  },
+  {
+    nome: "Saúde",
+    cor: "#0aac23",
+    icone: "heart-pulse",
+    palavras: ["farmacia", "remedio", "drogaria", "drogasil", "medico", "consulta", "exame", "dentista", "plano de saude", "hospital"],
+  },
+  {
+    nome: "Educação",
+    cor: "#6aabf1",
+    icone: "graduation-cap",
+    palavras: ["curso", "faculdade", "escola", "livro", "mensalidade", "udemy", "alura", "material escolar"],
+  },
+  {
+    nome: "Compras",
+    cor: "#eb6263",
+    icone: "shopping-bag",
+    palavras: ["shopee", "mercado livre", "amazon", "shein", "magalu", "roupa", "loja", "presente", "aliexpress"],
+  },
   { nome: CATEGORIA_CARTAO, cor: "#8b93a1", icone: "credit-card", palavras: ["fatura", "fatura cartao", "cartao de credito", "pagamento fatura", "cartao"] },
   { nome: CATEGORIA_PESSOAS, cor: "#b39cf5", icone: "users", palavras: [] },
   { nome: CATEGORIA_OUTROS, cor: "#6b717c", icone: "circle-ellipsis", palavras: [] },
@@ -28,30 +105,30 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
 
 /** Nomes alternativos que devem cair na mesma categoria (padronização). */
 const SINONIMOS: Record<string, string> = {
-  "cartao": CATEGORIA_CARTAO,
+  cartao: CATEGORIA_CARTAO,
   "cartao credito": CATEGORIA_CARTAO,
   "cartao de credito": CATEGORIA_CARTAO,
-  "fatura": CATEGORIA_CARTAO,
-  "bar": "Lazer",
+  fatura: CATEGORIA_CARTAO,
+  bar: "Lazer",
   "lazer bar": "Lazer",
-  "lazer": "Lazer",
-  "uber": "Transporte",
-  "transporte": "Transporte",
-  "gasolina": "Combustível",
-  "combustivel": "Combustível",
-  "comida": "Alimentação",
-  "alimentacao": "Alimentação",
-  "mercado": "Alimentação",
-  "assinatura": "Assinaturas",
-  "assinaturas": "Assinaturas",
-  "transferencia": CATEGORIA_PESSOAS,
-  "transferencias": CATEGORIA_PESSOAS,
+  lazer: "Lazer",
+  uber: "Transporte",
+  transporte: "Transporte",
+  gasolina: "Combustível",
+  combustivel: "Combustível",
+  comida: "Alimentação",
+  alimentacao: "Alimentação",
+  mercado: "Alimentação",
+  assinatura: "Assinaturas",
+  assinaturas: "Assinaturas",
+  transferencia: CATEGORIA_PESSOAS,
+  transferencias: CATEGORIA_PESSOAS,
   "transferencia para pessoas": CATEGORIA_PESSOAS,
-  "pessoas": CATEGORIA_PESSOAS,
-  "pix": CATEGORIA_PESSOAS,
-  "casa": "Moradia",
-  "saude": "Saúde",
-  "educacao": "Educação",
+  pessoas: CATEGORIA_PESSOAS,
+  pix: CATEGORIA_PESSOAS,
+  casa: "Moradia",
+  saude: "Saúde",
+  educacao: "Educação",
 };
 
 /**
@@ -85,17 +162,12 @@ function contemPalavra(texto: string, palavra: string): boolean {
  * 1) regras aprendidas do usuário (ele já corrigiu essa descrição antes);
  * 2) palavras-chave das categorias padrão.
  */
-export function sugerirCategoria(
-  descricao: string,
-  regras: RegraCategorizacao[] = [],
-): string | null {
+export function sugerirCategoria(descricao: string, regras: RegraCategorizacao[] = []): string | null {
   const d = normalizar(descricao);
   if (!d) return null;
   const regraExata = regras.find((r) => r.padrao === d);
   if (regraExata) return regraExata.categoria;
-  const regraContida = regras
-    .filter((r) => r.padrao && contemPalavra(d, r.padrao))
-    .sort((a, b) => b.padrao.length - a.padrao.length)[0];
+  const regraContida = regras.filter((r) => r.padrao && contemPalavra(d, r.padrao)).sort((a, b) => b.padrao.length - a.padrao.length)[0];
   if (regraContida) return regraContida.categoria;
 
   let melhor: { nome: string; tam: number } | null = null;

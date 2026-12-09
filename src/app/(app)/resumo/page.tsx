@@ -21,7 +21,7 @@ const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 function Variacao({ atual, anterior, rotulo, bomSubir }: { atual: number; anterior: number; rotulo: string; bomSubir?: boolean }) {
   const v = variacaoPercentual(atual, anterior);
-  if (v === null) return <p className="mt-1 text-[12px] text-texto-3">Sem dados de {rotulo}</p>;
+  if (v === null) return <p className="text-texto-3 mt-1 text-[12px]">Sem dados de {rotulo}</p>;
   const cor = v === 0 ? "text-texto-3" : bomSubir && v > 0 ? "text-entrada" : "text-texto-2";
   return (
     <p className={`mt-1 text-[12px] ${cor}`}>
@@ -42,7 +42,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
 
   const atual = intervaloDoPeriodo(periodo, mes, de, ate);
   const anterior = intervaloAnterior(atual);
-  const mesesBarras = atual.meses.length >= 6 ? atual.meses.slice(-12) : Array.from({ length: 6 }, (_, i) => deslocarMes(atual.meses[atual.meses.length - 1], i - 5));
+  const mesesBarras =
+    atual.meses.length >= 6 ? atual.meses.slice(-12) : Array.from({ length: 6 }, (_, i) => deslocarMes(atual.meses[atual.meses.length - 1], i - 5));
   const inicioBusca = [anterior.inicio, `${mesesBarras[0]}-01`].sort()[0];
   const todas = await transacoesDoPeriodo(supabase, inicioBusca, atual.fim);
   const doAtual = filtrarPeriodo(todas, atual.inicio, atual.fim) as TransacaoVista[];
@@ -60,13 +61,19 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const mensal = resumoPorMes(todas, mesesBarras, modo);
   const maxCat = Math.max(1, ...categorias.map((c) => c.total));
 
-  const dias = atual.meses.flatMap((m) => {
-    const g = gastoPorDia(doAtual, m, modo);
-    return g.map((gasto, i) => ({ data: `${m}-${String(i + 1).padStart(2, "0")}`, gasto }));
-  }).filter((d) => d.data >= atual.inicio && d.data <= atual.fim);
+  const dias = atual.meses
+    .flatMap((m) => {
+      const g = gastoPorDia(doAtual, m, modo);
+      return g.map((gasto, i) => ({ data: `${m}-${String(i + 1).padStart(2, "0")}`, gasto }));
+    })
+    .filter((d) => d.data >= atual.inicio && d.data <= atual.fim);
 
   const tituloPeriodo =
-    periodo === "mes" ? rotuloMes(mes) : periodo === "personalizado" && atual.inicio === de ? `${dataBR(atual.inicio)} a ${dataBR(atual.fim)}` : `${rotuloMes(atual.meses[0])} a ${rotuloMes(atual.meses[atual.meses.length - 1])}`;
+    periodo === "mes"
+      ? rotuloMes(mes)
+      : periodo === "personalizado" && atual.inicio === de
+        ? `${dataBR(atual.inicio)} a ${dataBR(atual.fim)}`
+        : `${rotuloMes(atual.meses[0])} a ${rotuloMes(atual.meses[atual.meses.length - 1])}`;
   const link = (p: Periodo) => {
     const q = new URLSearchParams();
     if (typeof sp.mes === "string") q.set("mes", sp.mes);
@@ -81,11 +88,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[24px] font-semibold tracking-tight md:text-[32px]">Resumo</h1>
-          <p className="text-[13px] text-texto-2">{tituloPeriodo}</p>
+          <p className="text-texto-2 text-[13px]">{tituloPeriodo}</p>
         </div>
         <nav aria-label="Período" className="-mx-1 flex gap-1 overflow-x-auto px-1">
           {PERIODOS.map((p) => (
-            <Link key={p.valor} href={link(p.valor)} scroll={false} className="chip" data-ativo={periodo === p.valor} aria-current={periodo === p.valor ? "true" : undefined}>
+            <Link
+              key={p.valor}
+              href={link(p.valor)}
+              scroll={false}
+              className="chip"
+              data-ativo={periodo === p.valor}
+              aria-current={periodo === p.valor ? "true" : undefined}
+            >
               {p.rotulo}
             </Link>
           ))}
@@ -96,8 +110,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         <form className="card flex flex-wrap items-end gap-3 p-4" action="/resumo">
           {typeof sp.mes === "string" && <input type="hidden" name="mes" value={sp.mes} />}
           <input type="hidden" name="periodo" value="personalizado" />
-          <label className="rotulo">De<input type="date" name="de" defaultValue={atual.inicio} className="campo mt-1 w-44" required /></label>
-          <label className="rotulo">Até<input type="date" name="ate" defaultValue={atual.fim} className="campo mt-1 w-44" required /></label>
+          <label className="rotulo">
+            De
+            <input type="date" name="de" defaultValue={atual.inicio} className="campo mt-1 w-44" required />
+          </label>
+          <label className="rotulo">
+            Até
+            <input type="date" name="ate" defaultValue={atual.fim} className="campo mt-1 w-44" required />
+          </label>
           <button className="btn btn-primario">Ver período</button>
         </form>
       )}
@@ -113,15 +133,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           ] as const
         ).map(([rotulo, v, a, bom]) => (
           <div key={rotulo} className="card p-4">
-            <p className="text-[12px] text-texto-3">{rotulo}</p>
+            <p className="text-texto-3 text-[12px]">{rotulo}</p>
             <p className="valor mt-1 text-[20px] font-semibold tracking-tight">{formatarBRL(v)}</p>
             <Variacao atual={v} anterior={a} rotulo={rotuloAnt} bomSubir={bom} />
           </div>
         ))}
         <div className="card col-span-2 p-4 lg:col-span-1">
-          <p className="text-[12px] text-texto-3">Taxa de economia</p>
+          <p className="text-texto-3 text-[12px]">Taxa de economia</p>
           <p className="valor mt-1 text-[20px] font-semibold tracking-tight">{taxa === null ? "—" : pct(taxa)}</p>
-          <p className="mt-1 text-[12px] text-texto-3">
+          <p className="text-texto-3 mt-1 text-[12px]">
             {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `${pct(taxaAnt)} em ${rotuloAnt}`}
           </p>
         </div>
@@ -130,11 +150,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       {insights.length > 0 && (
         <section aria-labelledby="titulo-insights" className="card p-5">
           <h2 id="titulo-insights" className="titulo-secao mb-3 flex items-center gap-2">
-            <Lightbulb className="size-4 text-marca" aria-hidden /> O que chamou atenção
+            <Lightbulb className="text-marca size-4" aria-hidden /> O que chamou atenção
           </h2>
           <ul className="grid gap-3 md:grid-cols-3">
             {insights.map((t) => (
-              <li key={t} className="rounded-xl bg-superficie-2 p-4 text-[14px] leading-relaxed">{t}</li>
+              <li key={t} className="bg-superficie-2 rounded-xl p-4 text-[14px] leading-relaxed">
+                {t}
+              </li>
             ))}
           </ul>
         </section>
@@ -146,10 +168,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section aria-labelledby="titulo-cats" className="card min-w-0 p-5 lg:col-span-7">
-          <h2 id="titulo-cats" className="titulo-secao">Em que categorias gastei?</h2>
-          <p className="mt-0.5 mb-4 text-[13px] text-texto-2">Comparado com {rotuloAnt}.</p>
+          <h2 id="titulo-cats" className="titulo-secao">
+            Em que categorias gastei?
+          </h2>
+          <p className="text-texto-2 mt-0.5 mb-4 text-[13px]">Comparado com {rotuloAnt}.</p>
           {categorias.length === 0 ? (
-            <p className="text-[14px] text-texto-2">Nenhum gasto no período.</p>
+            <p className="text-texto-2 text-[14px]">Nenhum gasto no período.</p>
           ) : (
             <ul className="-mx-2">
               {categorias.map((c) => {
@@ -157,17 +181,23 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
                 const v = c.variacao;
                 return (
                   <li key={c.categoria}>
-                    <Link href={`/transacoes?${paramMes}categoria=${encodeURIComponent(c.categoria)}`} className="block rounded-lg px-2 py-2 hover:bg-superficie-2">
+                    <Link
+                      href={`/transacoes?${paramMes}categoria=${encodeURIComponent(c.categoria)}`}
+                      className="hover:bg-superficie-2 block rounded-lg px-2 py-2"
+                    >
                       <div className="flex items-center gap-2 text-[14px]">
                         <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
                         <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
                         <span className="valor font-medium">{formatarBRL(c.total)}</span>
-                        <span className="tabular w-10 text-right text-[12px] text-texto-3">{pct(c.participacao)}</span>
-                        <span className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`} title={`Antes: ${formatarBRL(c.anterior)}`}>
+                        <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(c.participacao)}</span>
+                        <span
+                          className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`}
+                          title={`Antes: ${formatarBRL(c.anterior)}`}
+                        >
                           {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
                         </span>
                       </div>
-                      <div className="mt-1.5 mr-28 ml-4 h-1.5 rounded-full bg-superficie-2">
+                      <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
                         <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
                       </div>
                     </Link>
@@ -184,12 +214,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           </section>
 
           <section aria-labelledby="titulo-pessoas-r" className="card p-5">
-            <h2 id="titulo-pessoas-r" className="titulo-secao mb-3">Quanto foi para cada pessoa?</h2>
+            <h2 id="titulo-pessoas-r" className="titulo-secao mb-3">
+              Quanto foi para cada pessoa?
+            </h2>
             {pessoas.length === 0 ? (
-              <p className="text-[14px] text-texto-2">Nenhuma transação com pessoas no período.</p>
+              <p className="text-texto-2 text-[14px]">Nenhuma transação com pessoas no período.</p>
             ) : (
               <table className="w-full text-[13px]">
-                <thead className="text-left text-[12px] text-texto-3">
+                <thead className="text-texto-3 text-left text-[12px]">
                   <tr>
                     <th className="pb-2 font-medium">Pessoa</th>
                     <th className="pb-2 text-right font-medium">Enviou</th>
@@ -199,7 +231,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
                 </thead>
                 <tbody>
                   {pessoas.map((p) => (
-                    <tr key={p.pessoa} className="border-t border-borda">
+                    <tr key={p.pessoa} className="border-borda border-t">
                       <td className="py-2 font-medium">{p.pessoa}</td>
                       <td className="valor py-2 text-right">{formatarBRL(p.enviado)}</td>
                       <td className="valor py-2 text-right">{formatarBRL(p.recebido)}</td>
@@ -214,8 +246,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       </div>
 
       {r.faturasIgnoradas > 0 && (
-        <p className="text-[12px] text-texto-3">
-          {formatarBRL(r.faturasIgnoradas)} em pagamento de fatura não entraram nos gastos: você acompanha o cartão por compra (<Link href="/ajustes#cartao" className="underline">mudar</Link>).
+        <p className="text-texto-3 text-[12px]">
+          {formatarBRL(r.faturasIgnoradas)} em pagamento de fatura não entraram nos gastos: você acompanha o cartão por compra (
+          <Link href="/ajustes#cartao" className="underline">
+            mudar
+          </Link>
+          ).
         </p>
       )}
     </div>

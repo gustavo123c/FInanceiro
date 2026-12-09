@@ -35,7 +35,10 @@ function falhou(error: { code?: string } | null, duplicado = "Já existe um item
 // ---------------------------------------------------------------- conta e cartão
 export async function salvarNome(valor: string): Promise<R> {
   return comUsuario(async (u) => {
-    const { error } = await u.supabase.from("usuarios").update({ nome: z.string().trim().max(60).parse(valor) || null }).eq("id", u.id);
+    const { error } = await u.supabase
+      .from("usuarios")
+      .update({ nome: z.string().trim().max(60).parse(valor) || null })
+      .eq("id", u.id);
     falhou(error);
     return { ok: true } as const;
   });
@@ -45,7 +48,11 @@ export async function salvarCartao(e: { modo: "por_compra" | "so_fatura"; fecham
   return comUsuario(async (u) => {
     const { error } = await u.supabase
       .from("usuarios")
-      .update({ modo_cartao: z.enum(["por_compra", "so_fatura"]).parse(e.modo), cartao_dia_fechamento: dia.parse(e.fechamento), cartao_dia_vencimento: dia.parse(e.vencimento) })
+      .update({
+        modo_cartao: z.enum(["por_compra", "so_fatura"]).parse(e.modo),
+        cartao_dia_fechamento: dia.parse(e.fechamento),
+        cartao_dia_vencimento: dia.parse(e.vencimento),
+      })
       .eq("id", u.id);
     falhou(error);
     return { ok: true } as const;
@@ -113,7 +120,10 @@ export async function arquivarConta(id: string): Promise<R> {
 export async function renomearPessoa(id: string, novo: string): Promise<R> {
   return comUsuario(async (u) => {
     const n = capitalizar(nome.parse(novo));
-    const { error } = await u.supabase.from("pessoas").update({ nome: n, nome_normalizado: normalizar(n) }).eq("id", uuid.parse(id));
+    const { error } = await u.supabase
+      .from("pessoas")
+      .update({ nome: n, nome_normalizado: normalizar(n) })
+      .eq("id", uuid.parse(id));
     falhou(error, "Já existe uma pessoa com esse nome. Use “Juntar”.");
     return { ok: true } as const;
   });
@@ -170,7 +180,13 @@ export async function excluirRecorrencia(id: string): Promise<R> {
 }
 
 // ---------------------------------------------------------------- metas
-export async function salvarMeta(e: { nome: string; tipo: "limite_categoria" | "guardar" | "investir"; categoriaId: string | null; valorCentavos: number; prazo: string | null }): Promise<R> {
+export async function salvarMeta(e: {
+  nome: string;
+  tipo: "limite_categoria" | "guardar" | "investir";
+  categoriaId: string | null;
+  valorCentavos: number;
+  prazo: string | null;
+}): Promise<R> {
   return comUsuario(async (u) => {
     const tipo = z.enum(["limite_categoria", "guardar", "investir"]).parse(e.tipo);
     if (tipo === "limite_categoria" && !e.categoriaId) throw new Error("Escolha a categoria.");

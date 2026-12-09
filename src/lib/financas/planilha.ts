@@ -37,7 +37,25 @@ export type SentidoPositivo = "saida" | "entrada";
 // Nomes de coluna reconhecidos (já normalizados).
 const SINONIMOS: Record<Campo, string[]> = {
   data: ["data", "dia", "date", "quando", "data lancamento", "data do lancamento", "data da compra", "data movimento", "dt"],
-  descricao: ["descricao", "historico", "estabelecimento", "lancamento", "item", "titulo", "title", "nome", "detalhe", "detalhes", "o que", "memo", "description", "origem", "destino", "origem destino", "local"],
+  descricao: [
+    "descricao",
+    "historico",
+    "estabelecimento",
+    "lancamento",
+    "item",
+    "titulo",
+    "title",
+    "nome",
+    "detalhe",
+    "detalhes",
+    "o que",
+    "memo",
+    "description",
+    "origem",
+    "destino",
+    "origem destino",
+    "local",
+  ],
   valor: ["valor", "valor r", "valor rs", "quantia", "montante", "amount", "preco", "total", "valor brl"],
   entrada: ["entrada", "entradas", "credito", "creditos", "recebido", "recebidos", "receita", "receitas"],
   saida: ["saida", "saidas", "debito", "debitos", "despesa", "despesas", "pago", "gasto", "gastos"],
@@ -76,14 +94,25 @@ export function adivinharColunas(linhas: Celula[][], hoje: string): MapaColunas 
   const largura = Math.max(0, ...amostra.map((l) => l.length));
   const mapa: MapaColunas = {};
   const pontos = (col: number, teste: (c: Celula) => boolean) => amostra.filter((l) => teste(l[col])).length;
-  let melhorData = 0, melhorValor = 0, melhorTexto = 0;
+  let melhorData = 0,
+    melhorValor = 0,
+    melhorTexto = 0;
   for (let col = 0; col < largura; col++) {
     const d = pontos(col, (c) => c != null && c !== "" && lerData(c, hoje) !== null);
     const v = pontos(col, (c) => typeof c === "number" || (typeof c === "string" && /\d/.test(c) && lerValor(c) !== null && lerData(c, hoje) === null));
     const t = pontos(col, (c) => typeof c === "string" && /[a-zA-ZÀ-ú]{2}/.test(c));
-    if (d > melhorData) { melhorData = d; mapa.data = col; }
-    if (v > melhorValor && col !== mapa.data) { melhorValor = v; mapa.valor = col; }
-    if (t > melhorTexto) { melhorTexto = t; mapa.descricao = col; }
+    if (d > melhorData) {
+      melhorData = d;
+      mapa.data = col;
+    }
+    if (v > melhorValor && col !== mapa.data) {
+      melhorValor = v;
+      mapa.valor = col;
+    }
+    if (t > melhorTexto) {
+      melhorTexto = t;
+      mapa.descricao = col;
+    }
   }
   return mapa;
 }
@@ -105,7 +134,8 @@ export function lerData(c: Celula, hoje: string): string | null {
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = s.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?(?:\s|$)/);
   if (m) {
-    const dia = Number(m[1]), mes = Number(m[2]);
+    const dia = Number(m[1]),
+      mes = Number(m[2]);
     if (dia < 1 || dia > 31 || mes < 1 || mes > 12) return null;
     let ano = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : Number(hoje.slice(0, 4));
     let iso = `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
@@ -125,10 +155,22 @@ export function lerValor(c: Celula): number | null {
   if (typeof c !== "string") return null;
   let s = c.trim().replace(/\s/g, "").replace(/^r\$/i, "").replace(/r\$/i, "");
   let negativo = false;
-  if (/^\(.*\)$/.test(s)) { negativo = true; s = s.slice(1, -1); }
-  if (s.startsWith("-") || s.startsWith("−")) { negativo = true; s = s.slice(1); }
-  if (s.endsWith("-")) { negativo = true; s = s.slice(0, -1); }
-  if (/^[dD]$/.test(s.slice(-1)) && /\d/.test(s.slice(-2, -1))) { negativo = true; s = s.slice(0, -1); }
+  if (/^\(.*\)$/.test(s)) {
+    negativo = true;
+    s = s.slice(1, -1);
+  }
+  if (s.startsWith("-") || s.startsWith("−")) {
+    negativo = true;
+    s = s.slice(1);
+  }
+  if (s.endsWith("-")) {
+    negativo = true;
+    s = s.slice(0, -1);
+  }
+  if (/^[dD]$/.test(s.slice(-1)) && /\d/.test(s.slice(-2, -1))) {
+    negativo = true;
+    s = s.slice(0, -1);
+  }
   if (/^[cC]$/.test(s.slice(-1)) && /\d/.test(s.slice(-2, -1))) s = s.slice(0, -1);
   s = s.replace(/^r\$/i, "");
   // Formato americano "1,234.56"
@@ -195,7 +237,10 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
 
     // Título de seção: "Entradas", "Saídas", "Investimentos"
     const s = secao(l);
-    if (s) { tipoDaSecao = s; continue; }
+    if (s) {
+      tipoDaSecao = s;
+      continue;
+    }
 
     const descricaoBruta = mapa.descricao !== undefined ? titulo(l[mapa.descricao]) : "";
     const descNorm = normalizar(descricaoBruta);
@@ -213,8 +258,13 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
     if (mapa.entrada !== undefined || mapa.saida !== undefined) {
       const e = mapa.entrada !== undefined ? lerValor(l[mapa.entrada]) : null;
       const s = mapa.saida !== undefined ? lerValor(l[mapa.saida]) : null;
-      if (e) { valor = Math.abs(e); tipo ??= "entrada"; }
-      else if (s) { valor = Math.abs(s); tipo ??= "saida"; }
+      if (e) {
+        valor = Math.abs(e);
+        tipo ??= "entrada";
+      } else if (s) {
+        valor = Math.abs(s);
+        tipo ??= "saida";
+      }
     }
     if (valor === null && mapa.valor !== undefined) {
       const v = lerValor(celulaValor);
@@ -245,7 +295,7 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
       const daPlanilha = mapa.categoria !== undefined ? titulo(l[mapa.categoria]) : "";
       categoria =
         (fatura ? CATEGORIA_CARTAO : null) ??
-        (daPlanilha ? padronizarCategoria(daPlanilha, o.categorias) ?? capitalizar(daPlanilha.toLowerCase()) : null) ??
+        (daPlanilha ? (padronizarCategoria(daPlanilha, o.categorias) ?? capitalizar(daPlanilha.toLowerCase())) : null) ??
         sugerirCategoria(descricao, o.regras) ??
         (pessoa ? CATEGORIA_PESSOAS : null);
     }
@@ -278,12 +328,16 @@ export function lerCSV(texto: string): string[][] {
   for (let i = 0; i < t.length; i++) {
     const ch = t[i];
     if (aspas) {
-      if (ch === '"' && t[i + 1] === '"') { cel += '"'; i++; }
-      else if (ch === '"') aspas = false;
+      if (ch === '"' && t[i + 1] === '"') {
+        cel += '"';
+        i++;
+      } else if (ch === '"') aspas = false;
       else cel += ch;
     } else if (ch === '"') aspas = true;
-    else if (ch === sep) { linha.push(cel); cel = ""; }
-    else if (ch === "\n" || ch === "\r") {
+    else if (ch === sep) {
+      linha.push(cel);
+      cel = "";
+    } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && t[i + 1] === "\n") i++;
       linha.push(cel);
       linhas.push(linha);
@@ -291,6 +345,9 @@ export function lerCSV(texto: string): string[][] {
       cel = "";
     } else cel += ch;
   }
-  if (cel !== "" || linha.length) { linha.push(cel); linhas.push(linha); }
+  if (cel !== "" || linha.length) {
+    linha.push(cel);
+    linhas.push(linha);
+  }
   return linhas.map((l) => l.map((c) => c.trim()));
 }

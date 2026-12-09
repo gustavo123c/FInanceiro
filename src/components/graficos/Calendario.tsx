@@ -28,8 +28,13 @@ export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number
 
   const grafico = (
     <div ref={ref} className="relative overflow-x-auto" onMouseLeave={() => setHover(null)}>
-      {(
-        <svg width={esquerda + semanas * (celula + gap)} height={7 * (celula + gap)} role="img" aria-label={`Gasto por dia: ${comGasto} dias com gasto, ${semGasto} sem gastar`}>
+      {
+        <svg
+          width={esquerda + semanas * (celula + gap)}
+          height={7 * (celula + gap)}
+          role="img"
+          aria-label={`Gasto por dia: ${comGasto} dias com gasto, ${semGasto} sem gastar`}
+        >
           {SEMANA.map((l, i) =>
             i % 2 === 1 || celula >= 14 ? (
               <text key={i} x={0} y={i * (celula + gap) + celula / 2} dy="0.32em" className="fill-[var(--texto-3)] text-[10px]">
@@ -60,11 +65,11 @@ export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number
             );
           })}
         </svg>
-      )}
+      }
       {hover && (
         <div
           role="status"
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg bg-superficie px-3 py-2 text-[12px] whitespace-nowrap shadow-[var(--sombra-flutuante)]"
+          className="bg-superficie pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-[12px] whitespace-nowrap shadow-[var(--sombra-flutuante)]"
           style={{ left: hover.x, top: hover.y - 6 }}
         >
           <p className="font-semibold">{rotuloDiaLongo(dias[hover.i].data, hoje)}</p>
@@ -80,7 +85,7 @@ export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number
       titulo={
         <>
           <h2 className="titulo-secao">Em que dias eu mais gasto?</h2>
-          <p className="mt-0.5 text-[13px] text-texto-2">
+          <p className="text-texto-2 mt-0.5 text-[13px]">
             {semGasto} {semGasto === 1 ? "dia" : "dias"} sem gastar
             {comGasto ? ` · média de ${formatarBRL(Math.round(total / comGasto))} nos dias com gasto` : ""}
           </p>
@@ -89,11 +94,11 @@ export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number
       grafico={
         <>
           {grafico}
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-texto-3">
+          <div className="text-texto-3 mt-2 flex items-center gap-1.5 text-[11px]">
             Menos
-            <span className="size-2.5 rounded-[3px] bg-superficie-2" />
+            <span className="bg-superficie-2 size-2.5 rounded-[3px]" />
             {NIVEIS.map((o) => (
-              <span key={o} className="size-2.5 rounded-[3px] bg-marca" style={{ opacity: o }} />
+              <span key={o} className="bg-marca size-2.5 rounded-[3px]" style={{ opacity: o }} />
             ))}
             Mais
           </div>

@@ -56,7 +56,9 @@ export async function paraXLSX(ts: TransacaoVista[]): Promise<Blob> {
     ];
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return escrever([cab, ...linhas] as any, { columns: [{ width: 12 }, { width: 7 }, { width: 36 }, { width: 14 }, { width: 22 }, { width: 16 }, { width: 16 }, { width: 12 }, { width: 30 }] }).toBlob();
+  return escrever([cab, ...linhas] as any, {
+    columns: [{ width: 12 }, { width: 7 }, { width: 36 }, { width: 14 }, { width: 22 }, { width: 16 }, { width: 16 }, { width: 12 }, { width: 30 }],
+  }).toBlob();
 }
 
 export function baixar(nome: string, conteudo: Blob | string, tipo = "text/csv;charset=utf-8") {

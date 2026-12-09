@@ -43,7 +43,7 @@ export function escalaY(max: number, marcas = 3): number[] {
 
 export function Legenda({ itens }: { itens: { rotulo: string; cor: string; tracejado?: boolean; linha?: boolean }[] }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-texto-2">
+    <ul className="text-texto-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
       {itens.map((i) => (
         <li key={i.rotulo} className="flex items-center gap-1.5">
           {i.linha || i.tracejado ? (
@@ -66,7 +66,7 @@ export function Dica({ x, y, largura, children }: { x: number; y: number; largur
   return (
     <div
       role="status"
-      className="pointer-events-none absolute z-10 rounded-lg bg-superficie px-3 py-2 text-[12px] whitespace-nowrap shadow-[var(--sombra-flutuante)]"
+      className="bg-superficie pointer-events-none absolute z-10 rounded-lg px-3 py-2 text-[12px] whitespace-nowrap shadow-[var(--sombra-flutuante)]"
       style={{ top: Math.max(0, y - 8), left: esquerda ? undefined : x + 12, right: esquerda ? largura - x + 12 : undefined }}
     >
       {children}
@@ -75,7 +75,17 @@ export function Dica({ x, y, largura, children }: { x: number; y: number; largur
 }
 
 /** Alterna entre gráfico e tabela (acessibilidade e leitura exata dos números). */
-export function GraficoOuTabela({ titulo, grafico, tabela, acoes }: { titulo: React.ReactNode; grafico: React.ReactNode; tabela: React.ReactNode; acoes?: React.ReactNode }) {
+export function GraficoOuTabela({
+  titulo,
+  grafico,
+  tabela,
+  acoes,
+}: {
+  titulo: React.ReactNode;
+  grafico: React.ReactNode;
+  tabela: React.ReactNode;
+  acoes?: React.ReactNode;
+}) {
   const [verTabela, setVerTabela] = useState(false);
   return (
     <div>
@@ -103,18 +113,22 @@ export function GraficoOuTabela({ titulo, grafico, tabela, acoes }: { titulo: Re
 export function Tabela({ colunas, linhas }: { colunas: string[]; linhas: (string | number)[][] }) {
   return (
     <table className="w-full text-[13px]">
-      <thead className="sticky top-0 bg-superficie text-left text-texto-3">
+      <thead className="bg-superficie text-texto-3 sticky top-0 text-left">
         <tr>
           {colunas.map((c, i) => (
-            <th key={c} className={`py-2 font-medium ${i > 0 ? "text-right" : ""}`}>{c}</th>
+            <th key={c} className={`py-2 font-medium ${i > 0 ? "text-right" : ""}`}>
+              {c}
+            </th>
           ))}
         </tr>
       </thead>
       <tbody>
         {linhas.map((l, i) => (
-          <tr key={i} className="border-t border-borda">
+          <tr key={i} className="border-borda border-t">
             {l.map((v, j) => (
-              <td key={j} className={`py-1.5 ${j > 0 ? "valor text-right" : ""}`}>{v}</td>
+              <td key={j} className={`py-1.5 ${j > 0 ? "valor text-right" : ""}`}>
+                {v}
+              </td>
             ))}
           </tr>
         ))}

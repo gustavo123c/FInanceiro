@@ -6,7 +6,17 @@ import { Download, FileSpreadsheet, KeyRound, LogOut, Monitor, Moon, Sun } from 
 import { sair } from "@/app/acoes";
 import { exportarTudo, salvarCartao, salvarNome } from "@/app/acoes-ajustes";
 import type { ModoCartao } from "@/lib/financas/tipos";
-import { aplicarDensidade, aplicarTema, alternarPrivado, assinarPreferencias, lerDensidade, lerTema, privadoAtivo, type Densidade, type Tema } from "@/lib/preferencias";
+import {
+  aplicarDensidade,
+  aplicarTema,
+  alternarPrivado,
+  assinarPreferencias,
+  lerDensidade,
+  lerTema,
+  privadoAtivo,
+  type Densidade,
+  type Tema,
+} from "@/lib/preferencias";
 import { baixar, paraCSV, paraXLSX } from "@/lib/exportar";
 import { hojeISO } from "@/lib/financas/datas";
 import { SeletorModoCartao } from "@/app/(app)/ajustes/ModoCartao";
@@ -31,7 +41,9 @@ export function SecaoConta() {
           <span className="rotulo">Como quer ser chamado</span>
           <div className="mt-1 flex gap-2">
             <input className="campo" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} placeholder="Seu nome" />
-            <button className="btn btn-secundario" disabled={pendente || nome === (dados.perfil.nome ?? "")}>Salvar</button>
+            <button className="btn btn-secundario" disabled={pendente || nome === (dados.perfil.nome ?? "")}>
+              Salvar
+            </button>
           </div>
         </label>
         <div>
@@ -75,7 +87,11 @@ export function SecaoCartao() {
             <span className="rotulo">{rotulo}</span>
             <select className="campo mt-1 w-36" value={v ?? ""} onChange={(e) => set(e.target.value ? Number(e.target.value) : null)}>
               <option value="">Não informar</option>
-              {OPCOES_DIA.map((d) => <option key={d} value={d}>{d}</option>)}
+              {OPCOES_DIA.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
             </select>
           </label>
         ))}
@@ -88,7 +104,7 @@ export function SecaoCartao() {
           Salvar
         </button>
       </div>
-      <p className="mt-2 text-[12px] text-texto-3">Com o vencimento, a fatura aparece em “O que vence nos próximos dias” no Início.</p>
+      <p className="text-texto-3 mt-2 text-[12px]">Com o vencimento, a fatura aparece em “O que vence nos próximos dias” no Início.</p>
     </Secao>
   );
 }
@@ -134,7 +150,9 @@ export function SecaoAparencia() {
         <label className="flex cursor-pointer items-center justify-between gap-4">
           <span>
             <span className="block text-[14px] font-medium">Esconder valores</span>
-            <span className="block text-[13px] text-texto-2">Borra os números para usar em público. Atalho: <kbd>⇧H</kbd></span>
+            <span className="text-texto-2 block text-[13px]">
+              Borra os números para usar em público. Atalho: <kbd>⇧H</kbd>
+            </span>
           </span>
           <input type="checkbox" role="switch" className="size-5 accent-[var(--marca)]" checked={privado} onChange={() => alternarPrivado()} />
         </label>

@@ -20,7 +20,7 @@ export function FormNovaSenha() {
             type="button"
             onClick={() => setVer((v) => !v)}
             aria-label={ver ? "Esconder senha" : "Mostrar senha"}
-            className="absolute inset-y-0 right-0 grid w-11 place-items-center text-texto-3 hover:text-texto"
+            className="text-texto-3 hover:text-texto absolute inset-y-0 right-0 grid w-11 place-items-center"
           >
             {ver ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
@@ -30,11 +30,15 @@ export function FormNovaSenha() {
         <span className="text-sm font-medium">Repita a senha</span>
         <input className="campo" type={tipo} name="confirmacao" autoComplete="new-password" minLength={8} required />
       </label>
-      {estado && !estado.ok && <p role="alert" className="text-sm text-perigo">{estado.mensagem}</p>}
+      {estado && !estado.ok && (
+        <p role="alert" className="text-perigo text-sm">
+          {estado.mensagem}
+        </p>
+      )}
       <button className="btn btn-primario w-full" disabled={salvando}>
         {salvando ? "Salvando…" : "Salvar senha"}
       </button>
-      <Link href="/" className="block text-center text-sm text-texto-2 hover:text-texto">
+      <Link href="/" className="text-texto-2 hover:text-texto block text-center text-sm">
         Agora não
       </Link>
     </form>

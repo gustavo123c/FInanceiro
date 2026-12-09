@@ -19,11 +19,6 @@ export function capitalizar(texto: string): string {
 }
 
 /** Chave usada para detectar duplicatas: data + valor + descrição normalizada + conta. */
-export function chaveDuplicata(m: {
-  data: string | null;
-  valorCentavos: number;
-  descricao: string;
-  contaId?: string | null;
-}): string {
+export function chaveDuplicata(m: { data: string | null; valorCentavos: number; descricao: string; contaId?: string | null }): string {
   return [m.data ?? "sem-data", m.valorCentavos, normalizar(m.descricao), m.contaId ?? ""].join("|");
 }

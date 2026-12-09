@@ -25,7 +25,7 @@ const base: TransacaoVista = {
 
 describe("exportação", () => {
   it("neutraliza fórmulas em textos (injeção em planilha)", () => {
-    expect(textoSeguro("=HYPERLINK(\"http://x\")")).toBe("'=HYPERLINK(\"http://x\")");
+    expect(textoSeguro('=HYPERLINK("http://x")')).toBe('\'=HYPERLINK("http://x")');
     expect(textoSeguro("+55 11")).toBe("'+55 11");
     expect(textoSeguro("-1")).toBe("'-1");
     expect(textoSeguro("@SUM(A1)")).toBe("'@SUM(A1)");

@@ -8,10 +8,21 @@ export const MODO_CARTAO_SEED: ModoCartao = "so_fatura";
 type Linha = Omit<Movimento, "id">;
 
 const e = (data: string, descricao: string, valorCentavos: number, pessoa: string | null): Linha => ({
-  tipo: "entrada", data, descricao, valorCentavos, pessoa, formaPagamento: pessoa ? "pix" : null, categoria: null,
+  tipo: "entrada",
+  data,
+  descricao,
+  valorCentavos,
+  pessoa,
+  formaPagamento: pessoa ? "pix" : null,
+  categoria: null,
 });
 const s = (data: string, descricao: string, categoria: string, valorCentavos: number, extra: Partial<Linha> = {}): Linha => ({
-  tipo: "saida", data, descricao, categoria, valorCentavos, ...extra,
+  tipo: "saida",
+  data,
+  descricao,
+  categoria,
+  valorCentavos,
+  ...extra,
 });
 
 const linhas: Linha[] = [

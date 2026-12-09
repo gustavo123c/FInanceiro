@@ -2,8 +2,17 @@ import { describe, expect, it } from "vitest";
 import { SEED_DEZEMBRO, MODO_CARTAO_SEED } from "./seed-dezembro";
 import { calcularResumo, filtrarPeriodo } from "./calculos";
 import {
-  composicao, compararCategorias, detectarRecorrencias, formatarCurto, fraseComparacaoSaldo, fraseRitmo,
-  gastoPorDia, gerarInsights, resumoPorMes, ritmoDoMes, taxaDeEconomia,
+  composicao,
+  compararCategorias,
+  detectarRecorrencias,
+  formatarCurto,
+  fraseComparacaoSaldo,
+  fraseRitmo,
+  gastoPorDia,
+  gerarInsights,
+  resumoPorMes,
+  ritmoDoMes,
+  taxaDeEconomia,
 } from "./analise";
 import { deslocarMes, intervaloAnterior, intervaloDoPeriodo, mesSelecionado, rotuloDiaLongo, rotuloMes } from "./periodo";
 import { lerOFX } from "./ofx";

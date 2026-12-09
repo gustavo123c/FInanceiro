@@ -83,8 +83,11 @@ describe("banco de dados", () => {
     const catA = (await db.query<{ id: string }>(`select id from public.categorias where usuario_id = $1 limit 1`, [A])).rows[0].id;
     await expect(
       como(B, () =>
-        db.query(`insert into public.transacoes (tipo, valor_centavos, descricao, descricao_normalizada, chave_dedup, categoria_id)
-                  values ('saida', 100, 'x', 'x', 'x', $1)`, [catA]),
+        db.query(
+          `insert into public.transacoes (tipo, valor_centavos, descricao, descricao_normalizada, chave_dedup, categoria_id)
+                  values ('saida', 100, 'x', 'x', 'x', $1)`,
+          [catA],
+        ),
       ),
     ).rejects.toThrow(/foreign key/);
   });

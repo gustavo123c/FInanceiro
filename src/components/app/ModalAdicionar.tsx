@@ -39,8 +39,7 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
     }
   }
 
-  const idCategoria = (nome: string | null) =>
-    nome ? dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null : null;
+  const idCategoria = (nome: string | null) => (nome ? (dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null) : null);
 
   function mudar(p: Partial<EstadoLancamento>) {
     setErro(null);
@@ -118,13 +117,7 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
       titulo="Novo lançamento"
       rodape={
         <div className="flex items-center justify-end gap-2">
-          <button
-            type="submit"
-            form="form-adicionar"
-            onClick={() => (outroRef.current = true)}
-            disabled={salvando}
-            className="btn btn-secundario"
-          >
+          <button type="submit" form="form-adicionar" onClick={() => (outroRef.current = true)} disabled={salvando} className="btn btn-secundario">
             Salvar e adicionar outro
           </button>
           <button type="submit" form="form-adicionar" onClick={() => (outroRef.current = false)} disabled={salvando} className="btn btn-primario min-w-24">
@@ -144,9 +137,11 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
         <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar({ tipo })} />
         <CampoValor key={chave} valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} autoFoco />
 
-        <div className="flex items-center gap-2 rounded-xl bg-superficie-2 px-3">
-          <Sparkles className="size-4 shrink-0 text-marca" aria-hidden />
-          <label htmlFor="texto-rapido" className="sr-only">Escrever rápido</label>
+        <div className="bg-superficie-2 flex items-center gap-2 rounded-xl px-3">
+          <Sparkles className="text-marca size-4 shrink-0" aria-hidden />
+          <label htmlFor="texto-rapido" className="sr-only">
+            Escrever rápido
+          </label>
           <input
             id="texto-rapido"
             value={rapido}
@@ -159,25 +154,33 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
             }}
             onBlur={() => rapido && aplicarTextoRapido()}
             placeholder='Ou escreva: "uber 23,50 ontem"'
-            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-texto-3"
+            className="placeholder:text-texto-3 h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
             autoComplete="off"
           />
           {rapido && (
-            <button type="button" onClick={aplicarTextoRapido} className="btn btn-sm btn-fantasma text-marca">Preencher</button>
+            <button type="button" onClick={aplicarTextoRapido} className="btn btn-sm btn-fantasma text-marca">
+              Preencher
+            </button>
           )}
         </div>
 
         <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
 
-        {erro && <p role="alert" className="text-sm text-perigo">{erro}</p>}
+        {erro && (
+          <p role="alert" className="text-perigo text-sm">
+            {erro}
+          </p>
+        )}
         {duplicata && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-alerta-suave p-3 text-sm">
+          <div role="alert" className="bg-alerta-suave flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
             <span className="min-w-0 flex-1">{duplicata}</span>
-            <button type="button" className="btn btn-sm btn-secundario" onClick={() => salvar(true)}>Salvar mesmo assim</button>
+            <button type="button" className="btn btn-sm btn-secundario" onClick={() => salvar(true)}>
+              Salvar mesmo assim
+            </button>
           </div>
         )}
 
-        <Link href="/adicionar/planilha" onClick={onFechar} className="flex items-center gap-2 text-sm text-texto-2 hover:text-texto">
+        <Link href="/adicionar/planilha" onClick={onFechar} className="text-texto-2 hover:text-texto flex items-center gap-2 text-sm">
           <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
         </Link>
       </form>

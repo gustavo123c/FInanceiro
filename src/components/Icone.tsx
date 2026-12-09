@@ -1,7 +1,34 @@
 import {
-  Car, CircleEllipsis, CreditCard, Fuel, GraduationCap, HeartPulse, Home, PartyPopper,
-  Repeat, ShoppingBag, Users, Utensils, ArrowDownLeft, ArrowUpRight, PiggyBank, ArrowLeftRight,
-  Plane, Gift, Baby, Dog, Dumbbell, BookOpen, Briefcase, Smartphone, Shirt, Coffee, Bus, Wifi, ShoppingCart, Gamepad2,
+  Car,
+  CircleEllipsis,
+  CreditCard,
+  Fuel,
+  GraduationCap,
+  HeartPulse,
+  Home,
+  PartyPopper,
+  Repeat,
+  ShoppingBag,
+  Users,
+  Utensils,
+  ArrowDownLeft,
+  ArrowUpRight,
+  PiggyBank,
+  ArrowLeftRight,
+  Plane,
+  Gift,
+  Baby,
+  Dog,
+  Dumbbell,
+  BookOpen,
+  Briefcase,
+  Smartphone,
+  Shirt,
+  Coffee,
+  Bus,
+  Wifi,
+  ShoppingCart,
+  Gamepad2,
   type LucideIcon,
 } from "lucide-react";
 import type { TipoMovimento } from "@/lib/financas/tipos";
@@ -38,7 +65,20 @@ const ICONES: Record<string, LucideIcon> = {
 export const ICONES_DISPONIVEIS = Object.keys(ICONES);
 
 /** Paleta das categorias (mesma do banco; ordem validada para daltonismo nos 8 primeiros tons). */
-export const CORES_CATEGORIA = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263", "#6aabf1", "#b39cf5", "#8b93a1", "#6b717c"];
+export const CORES_CATEGORIA = [
+  "#338ced",
+  "#e76624",
+  "#00a888",
+  "#d28e05",
+  "#e24d8b",
+  "#0aac23",
+  "#9887ef",
+  "#eb6263",
+  "#6aabf1",
+  "#b39cf5",
+  "#8b93a1",
+  "#6b717c",
+];
 
 const POR_TIPO: Record<TipoMovimento, LucideIcon> = {
   entrada: ArrowDownLeft,

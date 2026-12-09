@@ -51,7 +51,8 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
         const nome = dados.categorias.find((c) => c.id === envio.categoriaId)?.nome;
         if (total > 0 && nome) {
           toast({
-            mensagem: total === 1 ? `Aplicar “${nome}” à outra transação de “${descricao}”?` : `Aplicar “${nome}” às outras ${total} transações de “${descricao}”?`,
+            mensagem:
+              total === 1 ? `Aplicar “${nome}” à outra transação de “${descricao}”?` : `Aplicar “${nome}” às outras ${total} transações de “${descricao}”?`,
             duracao: 12000,
             acao: {
               rotulo: "Aplicar",
@@ -101,7 +102,9 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             <Copy className="size-[18px]" />
           </button>
           <div className="flex-1" />
-          <button type="button" className="btn btn-secundario" onClick={onFechar}>Cancelar</button>
+          <button type="button" className="btn btn-secundario" onClick={onFechar}>
+            Cancelar
+          </button>
           <button type="submit" form="form-editar" className="btn btn-primario min-w-24" disabled={salvando}>
             {salvando ? "Salvando…" : "Salvar"}
           </button>
@@ -120,8 +123,12 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
           <AbasTipo tipo={estado.tipo} onTipo={(tipo) => setEstado({ ...estado, tipo })} />
           <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => setEstado({ ...estado, valorCentavos })} />
           <CamposLancamento estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} hoje={hojeISO()} comNota />
-          {erro && <p role="alert" className="text-sm text-perigo">{erro}</p>}
-          <p className="text-[12px] text-texto-3">
+          {erro && (
+            <p role="alert" className="text-perigo text-sm">
+              {erro}
+            </p>
+          )}
+          <p className="text-texto-3 text-[12px]">
             {ORIGEM[t.origem] ?? "Lançamento"}
             {t.hora ? ` · ${t.hora}` : ""}
           </p>

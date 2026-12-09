@@ -3,13 +3,7 @@
 import type { FormaPagamento, TipoMovimento } from "./tipos";
 import { parseValorBR } from "./dinheiro";
 import { somarDias, ultimoDiaDaSemana } from "./datas";
-import {
-  CATEGORIA_CARTAO,
-  CATEGORIA_PESSOAS,
-  ehPagamentoDeFatura,
-  sugerirCategoria,
-  type RegraCategorizacao,
-} from "./categorias";
+import { CATEGORIA_CARTAO, CATEGORIA_PESSOAS, ehPagamentoDeFatura, sugerirCategoria, type RegraCategorizacao } from "./categorias";
 import { capitalizar, normalizar } from "./texto";
 
 export interface LancamentoInterpretado {
@@ -24,8 +18,18 @@ export interface LancamentoInterpretado {
 }
 
 const DIAS_SEMANA: Record<string, number> = {
-  domingo: 0, segunda: 1, "segunda-feira": 1, terca: 2, "terca-feira": 2, quarta: 3, "quarta-feira": 3,
-  quinta: 4, "quinta-feira": 4, sexta: 5, "sexta-feira": 5, sabado: 6,
+  domingo: 0,
+  segunda: 1,
+  "segunda-feira": 1,
+  terca: 2,
+  "terca-feira": 2,
+  quarta: 3,
+  "quarta-feira": 3,
+  quinta: 4,
+  "quinta-feira": 4,
+  sexta: 5,
+  "sexta-feira": 5,
+  sabado: 6,
 };
 
 const VERBOS_ENTRADA = ["recebi", "ganhei", "entrou", "caiu", "recebido", "recebimento"];
@@ -33,21 +37,48 @@ const VERBOS_INVEST = ["investi", "apliquei", "aportei", "investimento", "aplica
 const VERBOS_SAIDA = ["paguei", "gastei", "comprei", "mandei", "enviei", "transferi", "passei", "dei"];
 const PALAVRAS_SALARIO = ["salario", "pagamento do trabalho", "trabalho"];
 const FORMAS: Record<string, FormaPagamento> = {
-  pix: "pix", debito: "debito", credito: "credito", "no credito": "credito", cartao: "credito",
-  dinheiro: "dinheiro", especie: "dinheiro", boleto: "boleto",
+  pix: "pix",
+  debito: "debito",
+  credito: "credito",
+  "no credito": "credito",
+  cartao: "credito",
+  dinheiro: "dinheiro",
+  especie: "dinheiro",
+  boleto: "boleto",
 };
-const LIGACOES = new Set(["de", "do", "da", "dos", "das", "para", "pra", "pro", "pros", "pras", "no", "na", "em", "com", "o", "a", "reais", "r", "rs", "real", "e", "um", "uma", "por"]);
+const LIGACOES = new Set([
+  "de",
+  "do",
+  "da",
+  "dos",
+  "das",
+  "para",
+  "pra",
+  "pro",
+  "pros",
+  "pras",
+  "no",
+  "na",
+  "em",
+  "com",
+  "o",
+  "a",
+  "reais",
+  "r",
+  "rs",
+  "real",
+  "e",
+  "um",
+  "uma",
+  "por",
+]);
 
 /** Remove acentos mas mantém maiúsculas/minúsculas e posições (mesmo comprimento não garantido). */
 function semAcento(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-export function interpretarTexto(
-  textoOriginal: string,
-  hoje: string,
-  regras: RegraCategorizacao[] = [],
-): LancamentoInterpretado | null {
+export function interpretarTexto(textoOriginal: string, hoje: string, regras: RegraCategorizacao[] = []): LancamentoInterpretado | null {
   const original = textoOriginal.trim();
   if (!original) return null;
 
@@ -66,9 +97,18 @@ export function interpretarTexto(
       data = !dm[3] && cand > hoje ? `${ano - 1}${cand.slice(4)}` : cand;
       continue;
     }
-    if (t === "hoje") { data = hoje; continue; }
-    if (t === "ontem") { data = somarDias(hoje, -1); continue; }
-    if (t === "anteontem") { data = somarDias(hoje, -2); continue; }
+    if (t === "hoje") {
+      data = hoje;
+      continue;
+    }
+    if (t === "ontem") {
+      data = somarDias(hoje, -1);
+      continue;
+    }
+    if (t === "anteontem") {
+      data = somarDias(hoje, -2);
+      continue;
+    }
     if (t in DIAS_SEMANA) {
       data = ultimoDiaDaSemana(hoje, DIAS_SEMANA[t]);
       // "sábado passado" / "na sexta" → mesma regra
@@ -111,15 +151,17 @@ export function interpretarTexto(
 
   // 4) Forma de pagamento
   let formaPagamento: FormaPagamento | null = null;
-  tokens = tokens.filter((t, i) => {
-    const f = FORMAS[t.n];
-    if (!f) return true;
-    // "cartao" só é forma de pagamento se não for "fatura do cartão"
-    if (t.n === "cartao" && palavras.includes("fatura")) return true;
-    formaPagamento = f;
-    if (i > 0 && ["no", "na", "via", "em", "de"].includes(tokens[i - 1].n)) tokens[i - 1].n = "__remover__";
-    return false;
-  }).filter((t) => t.n !== "__remover__");
+  tokens = tokens
+    .filter((t, i) => {
+      const f = FORMAS[t.n];
+      if (!f) return true;
+      // "cartao" só é forma de pagamento se não for "fatura do cartão"
+      if (t.n === "cartao" && palavras.includes("fatura")) return true;
+      formaPagamento = f;
+      if (i > 0 && ["no", "na", "via", "em", "de"].includes(tokens[i - 1].n)) tokens[i - 1].n = "__remover__";
+      return false;
+    })
+    .filter((t) => t.n !== "__remover__");
 
   // 5) Pessoa: "do Zeca" (entrada) / "para a Malu", "pra Malu" (saída)
   let pessoa: string | null = null;

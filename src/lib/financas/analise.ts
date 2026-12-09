@@ -92,9 +92,7 @@ export function fraseRitmo(r: Ritmo): string {
   if (r.variacao === null) return "Sem gastos no período de comparação.";
   const pct = Math.round(Math.abs(r.variacao) * 100);
   if (pct < 3) return "Você está no seu ritmo normal de gastos.";
-  return r.variacao < 0
-    ? `Você está ${pct}% abaixo do seu ritmo normal.`
-    : `Você está ${pct}% acima do seu ritmo normal.`;
+  return r.variacao < 0 ? `Você está ${pct}% abaixo do seu ritmo normal.` : `Você está ${pct}% acima do seu ritmo normal.`;
 }
 
 // ---------------------------------------------------------------- por mês
@@ -146,12 +144,7 @@ export function taxaDeEconomia(r: Resumo): number | null {
 const pct = (f: number) => `${Math.round(Math.abs(f) * 100)}%`;
 
 /** Até 3 frases curtas, sempre com número, só a partir de dados reais. */
-export function gerarInsights(
-  movs: Movimento[],
-  anteriores: Movimento[],
-  modo: ModoCartao,
-  rotuloAnterior: string,
-): string[] {
+export function gerarInsights(movs: Movimento[], anteriores: Movimento[], modo: ModoCartao, rotuloAnterior: string): string[] {
   const r = calcularResumo(movs, modo);
   if (r.saidas <= 0 && r.entradas <= 0) return [];
   const ra = calcularResumo(anteriores, modo);
@@ -222,7 +215,13 @@ export function detectarRecorrencias(movs: Movimento[], jaCadastradas: string[] 
     if (Math.max(...dias) - Math.min(...dias) > 3) continue;
     const ex = lista[0];
     if (cadastradas.has(normalizar(ex.descricao))) continue;
-    out.push({ descricao: ex.descricao, valorCentavos: ex.valorCentavos, dia: Math.round(dias.reduce((a, b) => a + b, 0) / dias.length), meses: porMes.size, tipo: ex.tipo });
+    out.push({
+      descricao: ex.descricao,
+      valorCentavos: ex.valorCentavos,
+      dia: Math.round(dias.reduce((a, b) => a + b, 0) / dias.length),
+      meses: porMes.size,
+      tipo: ex.tipo,
+    });
   }
   return out.sort((a, b) => b.meses - a.meses || b.valorCentavos - a.valorCentavos);
 }

@@ -58,10 +58,7 @@ export function ultimoDiaDaSemana(hoje: string, alvo: number): string {
   return somarDias(hoje, -diff);
 }
 
-const MESES = [
-  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
-];
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 export function nomeDoMes(iso: string): string {
   const [a, m] = iso.split("-").map(Number);

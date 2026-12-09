@@ -123,11 +123,19 @@ describe("planilha feita à mão", () => {
       ["06/12/2026", "Spotify", "12,90"],
     ];
     const itens = ler(linhas);
-    expect(itens.map((i) => [i.descricao, i.valorCentavos])).toEqual([["Uber", 2093], ["Bar", 5000], ["Spotify", 1290]]);
+    expect(itens.map((i) => [i.descricao, i.valorCentavos])).toEqual([
+      ["Uber", 2093],
+      ["Bar", 5000],
+      ["Spotify", 1290],
+    ]);
   });
 
   it("marca linhas repetidas na própria planilha", () => {
-    const linhas: Celula[][] = [["Data", "Descrição", "Valor"], ["04/12/2026", "Uber", "20,93"], ["04/12/2026", "uber", "20,93"]];
+    const linhas: Celula[][] = [
+      ["Data", "Descrição", "Valor"],
+      ["04/12/2026", "Uber", "20,93"],
+      ["04/12/2026", "uber", "20,93"],
+    ];
     const itens = ler(linhas);
     expect(itens[0].avisos).not.toContain("duplicata_no_arquivo");
     expect(itens[1].avisos).toContain("duplicata_no_arquivo");

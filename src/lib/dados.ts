@@ -106,12 +106,7 @@ export async function transacoesSemData(supabase: Cliente) {
 }
 
 export async function ultimasTransacoes(supabase: Cliente, n: number) {
-  const { data } = await supabase
-    .from("transacoes")
-    .select(SELECT_TRANSACAO)
-    .order("criado_em", { ascending: false })
-    .limit(n)
-    .returns<LinhaTransacao[]>();
+  const { data } = await supabase.from("transacoes").select(SELECT_TRANSACAO).order("criado_em", { ascending: false }).limit(n).returns<LinhaTransacao[]>();
   return (data ?? []).map(paraVista);
 }
 

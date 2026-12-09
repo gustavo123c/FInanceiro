@@ -57,19 +57,21 @@ export function Onboarding({ categorias }: { categorias: Categoria[] }) {
                     aria-pressed={ativa}
                     disabled={fixa}
                     onClick={() => alternar(c.id)}
-                    className={`flex w-full items-center gap-2 rounded-2xl p-3 text-left text-sm ring-1 ${ativa ? "bg-superficie font-medium ring-borda" : "bg-transparent text-texto-3 ring-borda line-through"}`}
+                    className={`flex w-full items-center gap-2 rounded-2xl p-3 text-left text-sm ring-1 ${ativa ? "bg-superficie ring-borda font-medium" : "text-texto-3 ring-borda bg-transparent line-through"}`}
                   >
                     <span className="grid size-8 place-items-center rounded-full" style={{ color: c.cor, backgroundColor: `${c.cor}1f` }}>
                       <IconeCategoria tipo="saida" nome={c.icone} className="size-4" />
                     </span>
                     <span className="flex-1">{c.nome}</span>
-                    {ativa && <Check className="size-4 text-marca" />}
+                    {ativa && <Check className="text-marca size-4" />}
                   </button>
                 </li>
               );
             })}
           </ul>
-          <button className="btn btn-primario mt-auto" onClick={() => setPasso(2)}>Continuar</button>
+          <button className="btn btn-primario mt-auto" onClick={() => setPasso(2)}>
+            Continuar
+          </button>
         </>
       )}
 
@@ -80,7 +82,9 @@ export function Onboarding({ categorias }: { categorias: Categoria[] }) {
             <p className="text-texto-2">Assim o site nunca conta o mesmo gasto duas vezes.</p>
           </div>
           <SeletorModoCartao nome="onboarding-cartao" valor={modo} aoMudar={setModo} />
-          <button className="btn btn-primario mt-auto" onClick={() => setPasso(3)}>Continuar</button>
+          <button className="btn btn-primario mt-auto" onClick={() => setPasso(3)}>
+            Continuar
+          </button>
         </>
       )}
 
@@ -89,8 +93,7 @@ export function Onboarding({ categorias }: { categorias: Categoria[] }) {
           <div className="space-y-2">
             <h1 className="text-2xl font-bold">Tudo pronto!</h1>
             <p className="text-texto-2">
-              Agora faça seu primeiro lançamento. É só escrever do seu jeito, como <b>“uber 20,93”</b> ou{" "}
-              <b>“recebi 65 do zeca ontem”</b>.
+              Agora faça seu primeiro lançamento. É só escrever do seu jeito, como <b>“uber 20,93”</b> ou <b>“recebi 65 do zeca ontem”</b>.
             </p>
           </div>
           <button

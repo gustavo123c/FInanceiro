@@ -41,7 +41,7 @@ export function GraficoRitmo({
 
   const grafico = (
     <div ref={ref} className="relative" onMouseLeave={() => setHover(null)}>
-      {(
+      {
         <svg
           width={medido ? largura : "100%"}
           height={altura}
@@ -81,15 +81,21 @@ export function GraficoRitmo({
             </g>
           )}
         </svg>
-      )}
+      }
       {hover !== null && (
         <Dica x={x(hover)} y={m.t} largura={largura}>
           <p className="mb-1 font-semibold">Dia {hover}</p>
           {hover <= atual.length && (
-            <p className="flex justify-between gap-4"><span className="text-texto-2">Este mês</span><span className="valor">{formatarBRL(atual[hover - 1])}</span></p>
+            <p className="flex justify-between gap-4">
+              <span className="text-texto-2">Este mês</span>
+              <span className="valor">{formatarBRL(atual[hover - 1])}</span>
+            </p>
           )}
           {media && (
-            <p className="flex justify-between gap-4"><span className="text-texto-2">{rotuloMedia}</span><span className="valor">{formatarBRL(media[hover - 1])}</span></p>
+            <p className="flex justify-between gap-4">
+              <span className="text-texto-2">{rotuloMedia}</span>
+              <span className="valor">{formatarBRL(media[hover - 1])}</span>
+            </p>
           )}
         </Dica>
       )}
@@ -101,14 +107,16 @@ export function GraficoRitmo({
       titulo={
         <>
           <h2 className="titulo-secao">Estou gastando mais rápido que o normal?</h2>
-          <p className="mt-0.5 text-[13px] text-texto-2">{frase}</p>
+          <p className="text-texto-2 mt-0.5 text-[13px]">{frase}</p>
         </>
       }
       grafico={
         <>
           {grafico}
           <div className="mt-2">
-            <Legenda itens={[{ rotulo: "Este mês", cor: COR_ATUAL, linha: true }, ...(media ? [{ rotulo: rotuloMedia, cor: COR_MEDIA, tracejado: true }] : [])]} />
+            <Legenda
+              itens={[{ rotulo: "Este mês", cor: COR_ATUAL, linha: true }, ...(media ? [{ rotulo: rotuloMedia, cor: COR_MEDIA, tracejado: true }] : [])]}
+            />
           </div>
         </>
       }

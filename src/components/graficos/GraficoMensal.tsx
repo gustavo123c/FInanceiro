@@ -19,7 +19,12 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
   const max = Math.max(1, ...meses.flatMap((x) => [x.entradas, x.saidas, x.saldo]));
   const min = Math.min(0, ...meses.map((x) => x.saldo));
   const pos = escalaY(max);
-  const neg = min < 0 ? escalaY(-min).slice(1).map((v) => -v) : [];
+  const neg =
+    min < 0
+      ? escalaY(-min)
+          .slice(1)
+          .map((v) => -v)
+      : [];
   const topo = pos[pos.length - 1];
   const fundo = neg.length ? neg[neg.length - 1] : 0;
   const marcas = [...neg.reverse(), ...pos];
@@ -45,10 +50,15 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
 
   const grafico = (
     <div ref={ref} className="relative" onMouseLeave={() => setHover(null)}>
-      {(
-        <svg width={medido ? largura : "100%"} height={altura}
+      {
+        <svg
+          width={medido ? largura : "100%"}
+          height={altura}
           viewBox={`0 0 ${largura} ${altura}`}
-          preserveAspectRatio="xMinYMid meet" role="img" aria-label="Entradas, gastos e saldo por mês">
+          preserveAspectRatio="xMinYMid meet"
+          role="img"
+          aria-label="Entradas, gastos e saldo por mês"
+        >
           {marcas.map((v) => (
             <g key={v}>
               <line x1={m.l} x2={m.l + w} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--borda-forte)" : "var(--grade)"} />
@@ -86,7 +96,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
             />
           ))}
         </svg>
-      )}
+      }
       {hover !== null && meses[hover] && (
         <Dica x={cx(hover)} y={m.t} largura={largura}>
           <p className="mb-1 font-semibold">{rotuloMes(meses[hover].mes)}</p>
@@ -98,7 +108,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
             ] as const
           ).map(([r, v, c]) => (
             <p key={r} className="flex items-center justify-between gap-4">
-              <span className="flex items-center gap-1.5 text-texto-2">
+              <span className="text-texto-2 flex items-center gap-1.5">
                 <span className="size-2 rounded-full" style={{ background: c }} aria-hidden /> {r}
               </span>
               <span className="valor">{formatarBRL(v)}</span>
@@ -114,7 +124,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
       titulo={
         <>
           <h2 className="titulo-secao">Estou ganhando mais do que gasto?</h2>
-          <p className="mt-0.5 text-[13px] text-texto-2">Entradas e gastos de cada mês, com o saldo que sobrou.</p>
+          <p className="text-texto-2 mt-0.5 text-[13px]">Entradas e gastos de cada mês, com o saldo que sobrou.</p>
         </>
       }
       grafico={

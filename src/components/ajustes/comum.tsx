@@ -3,13 +3,27 @@
 import { useTransition } from "react";
 import { useApp } from "@/components/app/contexto";
 
-export function Secao({ id, titulo, descricao, acao, children }: { id: string; titulo: string; descricao?: string; acao?: React.ReactNode; children: React.ReactNode }) {
+export function Secao({
+  id,
+  titulo,
+  descricao,
+  acao,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  descricao?: string;
+  acao?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section id={id} aria-labelledby={`t-${id}`} className="card scroll-mt-24 p-5 md:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={`t-${id}`} className="text-[20px] font-semibold tracking-tight">{titulo}</h2>
-          {descricao && <p className="mt-0.5 text-[13px] text-texto-2">{descricao}</p>}
+          <h2 id={`t-${id}`} className="text-[20px] font-semibold tracking-tight">
+            {titulo}
+          </h2>
+          {descricao && <p className="text-texto-2 mt-0.5 text-[13px]">{descricao}</p>}
         </div>
         {acao}
       </div>

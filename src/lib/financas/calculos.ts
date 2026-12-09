@@ -109,9 +109,7 @@ export function topEstabelecimentos(movs: Movimento[], modo: ModoCartao): Estabe
     g.total += m.valorCentavos;
     grupos.set(chave, g);
   }
-  return [...grupos.values()]
-    .map((g) => ({ ...g, media: Math.round(g.total / g.quantidade) }))
-    .sort((a, b) => b.total - a.total);
+  return [...grupos.values()].map((g) => ({ ...g, media: Math.round(g.total / g.quantidade) })).sort((a, b) => b.total - a.total);
 }
 
 export function maioresGastos(movs: Movimento[], modo: ModoCartao, n = 5): Movimento[] {
@@ -150,9 +148,7 @@ export function totaisPorPessoa(movs: Movimento[]): TotalPessoa[] {
 export function riscoCartaoEmDobro(movs: Movimento[], modo: ModoCartao): boolean {
   if (modo !== "so_fatura") return false;
   const temFatura = movs.some((m) => m.tipo === "saida" && m.ehPagamentoFatura);
-  const temCompraCredito = movs.some(
-    (m) => m.tipo === "saida" && !m.ehPagamentoFatura && m.formaPagamento === "credito",
-  );
+  const temCompraCredito = movs.some((m) => m.tipo === "saida" && !m.ehPagamentoFatura && m.formaPagamento === "credito");
   return temFatura && temCompraCredito;
 }
 

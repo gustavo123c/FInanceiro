@@ -72,7 +72,10 @@ export function TelaTransacoes({
     return [...m].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([valor, cor]) => ({ valor, rotulo: valor, cor }));
   }, [transacoes]);
   const opcoesPessoa = useMemo(
-    () => [...new Set(transacoes.map((t) => t.pessoa).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR")).map((p) => ({ valor: p, rotulo: p })),
+    () =>
+      [...new Set(transacoes.map((t) => t.pessoa).filter(Boolean) as string[])]
+        .sort((a, b) => a.localeCompare(b, "pt-BR"))
+        .map((p) => ({ valor: p, rotulo: p })),
     [transacoes],
   );
   const opcoesConta = useMemo(() => dados.contas.map((c) => ({ valor: c.id, rotulo: c.nome })), [dados.contas]);
@@ -82,7 +85,9 @@ export function TelaTransacoes({
     () =>
       transacoes.filter((t) => {
         if (termo) {
-          const alvo = normalizar(`${t.descricao} ${t.categoria ?? ""} ${t.pessoa ?? ""} ${t.observacao ?? ""} ${(t.valorCentavos / 100).toFixed(2).replace(".", ",")}`);
+          const alvo = normalizar(
+            `${t.descricao} ${t.categoria ?? ""} ${t.pessoa ?? ""} ${t.observacao ?? ""} ${(t.valorCentavos / 100).toFixed(2).replace(".", ",")}`,
+          );
           if (!termo.split(" ").every((p) => alvo.includes(p))) return false;
         }
         if (tipos.size && !tipos.has(t.tipo)) return false;
@@ -140,16 +145,21 @@ export function TelaTransacoes({
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-semibold tracking-tight md:text-[32px]">Transações</h1>
-          <p className="text-[13px] text-texto-2">{rotuloMes}</p>
+          <p className="text-texto-2 text-[13px]">{rotuloMes}</p>
         </div>
-        <button type="button" className="btn btn-secundario btn-sm" onClick={() => baixar(`transacoes-${mes}.csv`, paraCSV(filtradas))} disabled={!filtradas.length}>
+        <button
+          type="button"
+          className="btn btn-secundario btn-sm"
+          onClick={() => baixar(`transacoes-${mes}.csv`, paraCSV(filtradas))}
+          disabled={!filtradas.length}
+        >
           <Download className="size-4" aria-hidden /> Exportar CSV
         </button>
       </div>
 
-      <div className="sticky top-16 z-20 -mx-4 space-y-3 bg-fundo/95 px-4 pt-1 pb-3 backdrop-blur-md md:-mx-6 md:px-6">
+      <div className="bg-fundo/95 sticky top-16 z-20 -mx-4 space-y-3 px-4 pt-1 pb-3 backdrop-blur-md md:-mx-6 md:px-6">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-texto-3" aria-hidden />
+          <Search className="text-texto-3 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
           <input
             ref={busca}
             type="search"
@@ -169,11 +179,18 @@ export function TelaTransacoes({
           <FiltroOpcoes rotulo="Categoria" opcoes={opcoesCat} marcados={cats} onMudar={setCats} />
           <FiltroOpcoes rotulo="Pessoa" opcoes={opcoesPessoa} marcados={pessoas} onMudar={setPessoas} />
           {opcoesConta.length > 1 && <FiltroOpcoes rotulo="Conta" opcoes={opcoesConta} marcados={contas} onMudar={setContas} />}
-          <FiltroValor min={vmin} max={vmax} onMudar={(a, b) => { setVmin(a); setVmax(b); }} />
+          <FiltroValor
+            min={vmin}
+            max={vmax}
+            onMudar={(a, b) => {
+              setVmin(a);
+              setVmax(b);
+            }}
+          />
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-[13px] text-texto-2 md:px-3">
+      <div className="text-texto-2 mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-[13px] md:px-3">
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -186,10 +203,14 @@ export function TelaTransacoes({
             {filtradas.length} {filtradas.length === 1 ? "transação" : "transações"}
           </span>
         </label>
-        <span className="valor">Entradas <span className="text-entrada">{formatarBRL(totais.entradas, { sinal: true })}</span></span>
-        <span className="valor">Gastos <span className="text-texto">{formatarBRL(-totais.gastos)}</span></span>
+        <span className="valor">
+          Entradas <span className="text-entrada">{formatarBRL(totais.entradas, { sinal: true })}</span>
+        </span>
+        <span className="valor">
+          Gastos <span className="text-texto">{formatarBRL(-totais.gastos)}</span>
+        </span>
         {temFiltro && (
-          <button type="button" onClick={limpar} className="ml-auto flex items-center gap-1 text-texto-2 hover:text-texto">
+          <button type="button" onClick={limpar} className="text-texto-2 hover:text-texto ml-auto flex items-center gap-1">
             <X className="size-3.5" aria-hidden /> Limpar filtros
           </button>
         )}
@@ -198,8 +219,12 @@ export function TelaTransacoes({
       {filtradas.length === 0 ? (
         <div className="card px-6 py-12 text-center">
           <p className="font-medium">{temFiltro ? "Nenhuma transação com esses filtros" : `Nada lançado em ${rotuloMes.toLowerCase()}`}</p>
-          <p className="mt-1 text-[13px] text-texto-2">{temFiltro ? "Tente outro termo ou limpe os filtros." : "Aperte N para adicionar o primeiro."}</p>
-          {temFiltro && <button type="button" onClick={limpar} className="btn btn-secundario btn-sm mt-4">Limpar filtros</button>}
+          <p className="text-texto-2 mt-1 text-[13px]">{temFiltro ? "Tente outro termo ou limpe os filtros." : "Aperte N para adicionar o primeiro."}</p>
+          {temFiltro && (
+            <button type="button" onClick={limpar} className="btn btn-secundario btn-sm mt-4">
+              Limpar filtros
+            </button>
+          )}
         </div>
       ) : (
         <ListaTransacoes transacoes={visiveis} hoje={hoje} modo={modo} selecionadas={sel} alternar={alternar} deslizar />
@@ -213,12 +238,18 @@ export function TelaTransacoes({
 
       {sel.size > 0 && (
         <div className="anim-baixo fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-6">
-          <div role="toolbar" aria-label="Ações em massa" className="flex w-full max-w-xl items-center gap-1 rounded-2xl bg-superficie p-1.5 pl-4 shadow-[var(--sombra-flutuante)]">
+          <div
+            role="toolbar"
+            aria-label="Ações em massa"
+            className="bg-superficie flex w-full max-w-xl items-center gap-1 rounded-2xl p-1.5 pl-4 shadow-[var(--sombra-flutuante)]"
+          >
             <span className="tabular flex-1 text-[14px] font-medium">
               {sel.size} {sel.size === 1 ? "selecionada" : "selecionadas"}
             </span>
             <label className="relative">
-              <span className="btn btn-fantasma btn-sm pointer-events-none"><Tag className="size-4" aria-hidden /> Categoria</span>
+              <span className="btn btn-fantasma btn-sm pointer-events-none">
+                <Tag className="size-4" aria-hidden /> Categoria
+              </span>
               <select
                 aria-label="Mudar categoria das selecionadas"
                 className="absolute inset-0 cursor-pointer opacity-0"
@@ -243,8 +274,14 @@ export function TelaTransacoes({
                   });
                 }}
               >
-                <option value="" disabled>Mover para…</option>
-                {dados.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                <option value="" disabled>
+                  Mover para…
+                </option>
+                {dados.categorias.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
               </select>
             </label>
             <button type="button" className="btn btn-fantasma btn-sm" onClick={() => baixar(`transacoes-selecionadas.csv`, paraCSV(selecionadas))}>
