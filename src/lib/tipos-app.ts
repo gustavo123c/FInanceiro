@@ -89,6 +89,8 @@ export interface DadosApp {
   papel: Papel;
   equipe: Membro[];
   centrosCusto: CentroCusto[];
+  /** Contadores das filas da navegação lateral */
+  contagens: { revisao: number; meus: number };
   categorias: Categoria[];
   pessoas: Pessoa[];
   contas: Conta[];

@@ -129,6 +129,21 @@ export async function transacoesDoPeriodo(supabase: Cliente, inicio: string, fim
   return todas;
 }
 
+/** Fila de trabalho: lançamentos em aberto de qualquer data (até 1000), agrupados por dia na lista. */
+export async function transacoesDaFila(supabase: Cliente, fila: "revisao" | "meus" | "abertos", eu: string): Promise<TransacaoVista[]> {
+  let q = supabase.from("transacoes").select(SELECT_TRANSACAO);
+  if (fila === "revisao") q = q.in("status", ["pendente", "em_revisao"]);
+  else if (fila === "meus") q = q.eq("responsavel_id", eu).in("status", ["pendente", "em_revisao", "aprovado"]);
+  else q = q.in("status", ["pendente", "em_revisao", "aprovado"]);
+  const { data, error } = await q
+    .order("data", { ascending: false, nullsFirst: true })
+    .order("criado_em", { ascending: false })
+    .limit(1000)
+    .returns<LinhaTransacao[]>();
+  if (error) throw new Error("Não foi possível carregar a fila.");
+  return data.map(paraVista);
+}
+
 export async function transacoesSemData(supabase: Cliente) {
   const { data } = await supabase
     .from("transacoes")
@@ -162,7 +177,7 @@ export async function listarCategorias(supabase: Cliente, incluirArquivadas = fa
 /** Tudo o que o "casco" do site precisa: header, modal de adicionar, ⌘K. */
 export async function carregarDadosApp(): Promise<DadosApp> {
   const { supabase, perfil, email, empresa, papel, id } = await exigirUsuario();
-  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros] = await Promise.all([
+  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, revisao, meus] = await Promise.all([
     listarCategorias(supabase),
     supabase.from("pessoas").select("id, nome").order("nome"),
     supabase.from("contas").select("id, nome, tipo, arquivada").eq("arquivada", false).order("criado_em"),
@@ -171,6 +186,8 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     listarEquipe(supabase, empresa.id, id),
     supabase.from("membros").select("papel, empresa:empresas(id, nome)").eq("usuario_id", id),
     supabase.from("centros_custo").select("id, nome, codigo").eq("arquivado", false).order("nome"),
+    supabase.from("transacoes").select("id", { count: "exact", head: true }).in("status", ["pendente", "em_revisao"]),
+    supabase.from("transacoes").select("id", { count: "exact", head: true }).eq("responsavel_id", id).in("status", ["pendente", "em_revisao", "aprovado"]),
   ]);
   const contagem = new Map<string, number>();
   (usos.data ?? []).forEach((u) => contagem.set(u.categoria_id!, (contagem.get(u.categoria_id!) ?? 0) + 1));
@@ -185,6 +202,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
       .map((m) => ({ id: m.empresa!.id, nome: m.empresa!.nome, papel: m.papel }))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     centrosCusto: (centros.data ?? []) as CentroCusto[],
+    contagens: { revisao: revisao.count ?? 0, meus: meus.count ?? 0 },
     categorias: cats.map((c) => ({ ...c, usos: contagem.get(c.id) ?? 0 })),
     pessoas: (pessoas.data ?? []) as Pessoa[],
     contas: (contas.data ?? []) as Conta[],

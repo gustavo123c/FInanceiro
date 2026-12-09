@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { DadosApp, TransacaoVista } from "@/lib/tipos-app";
+import type { DadosApp, Membro, TransacaoVista } from "@/lib/tipos-app";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 
 export interface AvisoToast {
@@ -13,6 +13,10 @@ export interface AvisoToast {
 
 export interface ContextoApp {
   dados: DadosApp;
+  /** admin ou editor: pode criar e alterar (visualizador só lê e comenta) */
+  podeEditar: boolean;
+  membro: (id: string | null | undefined) => Membro | null;
+  abrirCompartilhar: () => void;
   toast: (t: AvisoToast) => void;
   abrirAdicionar: (opcoes?: { tipo?: TipoMovimento }) => void;
   abrirEdicao: (t: TransacaoVista) => void;

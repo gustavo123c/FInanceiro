@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Plus, Search, Settings, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Plus, Search, Settings } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
 import { PAGINAS, estaAtivo, useMes } from "./navegacao";
 import { useApp } from "./contexto";
+import { SimboloSaldo } from "@/components/ui/Marca";
 
 const nadaAssinar = () => () => {};
 
@@ -158,9 +159,8 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
 }
 
 export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalhos: () => void }) {
-  const caminho = usePathname();
   const { link } = useMes();
-  const { abrirAdicionar } = useApp();
+  const { abrirAdicionar, podeEditar } = useApp();
   // Lido do navegador sem efeito: no servidor vale "false" e no cliente o valor real.
   const mac = useSyncExternalStore(
     nadaAssinar,
@@ -169,32 +169,14 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   );
 
   return (
-    <header className="border-borda bg-fundo/85 sticky top-0 z-30 border-b backdrop-blur-md">
+    <header className="border-borda bg-fundo/85 sticky top-0 z-30 border-b backdrop-blur-md lg:hidden">
       <div className="container-app flex h-16 items-center gap-2 md:gap-4">
-        <Link href={link("/")} className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Meus Gastos, início">
-          <span className="bg-marca text-marca-texto grid size-8 place-items-center rounded-lg">
-            <Wallet className="size-4" strokeWidth={2.4} />
+        <Link href={link("/")} className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
+          <span className="bg-tinta text-tinta-texto grid size-8 place-items-center rounded-lg">
+            <SimboloSaldo className="size-[18px]" />
           </span>
-          <span className="hidden lg:inline">Meus Gastos</span>
+          <span className="hidden md:inline">Saldo</span>
         </Link>
-
-        <nav aria-label="Principal" className="ml-2 hidden items-center gap-1 md:flex">
-          {PAGINAS.map(({ href, rotulo }) => {
-            const a = estaAtivo(caminho, href);
-            return (
-              <Link
-                key={href}
-                href={link(href)}
-                aria-current={a ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-[14px] font-medium transition-colors duration-150 ${
-                  a ? "bg-marca-suave text-marca" : "text-texto-2 hover:bg-superficie-2 hover:text-texto"
-                }`}
-              >
-                {rotulo}
-              </Link>
-            );
-          })}
-        </nav>
 
         <div className="flex flex-1 justify-center md:justify-end">
           <SeletorMes />
@@ -212,9 +194,11 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
           <Search className="size-5" />
         </button>
 
-        <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario hidden md:inline-flex" data-dica="Adicionar (N)">
-          <Plus className="size-4" strokeWidth={2.5} aria-hidden /> Adicionar
-        </button>
+        {podeEditar && (
+          <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario hidden md:inline-flex" data-dica="Adicionar (N)">
+            <Plus className="size-4" strokeWidth={2.5} aria-hidden /> Adicionar
+          </button>
+        )}
 
         <MenuUsuario onAtalhos={onAtalhos} />
       </div>
@@ -225,27 +209,31 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
 export function BarraInferior() {
   const caminho = usePathname();
   const { link } = useMes();
-  const { abrirAdicionar } = useApp();
+  const { abrirAdicionar, podeEditar } = useApp();
   const [a, b, c, d] = PAGINAS;
 
   return (
     <nav
       aria-label="Principal"
-      className="border-borda bg-superficie/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="border-borda bg-superficie/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <div className="flex items-center px-1">
         <Aba p={a} caminho={caminho} href={link(a.href)} />
         <Aba p={b} caminho={caminho} href={link(b.href)} />
-        <div className="flex flex-1 justify-center">
-          <button
-            type="button"
-            onClick={() => abrirAdicionar()}
-            aria-label="Adicionar lançamento"
-            className="bg-marca text-marca-texto grid size-12 place-items-center rounded-2xl shadow-md active:scale-95"
-          >
-            <Plus className="size-6" strokeWidth={2.5} />
-          </button>
-        </div>
+        {podeEditar ? (
+          <div className="flex flex-1 justify-center">
+            <button
+              type="button"
+              onClick={() => abrirAdicionar()}
+              aria-label="Adicionar lançamento"
+              className="bg-marca text-marca-texto grid size-12 place-items-center rounded-2xl shadow-md active:scale-95"
+            >
+              <Plus className="size-6" strokeWidth={2.5} />
+            </button>
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
         <Aba p={c} caminho={caminho} href={link(c.href)} />
         <Aba p={d} caminho={caminho} href={link(d.href)} />
       </div>
