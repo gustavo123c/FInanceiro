@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import type { DadosApp, TransacaoVista } from "@/lib/tipos-app";
+import type { DadosApp, Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import type { DadosLancamento } from "@/app/acoes";
 import { somarDias } from "@/lib/financas/datas";
@@ -20,6 +20,11 @@ export interface EstadoLancamento {
   contaId: string | null;
   contaDestinoId: string | null;
   observacao: string;
+  status: StatusLancamento;
+  prioridade: Prioridade;
+  responsavelId: string | null;
+  vencimento: string | null;
+  centroCustoId: string | null;
 }
 
 export const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
@@ -41,6 +46,11 @@ export function estadoVazio(dados: DadosApp, tipo: TipoMovimento, hoje: string):
     contaId: dados.contas[0]?.id ?? null,
     contaDestinoId: dados.contas[1]?.id ?? null,
     observacao: "",
+    status: "pago",
+    prioridade: "media",
+    responsavelId: null,
+    vencimento: null,
+    centroCustoId: null,
   };
 }
 
@@ -56,6 +66,11 @@ export function estadoDe(t: TransacaoVista): EstadoLancamento {
     contaId: t.contaId ?? null,
     contaDestinoId: t.contaDestinoId,
     observacao: t.observacao ?? "",
+    status: t.status,
+    prioridade: t.prioridade,
+    responsavelId: t.responsavelId,
+    vencimento: t.vencimento,
+    centroCustoId: t.centroCustoId,
   };
 }
 
@@ -72,6 +87,11 @@ export function paraEnvio(e: EstadoLancamento, dados: DadosApp): DadosLancamento
     contaDestinoId: e.tipo === "transferencia" ? e.contaDestinoId : null,
     observacao: e.observacao.trim() || null,
     ehPagamentoFatura: e.tipo === "saida" && cat?.nome === CATEGORIA_CARTAO,
+    status: e.status,
+    prioridade: e.prioridade,
+    responsavelId: e.responsavelId,
+    vencimento: e.vencimento,
+    centroCustoId: e.centroCustoId,
   };
 }
 

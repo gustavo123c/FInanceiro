@@ -12,6 +12,7 @@ import { normalizar } from "@/lib/financas/texto";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
+import { CamposFluxo } from "./Fluxo";
 
 export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: boolean; tipoInicial: TipoMovimento; onFechar: () => void }) {
   const { dados, toast, destacar } = useApp();
@@ -165,6 +166,18 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
         </div>
 
         <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
+        <details className="group">
+          <summary className="text-texto-2 hover:text-texto flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium select-none">
+            <span className="transition-transform group-open:rotate-90" aria-hidden>
+              ›
+            </span>
+            Aprovação, responsável e vencimento
+            {estado.status !== "pago" && <span className="selo ml-1">{estado.status === "pendente" ? "Pendente" : "Em aberto"}</span>}
+          </summary>
+          <div className="pt-3">
+            <CamposFluxo estado={estado} mudar={mudar} dados={dados} />
+          </div>
+        </details>
 
         {erro && (
           <p role="alert" className="text-perigo text-sm">
