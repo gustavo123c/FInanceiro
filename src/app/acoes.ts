@@ -363,51 +363,18 @@ export async function concluirOnboarding(entrada: { modo: "por_compra" | "so_fat
 
 export type EstadoEntrar = { ok: boolean; mensagem: string } | null;
 
-const LIMITE_EMAIL = "Muitos e-mails pedidos em pouco tempo. Tente de novo em cerca de 1 hora.";
+/** Domínio interno das contas: o usuário digita só "adm" e o Supabase recebe "adm@meusgastos.local". */
+const DOMINIO_LOGIN = "meusgastos.local";
 
-function limiteDeEmail(error: { code?: string; status?: number }) {
-  return error.code === "over_email_send_rate_limit" || error.status === 429;
-}
-
-/** Entrar, criar conta ou pedir e-mail para criar/recuperar a senha, conforme o campo "modo". */
 export async function entrarComSenha(_: EstadoEntrar, form: FormData): Promise<EstadoEntrar> {
-  const modo = z.enum(["entrar", "criar", "esqueci"]).catch("entrar").parse(form.get("modo"));
-  const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
-  if (!email.success) return { ok: false, mensagem: "Digite um e-mail válido." };
-  const supabase = await criarClienteServidor();
-  const origem = await origemDoSite();
-
-  if (modo === "esqueci") {
-    const { error } = await supabase.auth.resetPasswordForEmail(email.data, { redirectTo: `${origem}/auth/callback?next=/nova-senha` });
-    if (error) return { ok: false, mensagem: limiteDeEmail(error) ? LIMITE_EMAIL : "Não foi possível enviar o e-mail agora. Tente em alguns minutos." };
-    return { ok: true, mensagem: `Se existir uma conta para ${email.data}, enviamos um link para você criar a senha. Abra o e-mail neste aparelho.` };
-  }
-
+  const usuario = String(form.get("usuario") ?? "").trim().toLowerCase();
   const senha = String(form.get("senha") ?? "");
-  if (modo === "criar") {
-    if (senha.length < 8) return { ok: false, mensagem: "A senha precisa ter pelo menos 8 caracteres." };
-    const { data, error } = await supabase.auth.signUp({ email: email.data, password: senha, options: { emailRedirectTo: `${origem}/auth/callback` } });
-    if (error) {
-      if (limiteDeEmail(error)) return { ok: false, mensagem: LIMITE_EMAIL };
-      if (error.code === "weak_password") return { ok: false, mensagem: "Essa senha é fraca demais. Use uma mais longa ou misture letras e números." };
-      if (error.code === "user_already_exists") return { ok: false, mensagem: "Esse e-mail já tem conta. Entre com a senha ou toque em “Esqueci a senha”." };
-      return { ok: false, mensagem: "Não foi possível criar a conta agora. Tente em alguns minutos." };
-    }
-    if (data.session) redirect("/");
-    // Sem sessão e sem identidades: o e-mail já estava cadastrado.
-    if (data.user && data.user.identities?.length === 0) {
-      return { ok: false, mensagem: "Esse e-mail já tem conta. Entre com a senha ou toque em “Esqueci a senha”." };
-    }
-    return { ok: true, mensagem: `Enviamos um e-mail para ${email.data} para confirmar a conta. Depois disso, é só entrar com e-mail e senha.` };
-  }
-
-  if (!senha) return { ok: false, mensagem: "Digite sua senha." };
-  const { error } = await supabase.auth.signInWithPassword({ email: email.data, password: senha });
+  if (!usuario || !senha) return { ok: false, mensagem: "Digite usuário e senha." };
+  const email = usuario.includes("@") ? usuario : `${usuario}@${DOMINIO_LOGIN}`;
+  const supabase = await criarClienteServidor();
+  const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
   if (error) {
-    if (error.code === "email_not_confirmed") return { ok: false, mensagem: "Confirme sua conta pelo e-mail que enviamos e tente de novo." };
-    if (error.code === "invalid_credentials") {
-      return { ok: false, mensagem: "E-mail ou senha incorretos. Se você ainda não tem senha, toque em “Esqueci a senha” para criar uma." };
-    }
+    if (error.code === "invalid_credentials") return { ok: false, mensagem: "Usuário ou senha incorretos." };
     return { ok: false, mensagem: "Não foi possível entrar agora. Tente em alguns minutos." };
   }
   redirect("/");

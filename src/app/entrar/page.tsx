@@ -4,7 +4,7 @@ import { FormEntrar } from "./FormEntrar";
 import { entrarComGoogle } from "../acoes";
 
 const ERROS: Record<string, string> = {
-  link: "Esse link expirou ou já foi usado. Peça um novo em “Esqueci a senha”.",
+  link: "Esse link expirou ou já foi usado.",
   google: "Não foi possível entrar com o Google agora.",
 };
 
