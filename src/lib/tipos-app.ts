@@ -10,6 +10,36 @@ export interface Perfil {
   onboarding_ok: boolean;
   cartao_dia_fechamento: number | null;
   cartao_dia_vencimento: number | null;
+  empresa_atual_id: string | null;
+}
+
+export type Papel = "admin" | "editor" | "visualizador";
+export type StatusLancamento = "pendente" | "em_revisao" | "aprovado" | "pago" | "cancelado";
+export type Prioridade = "baixa" | "media" | "alta" | "urgente";
+
+export interface Empresa {
+  id: string;
+  nome: string;
+  documento: string | null;
+  logo_url: string | null;
+  moeda: string;
+  plano_id: string;
+  assinatura_status: string;
+}
+
+/** Pessoa da equipe (membro da empresa atual). */
+export interface Membro {
+  id: string; // usuario_id
+  nome: string;
+  papel: Papel;
+  cargo: string | null;
+  eu: boolean;
+}
+
+export interface CentroCusto {
+  id: string;
+  nome: string;
+  codigo: string | null;
 }
 
 export interface Categoria {
@@ -43,11 +73,24 @@ export interface TransacaoVista extends Movimento {
   contaDestinoId: string | null;
   observacao: string | null;
   criadoEm: string;
+  status: StatusLancamento;
+  prioridade: Prioridade;
+  responsavelId: string | null;
+  vencimento: string | null;
+  centroCustoId: string | null;
 }
 
 export interface DadosApp {
   perfil: Perfil;
   email: string | null;
+  empresa: Empresa;
+  /** Empresas de que o usuário participa (para o seletor). */
+  empresas: { id: string; nome: string; papel: Papel }[];
+  papel: Papel;
+  equipe: Membro[];
+  centrosCusto: CentroCusto[];
+  /** Contadores das filas da navegação lateral */
+  contagens: { revisao: number; meus: number };
   categorias: Categoria[];
   pessoas: Pessoa[];
   contas: Conta[];

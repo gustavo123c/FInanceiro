@@ -20,7 +20,7 @@ export function EsqueletoPagina() {
 export function EsqueletoSite() {
   return (
     <>
-      <div className="sticky top-0 h-16 border-b border-borda bg-fundo" />
+      <div className="border-borda bg-fundo sticky top-0 h-16 border-b" />
       <div className="container-app pt-8">
         <EsqueletoPagina />
       </div>

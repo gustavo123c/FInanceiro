@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, Sparkles } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
@@ -12,6 +12,7 @@ import { normalizar } from "@/lib/financas/texto";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
+import { CamposFluxo } from "./Fluxo";
 
 export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: boolean; tipoInicial: TipoMovimento; onFechar: () => void }) {
   const { dados, toast, destacar } = useApp();
@@ -25,21 +26,21 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
   const [chave, setChave] = useState(0); // remonta o campo de valor para focar de novo
   const outroRef = useRef(false);
 
-  useEffect(() => {
+  // Só ao abrir (ou trocar o tipo inicial): os dados mudam a cada salvamento e não devem limpar o formulário.
+  const [abertura, setAbertura] = useState({ aberta: false, tipoInicial });
+  if (abertura.aberta !== aberta || abertura.tipoInicial !== tipoInicial) {
+    setAbertura({ aberta, tipoInicial });
     if (aberta) {
-      setEstado(estadoVazio(dados, tipoInicial, hojeISO()));
+      setEstado(estadoVazio(dados, tipoInicial, hoje));
       setRapido("");
       setErro(null);
       setDuplicata(null);
       setSugeridaId(null);
       setChave((k) => k + 1);
     }
-    // Só ao abrir: os dados mudam a cada salvamento e não devem limpar o formulário.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberta, tipoInicial]);
+  }
 
-  const idCategoria = (nome: string | null) =>
-    nome ? dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null : null;
+  const idCategoria = (nome: string | null) => (nome ? (dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null) : null);
 
   function mudar(p: Partial<EstadoLancamento>) {
     setErro(null);
@@ -117,13 +118,7 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
       titulo="Novo lançamento"
       rodape={
         <div className="flex items-center justify-end gap-2">
-          <button
-            type="submit"
-            form="form-adicionar"
-            onClick={() => (outroRef.current = true)}
-            disabled={salvando}
-            className="btn btn-secundario"
-          >
+          <button type="submit" form="form-adicionar" onClick={() => (outroRef.current = true)} disabled={salvando} className="btn btn-secundario">
             Salvar e adicionar outro
           </button>
           <button type="submit" form="form-adicionar" onClick={() => (outroRef.current = false)} disabled={salvando} className="btn btn-primario min-w-24">
@@ -143,9 +138,11 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
         <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar({ tipo })} />
         <CampoValor key={chave} valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} autoFoco />
 
-        <div className="flex items-center gap-2 rounded-xl bg-superficie-2 px-3">
-          <Sparkles className="size-4 shrink-0 text-marca" aria-hidden />
-          <label htmlFor="texto-rapido" className="sr-only">Escrever rápido</label>
+        <div className="bg-superficie-2 flex items-center gap-2 rounded-xl px-3">
+          <Sparkles className="text-marca size-4 shrink-0" aria-hidden />
+          <label htmlFor="texto-rapido" className="sr-only">
+            Escrever rápido
+          </label>
           <input
             id="texto-rapido"
             value={rapido}
@@ -158,25 +155,45 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
             }}
             onBlur={() => rapido && aplicarTextoRapido()}
             placeholder='Ou escreva: "uber 23,50 ontem"'
-            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-texto-3"
+            className="placeholder:text-texto-3 h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
             autoComplete="off"
           />
           {rapido && (
-            <button type="button" onClick={aplicarTextoRapido} className="btn btn-sm btn-fantasma text-marca">Preencher</button>
+            <button type="button" onClick={aplicarTextoRapido} className="btn btn-sm btn-fantasma text-marca">
+              Preencher
+            </button>
           )}
         </div>
 
         <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
+        <details className="group">
+          <summary className="text-texto-2 hover:text-texto flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium select-none">
+            <span className="transition-transform group-open:rotate-90" aria-hidden>
+              ›
+            </span>
+            Aprovação, responsável e vencimento
+            {estado.status !== "pago" && <span className="selo ml-1">{estado.status === "pendente" ? "Pendente" : "Em aberto"}</span>}
+          </summary>
+          <div className="pt-3">
+            <CamposFluxo estado={estado} mudar={mudar} dados={dados} />
+          </div>
+        </details>
 
-        {erro && <p role="alert" className="text-sm text-perigo">{erro}</p>}
+        {erro && (
+          <p role="alert" className="text-perigo text-sm">
+            {erro}
+          </p>
+        )}
         {duplicata && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-alerta-suave p-3 text-sm">
+          <div role="alert" className="bg-alerta-suave flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
             <span className="min-w-0 flex-1">{duplicata}</span>
-            <button type="button" className="btn btn-sm btn-secundario" onClick={() => salvar(true)}>Salvar mesmo assim</button>
+            <button type="button" className="btn btn-sm btn-secundario" onClick={() => salvar(true)}>
+              Salvar mesmo assim
+            </button>
           </div>
         )}
 
-        <Link href="/adicionar/planilha" onClick={onFechar} className="flex items-center gap-2 text-sm text-texto-2 hover:text-texto">
+        <Link href="/adicionar/planilha" onClick={onFechar} className="text-texto-2 hover:text-texto flex items-center gap-2 text-sm">
           <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
         </Link>
       </form>

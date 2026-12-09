@@ -5,8 +5,17 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Undo2, Upload } from "lucide-react";
 import {
-  adivinharColunas, detectarColunas, lerCSV, lerPlanilha, sentidoProvavel, TEXTO_AVISO,
-  type Campo, type Celula, type ItemImportado, type MapaColunas, type SentidoPositivo,
+  adivinharColunas,
+  detectarColunas,
+  lerCSV,
+  lerPlanilha,
+  sentidoProvavel,
+  TEXTO_AVISO,
+  type Campo,
+  type Celula,
+  type ItemImportado,
+  type MapaColunas,
+  type SentidoPositivo,
 } from "@/lib/financas/planilha";
 import { formatarBRL, parseValorBR } from "@/lib/financas/dinheiro";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
@@ -91,7 +100,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
   const [arrastando, setArrastando] = useState(false);
 
   const celulas = arquivo?.abas[arquivo.aba]?.linhas ?? [];
-  const cabecalho = linhaCabecalho >= 0 ? celulas[linhaCabecalho] ?? [] : [];
+  const cabecalho = linhaCabecalho >= 0 ? (celulas[linhaCabecalho] ?? []) : [];
   const largura = Math.max(0, ...celulas.slice(0, 30).map((l) => l.length));
 
   async function montar(cels: Celula[][], m: MapaColunas, cab: number, s: SentidoPositivo) {
@@ -155,7 +164,9 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
   const marcadas = linhas.filter((l) => l.marcado);
   const validas = marcadas.filter((l) => (parseValorBR(l.valorTexto) ?? 0) > 0 && l.descricao.trim());
   const totais = useMemo(() => {
-    let e = 0, s = 0, inv = 0;
+    let e = 0,
+      s = 0,
+      inv = 0;
     for (const l of validas) {
       const v = parseValorBR(l.valorTexto) ?? 0;
       if (l.tipo === "entrada") e += v;
@@ -194,11 +205,13 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
   // ---------- Depois de salvar ----------
   if (resultado) {
     return (
-      <div className="space-y-4 rounded-3xl bg-entrada-suave p-6 text-center">
-        <CheckCircle2 className="mx-auto size-10 text-entrada" />
+      <div className="bg-entrada-suave space-y-4 rounded-3xl p-6 text-center">
+        <CheckCircle2 className="text-entrada mx-auto size-10" />
         <p className="text-lg font-semibold">{resultado.salvos} lançamentos importados</p>
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Link href="/" className="btn btn-primario">Ver no início</Link>
+          <Link href="/" className="btn btn-primario">
+            Ver no início
+          </Link>
           <button
             className="btn btn-secundario"
             disabled={salvando}
@@ -222,14 +235,21 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
       {!arquivo && (
         <>
           <label
-            onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setArrastando(true);
+            }}
             onDragLeave={() => setArrastando(false)}
-            onDrop={(e) => { e.preventDefault(); setArrastando(false); escolher(e.dataTransfer.files[0]); }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setArrastando(false);
+              escolher(e.dataTransfer.files[0]);
+            }}
             className={`flex cursor-pointer flex-col items-center gap-3 rounded-[20px] border-2 border-dashed p-10 text-center ${arrastando ? "border-marca bg-marca-suave" : "border-borda bg-superficie"}`}
           >
-            <Upload className="size-10 text-marca" aria-hidden />
+            <Upload className="text-marca size-10" aria-hidden />
             <span className="text-lg font-semibold">{lendo ? "Lendo o arquivo…" : "Escolher arquivo"}</span>
-            <span className="text-sm text-texto-2">ou arraste o arquivo aqui · Excel (.xlsx), CSV ou OFX</span>
+            <span className="text-texto-2 text-sm">ou arraste o arquivo aqui · Excel (.xlsx), CSV ou OFX</span>
             <input
               ref={refInput}
               type="file"
@@ -239,25 +259,27 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
               disabled={lendo}
             />
           </label>
-          <a href="/modelo-planilha.csv" download className="flex items-center justify-center gap-2 text-sm font-medium text-marca">
+          <a href="/modelo-planilha.csv" download className="text-marca flex items-center justify-center gap-2 text-sm font-medium">
             <Download className="size-4" /> Baixar planilha modelo
           </a>
-          <p className="text-center text-xs text-texto-3">
-            A planilha é lida aqui no seu navegador. Só os lançamentos que você confirmar são salvos.
-          </p>
+          <p className="text-texto-3 text-center text-xs">A planilha é lida aqui no seu navegador. Só os lançamentos que você confirmar são salvos.</p>
         </>
       )}
 
-      {erro && <p role="alert" className="rounded-[14px] bg-perigo-suave p-3 text-sm text-perigo">{erro}</p>}
+      {erro && (
+        <p role="alert" className="bg-perigo-suave text-perigo rounded-[14px] p-3 text-sm">
+          {erro}
+        </p>
+      )}
 
       {/* ---------- Revisão ---------- */}
       {arquivo && (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[14px] bg-superficie p-4 ring-1 ring-borda">
-            <FileSpreadsheet className="size-6 text-marca" />
+          <div className="bg-superficie ring-borda flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[14px] p-4 ring-1">
+            <FileSpreadsheet className="text-marca size-6" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{arquivo.nome}</p>
-              <p className="text-sm text-texto-2">
+              <p className="text-texto-2 text-sm">
                 {linhas.length} lançamentos encontrados{comAviso ? ` · ${comAviso} com aviso` : ""}
               </p>
             </div>
@@ -272,14 +294,26 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                   prepararAba(arquivo.abas[aba].linhas);
                 }}
               >
-                {arquivo.abas.map((a, i) => <option key={a.nome + i} value={i}>{a.nome}</option>)}
+                {arquivo.abas.map((a, i) => (
+                  <option key={a.nome + i} value={i}>
+                    {a.nome}
+                  </option>
+                ))}
               </select>
             )}
-            <button className="text-sm font-medium text-marca" onClick={() => { setArquivo(null); setLinhas([]); }}>Trocar arquivo</button>
+            <button
+              className="text-marca text-sm font-medium"
+              onClick={() => {
+                setArquivo(null);
+                setLinhas([]);
+              }}
+            >
+              Trocar arquivo
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <button className="font-medium text-marca underline" onClick={() => setMostrarColunas(!mostrarColunas)}>
+            <button className="text-marca font-medium underline" onClick={() => setMostrarColunas(!mostrarColunas)}>
               {mostrarColunas ? "Esconder colunas" : "As colunas estão certas?"}
             </button>
             {usaSentido && (
@@ -308,7 +342,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
           </div>
 
           {mostrarColunas && (
-            <div className="grid gap-3 rounded-[14px] bg-superficie p-4 ring-1 ring-borda sm:grid-cols-2 lg:grid-cols-4">
+            <div className="bg-superficie ring-borda grid gap-3 rounded-[14px] p-4 ring-1 sm:grid-cols-2 lg:grid-cols-4">
               {CAMPOS.map(({ campo, rotulo }) => (
                 <label key={campo} className="space-y-1 text-sm">
                   <span className="text-texto-2">{rotulo}</span>
@@ -324,7 +358,8 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                     <option value="">— não tem —</option>
                     {Array.from({ length: largura }, (_, i) => (
                       <option key={i} value={i}>
-                        Coluna {letraColuna(i)}{cabecalho[i] ? `: ${String(cabecalho[i]).slice(0, 24)}` : ""}
+                        Coluna {letraColuna(i)}
+                        {cabecalho[i] ? `: ${String(cabecalho[i]).slice(0, 24)}` : ""}
                       </option>
                     ))}
                   </select>
@@ -351,7 +386,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
             {visiveis.map((l) => (
               <li
                 key={l.chave}
-                className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-[14px] bg-superficie p-3 ring-1 lg:grid-cols-[auto_9rem_1fr_8rem_9rem_12rem_10rem] lg:items-center ${l.avisos.length ? "ring-alerta" : "ring-borda"} ${l.marcado ? "" : "opacity-60"}`}
+                className={`bg-superficie grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-[14px] p-3 ring-1 lg:grid-cols-[auto_9rem_1fr_8rem_9rem_12rem_10rem] lg:items-center ${l.avisos.length ? "ring-alerta" : "ring-borda"} ${l.marcado ? "" : "opacity-60"}`}
               >
                 <input
                   type="checkbox"
@@ -367,7 +402,9 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                     className="campo py-2 text-sm"
                     value={l.data ?? ""}
                     max={hoje}
-                    onChange={(e) => mudarLinha(l.chave, { data: e.target.value || null, avisos: l.avisos.filter((a) => a !== "data_nao_encontrada" || !e.target.value) })}
+                    onChange={(e) =>
+                      mudarLinha(l.chave, { data: e.target.value || null, avisos: l.avisos.filter((a) => a !== "data_nao_encontrada" || !e.target.value) })
+                    }
                   />
                   <input
                     aria-label="Descrição"
@@ -390,8 +427,17 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                       });
                     }}
                   />
-                  <select aria-label="Tipo" className="campo py-2 text-sm" value={l.tipo} onChange={(e) => mudarLinha(l.chave, { tipo: e.target.value as TipoMovimento })}>
-                    {TIPOS.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
+                  <select
+                    aria-label="Tipo"
+                    className="campo py-2 text-sm"
+                    value={l.tipo}
+                    onChange={(e) => mudarLinha(l.chave, { tipo: e.target.value as TipoMovimento })}
+                  >
+                    {TIPOS.map((t) => (
+                      <option key={t.valor} value={t.valor}>
+                        {t.rotulo}
+                      </option>
+                    ))}
                   </select>
                   {l.tipo === "saida" ? (
                     <select
@@ -402,7 +448,10 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                     >
                       <option value="">Sem categoria</option>
                       {[...new Set([...categorias, ...(l.categoria ? [l.categoria] : [])])].map((c) => (
-                        <option key={c} value={c}>{c}{categorias.includes(c) ? "" : " (nova)"}</option>
+                        <option key={c} value={c}>
+                          {c}
+                          {categorias.includes(c) ? "" : " (nova)"}
+                        </option>
                       ))}
                     </select>
                   ) : (
@@ -418,9 +467,11 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                 </div>
                 {l.avisos.length > 0 && (
                   <p className="col-start-2 flex flex-wrap items-center gap-1.5 text-xs lg:col-span-6">
-                    <AlertTriangle className="size-3.5 text-alerta" />
+                    <AlertTriangle className="text-alerta size-3.5" />
                     {l.avisos.map((a) => (
-                      <span key={a} className="rounded-full bg-alerta-suave px-2 py-0.5 font-medium">{TEXTO_AVISO[a]}</span>
+                      <span key={a} className="bg-alerta-suave rounded-full px-2 py-0.5 font-medium">
+                        {TEXTO_AVISO[a]}
+                      </span>
                     ))}
                     <span className="text-texto-3">linha {l.linha}</span>
                   </p>
@@ -430,18 +481,23 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
           </ul>
 
           {linhas.length === 0 && !lendo && (
-            <p className="rounded-[14px] bg-superficie-2 p-4 text-sm text-texto-2">
+            <p className="bg-superficie-2 text-texto-2 rounded-[14px] p-4 text-sm">
               Não achei lançamentos. Confira em “As colunas estão certas?” qual coluna tem a data, a descrição e o valor.
             </p>
           )}
 
           {/* Barra de salvar */}
-          <div className="sticky bottom-24 z-10 flex flex-wrap items-center gap-3 rounded-[14px] bg-superficie p-3 shadow-lg ring-1 ring-borda md:bottom-4">
+          <div className="bg-superficie ring-borda sticky bottom-24 z-10 flex flex-wrap items-center gap-3 rounded-[14px] p-3 shadow-lg ring-1 md:bottom-4">
             <p className="flex-1 text-sm">
               <span className="font-semibold">{validas.length} selecionados</span>
-              <span className="block text-texto-2">
+              <span className="text-texto-2 block">
                 <span className="text-entrada">+ {formatarBRL(totais.e)}</span> · <span className="text-texto">− {formatarBRL(totais.s)}</span>
-                {totais.inv > 0 && <> · <span className="text-invest">{formatarBRL(totais.inv)} investido</span></>}
+                {totais.inv > 0 && (
+                  <>
+                    {" "}
+                    · <span className="text-invest">{formatarBRL(totais.inv)} investido</span>
+                  </>
+                )}
               </span>
             </p>
             <button className="btn btn-primario" disabled={!validas.length || salvando} onClick={salvar}>

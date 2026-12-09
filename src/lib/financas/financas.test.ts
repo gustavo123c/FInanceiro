@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SEED_DEZEMBRO, MODO_CARTAO_SEED } from "./seed-dezembro";
-import {
-  calcularResumo,
-  filtrarPeriodo,
-  maioresGastos,
-  possiveisDuplicatas,
-  riscoCartaoEmDobro,
-  topEstabelecimentos,
-  totaisPorPessoa,
-} from "./calculos";
+import { calcularResumo, filtrarPeriodo, maioresGastos, possiveisDuplicatas, riscoCartaoEmDobro, topEstabelecimentos, totaisPorPessoa } from "./calculos";
 import { formatarBRL, parseValorBR, variacaoPercentual } from "./dinheiro";
 import { formatarData, inicioDaSemana, ultimoDiaDaSemana } from "./datas";
 import { padronizarCategoria, sugerirCategoria, CATEGORIAS_PADRAO } from "./categorias";

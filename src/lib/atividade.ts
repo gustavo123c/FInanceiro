@@ -1,0 +1,92 @@
+// Rótulos do fluxo de equipe e leitura do log de auditoria (puro: servidor e navegador).
+import type { Papel, Prioridade, StatusLancamento } from "./tipos-app";
+import { formatarBRL } from "./financas/dinheiro";
+
+export const STATUS: Record<StatusLancamento, { rotulo: string; tom: "neutro" | "info" | "alerta" | "ok" | "apagado" }> = {
+  pendente: { rotulo: "Pendente", tom: "alerta" },
+  em_revisao: { rotulo: "Em revisão", tom: "info" },
+  aprovado: { rotulo: "Aprovado", tom: "neutro" },
+  pago: { rotulo: "Pago", tom: "ok" },
+  cancelado: { rotulo: "Cancelado", tom: "apagado" },
+};
+export const ORDEM_STATUS: StatusLancamento[] = ["pendente", "em_revisao", "aprovado", "pago", "cancelado"];
+
+export const PRIORIDADE: Record<Prioridade, { rotulo: string; nivel: number }> = {
+  urgente: { rotulo: "Urgente", nivel: 4 },
+  alta: { rotulo: "Alta", nivel: 3 },
+  media: { rotulo: "Média", nivel: 2 },
+  baixa: { rotulo: "Baixa", nivel: 1 },
+};
+export const ORDEM_PRIORIDADE: Prioridade[] = ["urgente", "alta", "media", "baixa"];
+
+export const PAPEIS: Record<Papel, { rotulo: string; descricao: string }> = {
+  admin: { rotulo: "Admin", descricao: "Tudo, inclusive equipe, empresa e auditoria." },
+  editor: { rotulo: "Editor", descricao: "Cria, edita, aprova e exporta lançamentos." },
+  visualizador: { rotulo: "Visualizador", descricao: "Vê tudo e comenta. Não altera nada." },
+};
+
+const CAMPOS: Record<string, string> = {
+  status: "Status",
+  prioridade: "Prioridade",
+  responsavel_id: "Responsável",
+  valor_centavos: "Valor",
+  data: "Data",
+  vencimento: "Vencimento",
+  descricao: "Descrição",
+  categoria_id: "Categoria",
+  centro_custo_id: "Centro de custo",
+  conta_id: "Conta",
+  conta_destino_id: "Conta de destino",
+  pessoa_id: "Pessoa",
+  observacao: "Nota",
+  tipo: "Tipo",
+  nome: "Nome",
+  papel: "Papel",
+  cargo: "Cargo",
+  arquivada: "Arquivada",
+  arquivado: "Arquivado",
+  hora: "Hora",
+  eh_pagamento_fatura: "Pagamento de fatura",
+};
+
+const TIPOS: Record<string, string> = { entrada: "Entrada", saida: "Gasto", investimento: "Investimento", transferencia: "Transferência" };
+
+export interface Mudanca {
+  campo: string;
+  /** coluna original, para o navegador trocar ids por nomes */
+  coluna: string;
+  de: string | null;
+  para: string | null;
+}
+
+function legivel(coluna: string, v: unknown): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  if (coluna === "status") return STATUS[v as StatusLancamento]?.rotulo ?? String(v);
+  if (coluna === "prioridade") return PRIORIDADE[v as Prioridade]?.rotulo ?? String(v);
+  if (coluna === "papel") return PAPEIS[v as Papel]?.rotulo ?? String(v);
+  if (coluna === "tipo") return TIPOS[String(v)] ?? String(v);
+  if (coluna === "valor_centavos") return formatarBRL(Number(v));
+  if (typeof v === "boolean") return v ? "Sim" : "Não";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v).split("-").reverse().join("/");
+  return String(v);
+}
+
+/** Transforma o par antes/depois da auditoria em mudanças legíveis, só nos campos conhecidos. */
+export function descreverMudancas(antes: Record<string, unknown>, depois: Record<string, unknown>): Mudanca[] {
+  const colunas = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].filter((c) => c in CAMPOS);
+  return colunas.map((c) => ({ campo: CAMPOS[c], coluna: c, de: legivel(c, antes[c]), para: legivel(c, depois[c]) }));
+}
+
+export function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return "?";
+  return ((partes[0][0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
+}
+
+/** Cor estável por pessoa (mesmo nome → mesma cor), escolhida entre tons sóbrios. */
+export function corDoAvatar(id: string): string {
+  const tons = ["#5b6cf0", "#0f9f8f", "#c2601e", "#8b5cf6", "#d0447a", "#2f8fd8", "#6f8a1f", "#a0662d"];
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return tons[h % tons.length];
+}

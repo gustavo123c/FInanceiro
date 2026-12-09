@@ -2,7 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, EyeOff, FileSpreadsheet, Home, List, PiggyBank, Search, Settings, type LucideIcon } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  BarChart3,
+  EyeOff,
+  FileSpreadsheet,
+  Home,
+  List,
+  PiggyBank,
+  Search,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { buscarLancamentos, type ResultadoBusca } from "@/app/acoes";
 import { normalizar } from "@/lib/financas/texto";
@@ -27,22 +40,23 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
   const { link } = useMes();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
-  const [resultados, setResultados] = useState<ResultadoBusca[]>([]);
+  const [achados, setResultados] = useState<ResultadoBusca[]>([]);
+  const resultados = q.trim().length >= 2 ? achados : [];
 
-  useEffect(() => {
+  // Limpa a busca a cada abertura (ajuste durante a renderização, sem efeito).
+  const [estavaAberta, setEstavaAberta] = useState(aberta);
+  if (estavaAberta !== aberta) {
+    setEstavaAberta(aberta);
     if (aberta) {
       setQ("");
       setSel(0);
       setResultados([]);
     }
-  }, [aberta]);
+  }
 
   // Busca nas transações (todas as datas), com atraso curto para não disparar a cada tecla.
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setResultados([]);
-      return;
-    }
+    if (q.trim().length < 2) return;
     let vivo = true;
     const t = setTimeout(async () => {
       const r = await buscarLancamentos(q);
@@ -59,7 +73,13 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
     return [
       { id: "gasto", rotulo: "Adicionar gasto", grupo: "Ações", Icone: ArrowUpRight, tecla: "N", executar: () => abrirAdicionar({ tipo: "saida" }) },
       { id: "entrada", rotulo: "Adicionar entrada", grupo: "Ações", Icone: ArrowDownLeft, executar: () => abrirAdicionar({ tipo: "entrada" }) },
-      { id: "transf", rotulo: "Adicionar transferência entre contas", grupo: "Ações", Icone: ArrowLeftRight, executar: () => abrirAdicionar({ tipo: "transferencia" }) },
+      {
+        id: "transf",
+        rotulo: "Adicionar transferência entre contas",
+        grupo: "Ações",
+        Icone: ArrowLeftRight,
+        executar: () => abrirAdicionar({ tipo: "transferencia" }),
+      },
       { id: "invest", rotulo: "Adicionar investimento", grupo: "Ações", Icone: PiggyBank, executar: () => abrirAdicionar({ tipo: "investimento" }) },
       { id: "importar", rotulo: "Importar planilha ou extrato", grupo: "Ações", Icone: FileSpreadsheet, executar: () => router.push("/adicionar/planilha") },
       { id: "privado", rotulo: "Esconder ou mostrar valores", grupo: "Ações", Icone: EyeOff, tecla: "⇧H", executar: () => alternarPrivado() },
@@ -93,8 +113,8 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
 
   return (
     <Folha aberta={aberta} onFechar={onFechar} titulo="Buscar e comandos" lado="topo" semCabecalho>
-      <div className="flex items-center gap-3 border-b border-borda px-4">
-        <Search className="size-5 shrink-0 text-texto-3" aria-hidden />
+      <div className="border-borda flex items-center gap-3 border-b px-4">
+        <Search className="text-texto-3 size-5 shrink-0" aria-hidden />
         <input
           autoFocus
           value={q}
@@ -120,14 +140,14 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
           aria-expanded
           aria-controls="paleta-lista"
           aria-activedescendant={itens[atual] ? `paleta-${itens[atual].chave}` : undefined}
-          className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-texto-3"
+          className="placeholder:text-texto-3 h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none"
         />
         <kbd>Esc</kbd>
       </div>
       <div id="paleta-lista" role="listbox" className="max-h-[56vh] overflow-y-auto p-2">
         {grupos.map((g) => (
           <div key={g} className="mb-1">
-            <p className="px-2.5 pt-2 pb-1 text-[12px] font-medium text-texto-3">{g}</p>
+            <p className="text-texto-3 px-2.5 pt-2 pb-1 text-[12px] font-medium">{g}</p>
             {filtrados
               .filter((c) => c.grupo === g)
               .map((c) => {
@@ -144,7 +164,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
                     onClick={() => executar(i)}
                     className="menu-item"
                   >
-                    <c.Icone className="size-4 text-texto-2" aria-hidden />
+                    <c.Icone className="text-texto-2 size-4" aria-hidden />
                     <span className="flex-1">{c.rotulo}</span>
                     {c.tecla && <kbd>{c.tecla}</kbd>}
                   </button>
@@ -154,7 +174,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
         ))}
         {resultados.length > 0 && (
           <div>
-            <p className="px-2.5 pt-2 pb-1 text-[12px] font-medium text-texto-3">Transações</p>
+            <p className="text-texto-3 px-2.5 pt-2 pb-1 text-[12px] font-medium">Transações</p>
             {resultados.map((r) => {
               indice++;
               const i = indice;
@@ -171,7 +191,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{r.descricao}</span>
-                    <span className="block text-[12px] text-texto-3">
+                    <span className="text-texto-3 block text-[12px]">
                       {formatarData(r.data)}
                       {r.categoria ? ` · ${r.categoria}` : ""}
                     </span>
@@ -182,7 +202,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
             })}
           </div>
         )}
-        {itens.length === 0 && <p className="px-3 py-8 text-center text-sm text-texto-3">Nada encontrado para “{q}”.</p>}
+        {itens.length === 0 && <p className="text-texto-3 px-3 py-8 text-center text-sm">Nada encontrado para “{q}”.</p>}
       </div>
     </Folha>
   );
@@ -201,7 +221,7 @@ const ATALHOS: [string, string][] = [
 export function AjudaAtalhos({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
   return (
     <Folha aberta={aberta} onFechar={onFechar} titulo="Atalhos de teclado">
-      <ul className="divide-y divide-borda px-5 pb-5 md:px-6">
+      <ul className="divide-borda divide-y px-5 pb-5 md:px-6">
         {ATALHOS.map(([tecla, texto]) => (
           <li key={tecla} className="flex items-center justify-between py-3 text-sm">
             <span className="text-texto-2">{texto}</span>

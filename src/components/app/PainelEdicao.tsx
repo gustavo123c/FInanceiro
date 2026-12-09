@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes";
@@ -8,6 +8,8 @@ import { hojeISO } from "@/lib/financas/datas";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { AbasTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
+import { Atividade, CamposFluxo } from "./Fluxo";
+import { SeloStatus } from "@/components/ui/Equipe";
 
 const ORIGEM: Record<string, string> = {
   manual: "Digitado por você",
@@ -18,15 +20,23 @@ const ORIGEM: Record<string, string> = {
 };
 
 export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVista | null; onFechar: () => void }) {
-  const { dados, toast, excluir, duplicar } = useApp();
+  const { dados, toast, excluir, duplicar, podeEditar } = useApp();
+  const [aba, setAba] = useState<"detalhes" | "atividade">("detalhes");
+  const [comentarios, setComentarios] = useState<number | null>(null);
+  const contar = useCallback((n: number) => setComentarios(n), []);
   const [estado, setEstado] = useState<EstadoLancamento | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
 
-  useEffect(() => {
+  // Recarrega o formulário quando outra transação é aberta (ajuste durante a renderização).
+  const [aberta, setAberta] = useState<TransacaoVista | null>(null);
+  if (aberta !== transacao) {
+    setAberta(transacao);
     setEstado(transacao ? estadoDe(transacao) : null);
     setErro(null);
-  }, [transacao]);
+    setAba("detalhes");
+    setComentarios(null);
+  }
 
   const t = transacao;
 
@@ -48,7 +58,8 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
         const nome = dados.categorias.find((c) => c.id === envio.categoriaId)?.nome;
         if (total > 0 && nome) {
           toast({
-            mensagem: total === 1 ? `Aplicar “${nome}” à outra transação de “${descricao}”?` : `Aplicar “${nome}” às outras ${total} transações de “${descricao}”?`,
+            mensagem:
+              total === 1 ? `Aplicar “${nome}” à outra transação de “${descricao}”?` : `Aplicar “${nome}” às outras ${total} transações de “${descricao}”?`,
             duracao: 12000,
             acao: {
               rotulo: "Aplicar",
@@ -67,58 +78,110 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
     <Folha
       aberta={!!t}
       onFechar={onFechar}
-      titulo="Editar lançamento"
+      titulo={podeEditar ? "Editar lançamento" : "Lançamento"}
       lado="lado"
       rodape={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-fantasma btn-icone text-perigo"
-            aria-label="Excluir"
-            data-dica="Excluir"
-            onClick={() => {
-              if (!t) return;
-              onFechar();
-              void excluir([t.id]);
-            }}
-          >
-            <Trash2 className="size-[18px]" />
-          </button>
-          <button
-            type="button"
-            className="btn btn-fantasma btn-icone"
-            aria-label="Duplicar com data de hoje"
-            data-dica="Duplicar"
-            onClick={() => {
-              if (!t) return;
-              onFechar();
-              void duplicar(t.id);
-            }}
-          >
-            <Copy className="size-[18px]" />
-          </button>
-          <div className="flex-1" />
-          <button type="button" className="btn btn-secundario" onClick={onFechar}>Cancelar</button>
-          <button type="submit" form="form-editar" className="btn btn-primario min-w-24" disabled={salvando}>
-            {salvando ? "Salvando…" : "Salvar"}
-          </button>
-        </div>
+        aba === "atividade" || !podeEditar ? (
+          <div className="flex justify-end">
+            <button type="button" className="btn btn-secundario" onClick={onFechar}>
+              Fechar
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-fantasma btn-icone text-perigo"
+              aria-label="Excluir"
+              data-dica="Excluir"
+              onClick={() => {
+                if (!t) return;
+                onFechar();
+                void excluir([t.id]);
+              }}
+            >
+              <Trash2 className="size-[18px]" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-fantasma btn-icone"
+              aria-label="Duplicar com data de hoje"
+              data-dica="Duplicar"
+              onClick={() => {
+                if (!t) return;
+                onFechar();
+                void duplicar(t.id);
+              }}
+            >
+              <Copy className="size-[18px]" />
+            </button>
+            <div className="flex-1" />
+            <button type="button" className="btn btn-secundario" onClick={onFechar}>
+              Cancelar
+            </button>
+            <button type="submit" form="form-editar" className="btn btn-primario min-w-24" disabled={salvando}>
+              {salvando ? "Salvando…" : "Salvar"}
+            </button>
+          </div>
+        )
       }
     >
       {t && estado && (
+        <div
+          className="border-borda bg-superficie sticky top-0 z-10 flex items-center gap-1 border-b px-5 md:px-6"
+          role="tablist"
+          aria-label="Seções do lançamento"
+        >
+          {(
+            [
+              ["detalhes", "Detalhes"],
+              ["atividade", "Atividade"],
+            ] as const
+          ).map(([id, rotulo]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={aba === id}
+              onClick={() => setAba(id)}
+              className={`-mb-px flex h-10 items-center gap-1.5 border-b-2 px-2 text-[13px] font-medium ${aba === id ? "border-texto text-texto" : "text-texto-2 hover:text-texto border-transparent"}`}
+            >
+              {rotulo}
+              {id === "atividade" && !!comentarios && <span className="valor bg-superficie-3 rounded px-1.5 text-[11px]">{comentarios}</span>}
+            </button>
+          ))}
+          <span className="ml-auto">
+            <SeloStatus status={t.status} />
+          </span>
+        </div>
+      )}
+      {t && aba === "atividade" && (
+        <div className="px-5 pt-4 pb-6 md:px-6">
+          <Atividade key={t.id} transacaoId={t.id} onContagem={contar} />
+        </div>
+      )}
+      {t && estado && aba === "detalhes" && (
         <form
           id="form-editar"
-          className="space-y-5 px-5 pt-2 pb-6 md:px-6"
+          className="space-y-5 px-5 pt-4 pb-6 md:px-6"
           onSubmit={(e) => {
             e.preventDefault();
             salvar();
           }}
         >
-          <AbasTipo tipo={estado.tipo} onTipo={(tipo) => setEstado({ ...estado, tipo })} />
-          <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => setEstado({ ...estado, valorCentavos })} />
-          <CamposLancamento estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} hoje={hojeISO()} comNota />
-          {erro && <p role="alert" className="text-sm text-perigo">{erro}</p>}
-          <p className="text-[12px] text-texto-3">
+          <fieldset disabled={!podeEditar} className="min-w-0 space-y-5 disabled:opacity-80">
+            <AbasTipo tipo={estado.tipo} onTipo={(tipo) => setEstado({ ...estado, tipo })} />
+            <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => setEstado({ ...estado, valorCentavos })} />
+            <CamposFluxo estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
+            <CamposLancamento estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} hoje={hojeISO()} comNota />
+          </fieldset>
+          {!podeEditar && <p className="text-texto-3 text-[12px]">Seu acesso é de visualização. Use a aba Atividade para comentar.</p>}
+          {erro && (
+            <p role="alert" className="text-perigo text-sm">
+              {erro}
+            </p>
+          )}
+          <p className="text-texto-3 text-[12px]">
             {ORIGEM[t.origem] ?? "Lançamento"}
             {t.hora ? ` · ${t.hora}` : ""}
           </p>

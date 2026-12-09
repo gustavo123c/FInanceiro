@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Plus, Search, Settings, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Plus, Search, Settings } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
 import { PAGINAS, estaAtivo, useMes } from "./navegacao";
 import { useApp } from "./contexto";
+import { SimboloSaldo } from "@/components/ui/Marca";
+
+const nadaAssinar = () => () => {};
 
 function useFora(ref: React.RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
   useEffect(() => {
@@ -46,7 +49,7 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
         }}
         aria-expanded={aberto}
         aria-haspopup="dialog"
-        className={`h-9 rounded-lg px-2 text-[14px] font-semibold whitespace-nowrap hover:bg-superficie-2 ${compacto ? "min-w-0" : "min-w-[132px]"}`}
+        className={`hover:bg-superficie-2 h-9 rounded-lg px-2 text-[14px] font-semibold whitespace-nowrap ${compacto ? "min-w-0" : "min-w-[132px]"}`}
       >
         {rotuloMes(mes)}
       </button>
@@ -75,7 +78,7 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
                     irPara(valor);
                     setAberto(false);
                   }}
-                  className={`h-9 rounded-lg text-[13px] capitalize ${valor === mes ? "bg-marca-suave font-semibold text-marca" : "hover:bg-superficie-2"}`}
+                  className={`h-9 rounded-lg text-[13px] capitalize ${valor === mes ? "bg-marca-suave text-marca font-semibold" : "hover:bg-superficie-2"}`}
                 >
                   {nome.slice(0, 3)}
                 </button>
@@ -111,7 +114,7 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Menu da conta"
-        className="grid size-9 place-items-center rounded-full bg-superficie-3 text-[14px] font-semibold text-texto hover:ring-2 hover:ring-borda-forte"
+        className="bg-superficie-3 text-texto hover:ring-borda-forte grid size-9 place-items-center rounded-full text-[14px] font-semibold hover:ring-2"
       >
         {inicial}
       </button>
@@ -119,26 +122,34 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
         <div role="menu" className="menu top-11 right-0">
           <div className="px-2.5 py-2">
             <p className="truncate text-sm font-medium">{dados.perfil.nome || "Sua conta"}</p>
-            {dados.email && <p className="truncate text-[12px] text-texto-3">{dados.email}</p>}
+            {dados.email && <p className="text-texto-3 truncate text-[12px]">{dados.email}</p>}
           </div>
-          <div className="my-1 h-px bg-borda" />
+          <div className="bg-borda my-1 h-px" />
           <button type="button" role="menuitem" className="menu-item" onClick={() => setPrivado(alternarPrivado())}>
-            {privado ? <Eye className="size-4 text-texto-2" /> : <EyeOff className="size-4 text-texto-2" />}
+            {privado ? <Eye className="text-texto-2 size-4" /> : <EyeOff className="text-texto-2 size-4" />}
             <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
             <kbd>⇧H</kbd>
           </button>
-          <button type="button" role="menuitem" className="menu-item" onClick={() => { setAberto(false); onAtalhos(); }}>
-            <Keyboard className="size-4 text-texto-2" />
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setAberto(false);
+              onAtalhos();
+            }}
+          >
+            <Keyboard className="text-texto-2 size-4" />
             <span className="flex-1">Atalhos de teclado</span>
             <kbd>?</kbd>
           </button>
           <Link href="/ajustes" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <Settings className="size-4 text-texto-2" /> Ajustes
+            <Settings className="text-texto-2 size-4" /> Ajustes
           </Link>
-          <div className="my-1 h-px bg-borda" />
+          <div className="bg-borda my-1 h-px" />
           <form action={sair}>
             <button type="submit" role="menuitem" className="menu-item">
-              <LogOut className="size-4 text-texto-2" /> Sair
+              <LogOut className="text-texto-2 size-4" /> Sair
             </button>
           </form>
         </div>
@@ -148,39 +159,24 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
 }
 
 export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalhos: () => void }) {
-  const caminho = usePathname();
   const { link } = useMes();
-  const { abrirAdicionar } = useApp();
-  const [mac, setMac] = useState(false);
-  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+  const { abrirAdicionar, podeEditar } = useApp();
+  // Lido do navegador sem efeito: no servidor vale "false" e no cliente o valor real.
+  const mac = useSyncExternalStore(
+    nadaAssinar,
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => false,
+  );
 
   return (
-    <header className="sticky top-0 z-30 border-b border-borda bg-fundo/85 backdrop-blur-md">
+    <header className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-30 border-b backdrop-blur-md lg:hidden">
       <div className="container-app flex h-16 items-center gap-2 md:gap-4">
-        <Link href={link("/")} className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Meus Gastos, início">
-          <span className="grid size-8 place-items-center rounded-lg bg-marca text-marca-texto">
-            <Wallet className="size-4" strokeWidth={2.4} />
+        <Link href={link("/")} className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
+          <span className="bg-tinta text-tinta-texto grid size-8 place-items-center rounded-lg">
+            <SimboloSaldo className="size-[18px]" />
           </span>
-          <span className="hidden lg:inline">Meus Gastos</span>
+          <span className="hidden md:inline">Saldo</span>
         </Link>
-
-        <nav aria-label="Principal" className="ml-2 hidden items-center gap-1 md:flex">
-          {PAGINAS.map(({ href, rotulo }) => {
-            const a = estaAtivo(caminho, href);
-            return (
-              <Link
-                key={href}
-                href={link(href)}
-                aria-current={a ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-[14px] font-medium transition-colors duration-150 ${
-                  a ? "bg-marca-suave text-marca" : "text-texto-2 hover:bg-superficie-2 hover:text-texto"
-                }`}
-              >
-                {rotulo}
-              </Link>
-            );
-          })}
-        </nav>
 
         <div className="flex flex-1 justify-center md:justify-end">
           <SeletorMes />
@@ -189,7 +185,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
         <button
           type="button"
           onClick={onBuscar}
-          className="hidden h-9 items-center gap-2 rounded-lg border border-borda-forte px-3 text-[14px] text-texto-3 hover:bg-superficie-2 hover:text-texto-2 md:flex"
+          className="border-borda-forte text-texto-3 hover:bg-superficie-2 hover:text-texto-2 hidden h-9 items-center gap-2 rounded-lg border px-3 text-[14px] md:flex"
         >
           <Search className="size-4" aria-hidden /> Buscar
           <kbd className="ml-3">{mac ? "⌘K" : "Ctrl K"}</kbd>
@@ -198,9 +194,11 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
           <Search className="size-5" />
         </button>
 
-        <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario hidden md:inline-flex" data-dica="Adicionar (N)">
-          <Plus className="size-4" strokeWidth={2.5} aria-hidden /> Adicionar
-        </button>
+        {podeEditar && (
+          <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario hidden md:inline-flex" data-dica="Adicionar (N)">
+            <Plus className="size-4" strokeWidth={2.5} aria-hidden /> Adicionar
+          </button>
+        )}
 
         <MenuUsuario onAtalhos={onAtalhos} />
       </div>
@@ -211,41 +209,48 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
 export function BarraInferior() {
   const caminho = usePathname();
   const { link } = useMes();
-  const { abrirAdicionar } = useApp();
+  const { abrirAdicionar, podeEditar } = useApp();
   const [a, b, c, d] = PAGINAS;
 
-  const Aba = ({ p }: { p: (typeof PAGINAS)[number] }) => {
-    const ativo = estaAtivo(caminho, p.href);
-    return (
-      <Link
-        href={link(p.href)}
-        aria-current={ativo ? "page" : undefined}
-        className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
-      >
-        <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
-        {p.rotulo}
-      </Link>
-    );
-  };
-
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+    <nav
+      aria-label="Principal"
+      className="nao-imprimir border-borda bg-superficie/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+    >
       <div className="flex items-center px-1">
-        <Aba p={a} />
-        <Aba p={b} />
-        <div className="flex flex-1 justify-center">
-          <button
-            type="button"
-            onClick={() => abrirAdicionar()}
-            aria-label="Adicionar lançamento"
-            className="grid size-12 place-items-center rounded-2xl bg-marca text-marca-texto shadow-md active:scale-95"
-          >
-            <Plus className="size-6" strokeWidth={2.5} />
-          </button>
-        </div>
-        <Aba p={c} />
-        <Aba p={d} />
+        <Aba p={a} caminho={caminho} href={link(a.href)} />
+        <Aba p={b} caminho={caminho} href={link(b.href)} />
+        {podeEditar ? (
+          <div className="flex flex-1 justify-center">
+            <button
+              type="button"
+              onClick={() => abrirAdicionar()}
+              aria-label="Adicionar lançamento"
+              className="bg-marca text-marca-texto grid size-12 place-items-center rounded-2xl shadow-md active:scale-95"
+            >
+              <Plus className="size-6" strokeWidth={2.5} />
+            </button>
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
+        <Aba p={c} caminho={caminho} href={link(c.href)} />
+        <Aba p={d} caminho={caminho} href={link(d.href)} />
       </div>
     </nav>
+  );
+}
+
+function Aba({ p, caminho, href }: { p: (typeof PAGINAS)[number]; caminho: string; href: string }) {
+  const ativo = estaAtivo(caminho, p.href);
+  return (
+    <Link
+      href={href}
+      aria-current={ativo ? "page" : undefined}
+      className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
+    >
+      <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
+      {p.rotulo}
+    </Link>
   );
 }

@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+.next
+.next-build
+docs
+coverage
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+supabase/.temp

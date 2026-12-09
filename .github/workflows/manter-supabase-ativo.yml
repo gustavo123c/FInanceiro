@@ -1,5 +1,9 @@
 # Mantém o projeto gratuito do Supabase ativo: ele pausa depois de 7 dias sem uso.
 # Faz uma leitura simples no banco a cada 3 dias. Dá para rodar na mão em Actions › "Manter Supabase ativo" › Run workflow.
+#
+# Configuração (uma vez), em Settings › Secrets and variables › Actions:
+#   - variável  SUPABASE_URL             (ex.: https://xxxx.supabase.co)
+#   - segredo   SUPABASE_PUBLISHABLE_KEY (a chave pública "sb_publishable_...")
 name: Manter Supabase ativo
 
 on:
@@ -14,13 +18,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      # Chave pública (a mesma que o site já usa no navegador); o RLS protege os dados.
-      SUPABASE_URL: https://brcvxhzgipntfvoypxhb.supabase.co
-      SUPABASE_PUBLISHABLE_KEY: sb_publishable_bf3ubLazsRi9Oz3aLbdRPg_Zw6JV4dt
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - name: Consultar o banco
         run: |
-          status=$(curl -s -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10             "$SUPABASE_URL/rest/v1/categorias?select=id&limit=1"             -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Defina a variável SUPABASE_URL e o segredo SUPABASE_PUBLISHABLE_KEY em Settings › Secrets and variables › Actions."
+            exit 1
+          fi
+          status=$(curl -s -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10 \
+            "$SUPABASE_URL/rest/v1/categorias?select=id&limit=1" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
           echo "Resposta do Supabase: $status"
           if [ "$status" != "200" ]; then
             echo "::error::Supabase respondeu $status. Se o projeto foi pausado, abra o painel do Supabase e clique em Restore project."

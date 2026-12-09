@@ -28,7 +28,7 @@ export function SeletorModoCartao({ valor, aoMudar, nome }: { valor: Modo; aoMud
           <input type="radio" name={nome} className="mt-0.5 size-4 accent-[var(--marca)]" checked={valor === o.valor} onChange={() => aoMudar(o.valor)} />
           <span>
             <span className="block text-[14px] font-semibold">{o.titulo}</span>
-            <span className="mt-0.5 block text-[13px] text-texto-2">{o.texto}</span>
+            <span className="text-texto-2 mt-0.5 block text-[13px]">{o.texto}</span>
           </span>
         </label>
       ))}

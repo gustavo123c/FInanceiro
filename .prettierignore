@@ -1,0 +1,10 @@
+*.md
+.github
+.next
+.next-build
+docs/screenshots
+next-env.d.ts
+node_modules
+package-lock.json
+supabase/.temp
+supabase/config.jsonc

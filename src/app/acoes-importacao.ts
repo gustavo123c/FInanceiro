@@ -7,7 +7,10 @@ import { padronizarCategoria } from "@/lib/financas/categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "@/lib/financas/texto";
 
 const item = z.object({
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  data: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
   descricao: z.string().trim().min(1).max(120),
   valorCentavos: z.number().int().positive().max(100_000_000_00),
   tipo: z.enum(["entrada", "saida", "investimento", "transferencia"]),
@@ -24,9 +27,7 @@ async function contaPrincipal(supabase: NonNullable<Awaited<ReturnType<typeof us
 }
 
 /** Devolve os índices dos itens que já existem no banco (mesma data, valor, descrição e conta). */
-export async function verificarDuplicatas(
-  itens: { data: string | null; valorCentavos: number; descricao: string }[],
-): Promise<number[]> {
+export async function verificarDuplicatas(itens: { data: string | null; valorCentavos: number; descricao: string }[]): Promise<number[]> {
   const u = await usuarioAtual();
   if (!u) return [];
   const contaId = await contaPrincipal(u.supabase);
@@ -34,7 +35,10 @@ export async function verificarDuplicatas(
   const existentes = new Set<string>();
   const unicas = [...new Set(chaves)];
   for (let i = 0; i < unicas.length; i += 150) {
-    const { data } = await u.supabase.from("transacoes").select("chave_dedup").in("chave_dedup", unicas.slice(i, i + 150));
+    const { data } = await u.supabase
+      .from("transacoes")
+      .select("chave_dedup")
+      .in("chave_dedup", unicas.slice(i, i + 150));
     data?.forEach((d) => existentes.add(d.chave_dedup));
   }
   return chaves.flatMap((c, i) => (existentes.has(c) ? [i] : []));
@@ -45,9 +49,7 @@ export type ResultadoImportacao = { ok: true; importacaoId: string; salvos: numb
 export async function importarPlanilha(entrada: { nomeArquivo: string; totalLido: number; itens: ItemParaSalvar[] }): Promise<ResultadoImportacao> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
-  const parse = z
-    .object({ nomeArquivo: z.string().max(200), totalLido: z.number().int().min(0), itens: z.array(item).min(1).max(5000) })
-    .safeParse(entrada);
+  const parse = z.object({ nomeArquivo: z.string().max(200), totalLido: z.number().int().min(0), itens: z.array(item).min(1).max(5000) }).safeParse(entrada);
   if (!parse.success) return { ok: false, erro: "Algum item está incompleto. Confira valor e descrição." };
   const { itens, nomeArquivo, totalLido } = parse.data;
   const { supabase } = u;
@@ -108,8 +110,8 @@ export async function importarPlanilha(entrada: { nomeArquivo: string; totalLido
     descricao: i.descricao,
     descricao_normalizada: normalizar(i.descricao),
     conta_id: contaId,
-    categoria_id: catsDosItens[k] ? catPorNome.get(catsDosItens[k]!) ?? null : null,
-    pessoa_id: i.pessoa ? pessoaPorNorm.get(normalizar(i.pessoa)) ?? null : null,
+    categoria_id: catsDosItens[k] ? (catPorNome.get(catsDosItens[k]!) ?? null) : null,
+    pessoa_id: i.pessoa ? (pessoaPorNorm.get(normalizar(i.pessoa)) ?? null) : null,
     eh_pagamento_fatura: i.tipo === "saida" && i.ehPagamentoFatura,
     origem: "planilha",
     importacao_id: imp.id,

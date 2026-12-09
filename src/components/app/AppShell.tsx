@@ -13,9 +13,10 @@ import { ModalAdicionar } from "./ModalAdicionar";
 import { PainelEdicao } from "./PainelEdicao";
 import { AjudaAtalhos, Paleta } from "./Paleta";
 import { useMes } from "./navegacao";
+import { BarraTopo, Lateral } from "./Lateral";
+import { ModalCompartilhar } from "./ModalCompartilhar";
 
-const digitando = (el: EventTarget | null) =>
-  el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
 export function AppShell({ dados, children }: { dados: DadosApp; children: React.ReactNode }) {
   const router = useRouter();
@@ -26,6 +27,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   const [edicao, setEdicao] = useState<TransacaoVista | null>(null);
   const [paleta, setPaleta] = useState(false);
   const [ajuda, setAjuda] = useState(false);
+  const [compartilhar, setCompartilhar] = useState(false);
   const [destacado, setDestacado] = useState<string | null>(null);
   const seq = useRef(0);
 
@@ -73,6 +75,9 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   const ctx: ContextoApp = useMemo(
     () => ({
       dados,
+      podeEditar: dados.papel !== "visualizador",
+      membro: (id) => (id ? (dados.equipe.find((m) => m.id === id) ?? null) : null),
+      abrirCompartilhar: () => setCompartilhar(true),
       toast,
       abrirAdicionar: (o) => setAdicionar({ aberta: true, tipo: o?.tipo ?? "saida" }),
       abrirEdicao: setEdicao,
@@ -94,7 +99,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
       }
       if (e.metaKey || e.ctrlKey || e.altKey || digitando(e.target) || document.querySelector("dialog[open]")) return;
       if (e.key === "n" || e.key === "N") {
-        if (e.shiftKey) return;
+        if (e.shiftKey || dados.papel === "visualizador") return;
         e.preventDefault();
         setAdicionar({ aberta: true, tipo: "saida" });
       } else if (e.key === "H" && e.shiftKey) {
@@ -116,18 +121,26 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
     };
     window.addEventListener("keydown", ao);
     return () => window.removeEventListener("keydown", ao);
-  }, [anterior, proximo, caminho, router, toast]);
+  }, [anterior, proximo, caminho, router, toast, dados.papel]);
 
   return (
     <Contexto.Provider value={ctx}>
-      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-superficie focus:px-3 focus:py-2">
+      <a
+        href="#conteudo"
+        className="focus:bg-superficie sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:px-3 focus:py-2"
+      >
         Pular para o conteúdo
       </a>
-      <Header onBuscar={() => setPaleta(true)} onAtalhos={() => setAjuda(true)} />
-      <main id="conteudo" className="container-app pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pt-8 md:pb-16">
-        {children}
-      </main>
+      <Lateral onAtalhos={() => setAjuda(true)} contagens={dados.contagens} />
+      <div className="lg:pl-[248px]">
+        <Header onBuscar={() => setPaleta(true)} onAtalhos={() => setAjuda(true)} />
+        <BarraTopo onBuscar={() => setPaleta(true)} />
+        <main id="conteudo" className="container-app pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pt-8 lg:px-8 lg:pb-16">
+          {children}
+        </main>
+      </div>
       <BarraInferior />
+      <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />
       <ModalAdicionar aberta={adicionar.aberta} tipoInicial={adicionar.tipo} onFechar={() => setAdicionar((a) => ({ ...a, aberta: false }))} />
       <PainelEdicao transacao={edicao} onFechar={() => setEdicao(null)} />
       <Paleta aberta={paleta} onFechar={() => setPaleta(false)} />

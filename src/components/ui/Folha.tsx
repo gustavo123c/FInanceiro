@@ -51,7 +51,7 @@ export function Folha({
         <>
           {!semCabecalho && (
             <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-2 md:px-6 md:pt-5">
-              <span aria-hidden className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-superficie-3 md:hidden" />
+              <span aria-hidden className="bg-superficie-3 absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full md:hidden" />
               <h2 className="text-[20px] font-semibold tracking-tight">{titulo}</h2>
               <button type="button" onClick={onFechar} className="btn btn-fantasma btn-icone -mr-2" aria-label="Fechar">
                 <X className="size-5" />
@@ -59,7 +59,7 @@ export function Folha({
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-          {rodape && <div className="shrink-0 border-t border-borda px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-6">{rodape}</div>}
+          {rodape && <div className="border-borda shrink-0 border-t px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-6">{rodape}</div>}
         </>
       )}
     </dialog>

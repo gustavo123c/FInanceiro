@@ -34,27 +34,51 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
     >
       {arquivadas.length > 0 && (
         <div className="mb-3 flex gap-2">
-          <button type="button" className="chip" aria-pressed={!verArquivadas} onClick={() => setVerArquivadas(false)}>Ativas ({ativas.length})</button>
-          <button type="button" className="chip" aria-pressed={verArquivadas} onClick={() => setVerArquivadas(true)}>Arquivadas ({arquivadas.length})</button>
+          <button type="button" className="chip" aria-pressed={!verArquivadas} onClick={() => setVerArquivadas(false)}>
+            Ativas ({ativas.length})
+          </button>
+          <button type="button" className="chip" aria-pressed={verArquivadas} onClick={() => setVerArquivadas(true)}>
+            Arquivadas ({arquivadas.length})
+          </button>
         </div>
       )}
       <ul className="-mx-2 grid gap-x-4 sm:grid-cols-2">
         {lista.map((c) => (
-          <li key={c.id} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-superficie-2">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${c.cor} 18%, transparent)`, color: c.cor }}>
+          <li key={c.id} className="group hover:bg-superficie-2 flex items-center gap-3 rounded-lg px-2 py-1.5">
+            <span
+              className="grid size-8 shrink-0 place-items-center rounded-full"
+              style={{ background: `color-mix(in srgb, ${c.cor} 18%, transparent)`, color: c.cor }}
+            >
               <IconeCategoria nome={c.icone} tipo="saida" className="size-4" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-medium">{c.nome}</span>
-              <span className="block text-[12px] text-texto-3">{c.usos ? `${c.usos} ${c.usos === 1 ? "uso recente" : "usos recentes"}` : "Sem uso recente"}</span>
+              <span className="text-texto-3 block text-[12px]">
+                {c.usos ? `${c.usos} ${c.usos === 1 ? "uso recente" : "usos recentes"}` : "Sem uso recente"}
+              </span>
             </span>
             <div className="flex opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
               {!c.arquivada && (
                 <>
-                  <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label={`Editar ${c.nome}`} data-dica="Editar" onClick={() => setEdicao({ id: c.id, nome: c.nome, cor: c.cor, icone: c.icone })}>
+                  <button
+                    type="button"
+                    className="btn btn-fantasma btn-icone size-8"
+                    aria-label={`Editar ${c.nome}`}
+                    data-dica="Editar"
+                    onClick={() => setEdicao({ id: c.id, nome: c.nome, cor: c.cor, icone: c.icone })}
+                  >
                     <Pencil className="size-4" />
                   </button>
-                  <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label={`Juntar ${c.nome} com outra`} data-dica="Juntar" onClick={() => { setJuntar(c); setDestino(""); }}>
+                  <button
+                    type="button"
+                    className="btn btn-fantasma btn-icone size-8"
+                    aria-label={`Juntar ${c.nome} com outra`}
+                    data-dica="Juntar"
+                    onClick={() => {
+                      setJuntar(c);
+                      setDestino("");
+                    }}
+                  >
                     <Merge className="size-4" />
                   </button>
                 </>
@@ -65,7 +89,12 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
                 aria-label={c.arquivada ? `Restaurar ${c.nome}` : `Arquivar ${c.nome}`}
                 data-dica={c.arquivada ? "Restaurar" : "Arquivar"}
                 disabled={pendente}
-                onClick={() => rodar(() => arquivarCategoria(c.id, !c.arquivada), c.arquivada ? `${c.nome} restaurada` : `${c.nome} arquivada. Os lançamentos antigos continuam com ela.`)}
+                onClick={() =>
+                  rodar(
+                    () => arquivarCategoria(c.id, !c.arquivada),
+                    c.arquivada ? `${c.nome} restaurada` : `${c.nome} arquivada. Os lançamentos antigos continuam com ela.`,
+                  )
+                }
               >
                 {c.arquivada ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
               </button>
@@ -80,8 +109,12 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
         titulo={edicao?.id ? "Editar categoria" : "Nova categoria"}
         rodape={
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secundario" onClick={() => setEdicao(null)}>Cancelar</button>
-            <button type="submit" form="form-categoria" className="btn btn-primario" disabled={pendente || !edicao?.nome.trim()}>Salvar</button>
+            <button type="button" className="btn btn-secundario" onClick={() => setEdicao(null)}>
+              Cancelar
+            </button>
+            <button type="submit" form="form-categoria" className="btn btn-primario" disabled={pendente || !edicao?.nome.trim()}>
+              Salvar
+            </button>
           </div>
         }
       >
@@ -91,7 +124,11 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
             className="space-y-5 px-5 pb-5 md:px-6"
             onSubmit={(e) => {
               e.preventDefault();
-              rodar(() => salvarCategoria(edicao), edicao.id ? "Categoria atualizada" : "Categoria criada", () => setEdicao(null));
+              rodar(
+                () => salvarCategoria(edicao),
+                edicao.id ? "Categoria atualizada" : "Categoria criada",
+                () => setEdicao(null),
+              );
             }}
           >
             <label className="block">
@@ -108,7 +145,7 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
                     aria-label={`Cor ${cor}`}
                     aria-pressed={edicao.cor === cor}
                     onClick={() => setEdicao({ ...edicao, cor })}
-                    className="grid size-9 place-items-center rounded-full ring-offset-2 ring-offset-[var(--superficie)] aria-pressed:ring-2 aria-pressed:ring-texto"
+                    className="aria-pressed:ring-texto grid size-9 place-items-center rounded-full ring-offset-2 ring-offset-[var(--superficie)] aria-pressed:ring-2"
                     style={{ background: cor }}
                   >
                     {edicao.cor === cor && <Check className="size-4 text-white" strokeWidth={3} />}
@@ -126,7 +163,7 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
                     aria-label={ic}
                     aria-pressed={edicao.icone === ic}
                     onClick={() => setEdicao({ ...edicao, icone: ic })}
-                    className={`grid aspect-square place-items-center rounded-lg ${edicao.icone === ic ? "bg-marca-suave text-marca ring-2 ring-marca" : "text-texto-2 hover:bg-superficie-2"}`}
+                    className={`grid aspect-square place-items-center rounded-lg ${edicao.icone === ic ? "bg-marca-suave text-marca ring-marca ring-2" : "text-texto-2 hover:bg-superficie-2"}`}
                   >
                     <IconeCategoria nome={ic} tipo="saida" className="size-[18px]" />
                   </button>
@@ -143,12 +180,21 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
         titulo={`Juntar “${juntar?.nome ?? ""}”`}
         rodape={
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secundario" onClick={() => setJuntar(null)}>Cancelar</button>
+            <button type="button" className="btn btn-secundario" onClick={() => setJuntar(null)}>
+              Cancelar
+            </button>
             <button
               type="button"
               className="btn btn-primario"
               disabled={!destino || pendente}
-              onClick={() => juntar && rodar(() => juntarCategorias(juntar.id, destino), "Categorias juntadas", () => setJuntar(null))}
+              onClick={() =>
+                juntar &&
+                rodar(
+                  () => juntarCategorias(juntar.id, destino),
+                  "Categorias juntadas",
+                  () => setJuntar(null),
+                )
+              }
             >
               Juntar
             </button>
@@ -156,14 +202,21 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
         }
       >
         <div className="space-y-3 px-5 pb-5 md:px-6">
-          <p className="text-[14px] text-texto-2">
-            Todos os lançamentos, regras e metas de <b className="text-texto">{juntar?.nome}</b> passam para a categoria escolhida, e {juntar?.nome} deixa de existir.
+          <p className="text-texto-2 text-[14px]">
+            Todos os lançamentos, regras e metas de <b className="text-texto">{juntar?.nome}</b> passam para a categoria escolhida, e {juntar?.nome} deixa de
+            existir.
           </p>
           <label className="block">
             <span className="rotulo">Mover para</span>
             <select className="campo mt-1" value={destino} onChange={(e) => setDestino(e.target.value)}>
               <option value="">Escolha a categoria</option>
-              {ativas.filter((c) => c.id !== juntar?.id).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              {ativas
+                .filter((c) => c.id !== juntar?.id)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
             </select>
           </label>
         </div>
@@ -179,7 +232,13 @@ const TIPOS_CONTA = [
   { v: "carteira", r: "Dinheiro / carteira" },
   { v: "investimento", r: "Investimentos" },
 ];
-export interface ContaAjustes { id: string; nome: string; tipo: string; diaVencimento: number | null; lancamentos: number }
+export interface ContaAjustes {
+  id: string;
+  nome: string;
+  tipo: string;
+  diaVencimento: number | null;
+  lancamentos: number;
+}
 
 export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
   const [ed, setEd] = useState<{ id?: string; nome: string; tipo: string; diaVencimento: number | null } | null>(null);
@@ -197,10 +256,10 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
     >
       <ul className="-mx-2">
         {contas.map((c) => (
-          <li key={c.id} className="group flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-superficie-2">
+          <li key={c.id} className="group hover:bg-superficie-2 flex items-center gap-3 rounded-lg px-2 py-2">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-medium">{c.nome}</span>
-              <span className="block text-[12px] text-texto-3">
+              <span className="text-texto-3 block text-[12px]">
                 {TIPOS_CONTA.find((t) => t.v === c.tipo)?.r}
                 {c.diaVencimento ? ` · vence dia ${c.diaVencimento}` : ""} · {c.lancamentos} {c.lancamentos === 1 ? "lançamento" : "lançamentos"}
               </span>
@@ -209,7 +268,14 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
               <Pencil className="size-4" />
             </button>
             {contas.length > 1 && (
-              <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label={`Arquivar ${c.nome}`} data-dica="Arquivar" disabled={pendente} onClick={() => rodar(() => arquivarConta(c.id), `${c.nome} arquivada`)}>
+              <button
+                type="button"
+                className="btn btn-fantasma btn-icone size-8"
+                aria-label={`Arquivar ${c.nome}`}
+                data-dica="Arquivar"
+                disabled={pendente}
+                onClick={() => rodar(() => arquivarConta(c.id), `${c.nome} arquivada`)}
+              >
                 <Archive className="size-4" />
               </button>
             )}
@@ -222,8 +288,12 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
         titulo={ed?.id ? "Editar conta" : "Nova conta"}
         rodape={
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secundario" onClick={() => setEd(null)}>Cancelar</button>
-            <button type="submit" form="form-conta" className="btn btn-primario" disabled={pendente || !ed?.nome.trim()}>Salvar</button>
+            <button type="button" className="btn btn-secundario" onClick={() => setEd(null)}>
+              Cancelar
+            </button>
+            <button type="submit" form="form-conta" className="btn btn-primario" disabled={pendente || !ed?.nome.trim()}>
+              Salvar
+            </button>
           </div>
         }
       >
@@ -233,25 +303,48 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
             className="space-y-4 px-5 pb-5 md:px-6"
             onSubmit={(e) => {
               e.preventDefault();
-              rodar(() => salvarConta(ed), "Conta salva", () => setEd(null));
+              rodar(
+                () => salvarConta(ed),
+                "Conta salva",
+                () => setEd(null),
+              );
             }}
           >
             <label className="block">
               <span className="rotulo">Nome</span>
-              <input autoFocus className="campo mt-1" value={ed.nome} maxLength={60} placeholder="Ex.: Nubank" onChange={(e) => setEd({ ...ed, nome: e.target.value })} />
+              <input
+                autoFocus
+                className="campo mt-1"
+                value={ed.nome}
+                maxLength={60}
+                placeholder="Ex.: Nubank"
+                onChange={(e) => setEd({ ...ed, nome: e.target.value })}
+              />
             </label>
             <label className="block">
               <span className="rotulo">Tipo</span>
               <select className="campo mt-1" value={ed.tipo} onChange={(e) => setEd({ ...ed, tipo: e.target.value })}>
-                {TIPOS_CONTA.map((t) => <option key={t.v} value={t.v}>{t.r}</option>)}
+                {TIPOS_CONTA.map((t) => (
+                  <option key={t.v} value={t.v}>
+                    {t.r}
+                  </option>
+                ))}
               </select>
             </label>
             {ed.tipo === "cartao" && (
               <label className="block">
                 <span className="rotulo">Vence no dia</span>
-                <select className="campo mt-1" value={ed.diaVencimento ?? ""} onChange={(e) => setEd({ ...ed, diaVencimento: e.target.value ? Number(e.target.value) : null })}>
+                <select
+                  className="campo mt-1"
+                  value={ed.diaVencimento ?? ""}
+                  onChange={(e) => setEd({ ...ed, diaVencimento: e.target.value ? Number(e.target.value) : null })}
+                >
                   <option value="">Não informar</option>
-                  {OPCOES_DIA.map((d) => <option key={d} value={d}>{d}</option>)}
+                  {OPCOES_DIA.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
@@ -263,7 +356,11 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
 }
 
 // ---------------------------------------------------------------- pessoas
-export interface PessoaAjustes { id: string; nome: string; lancamentos: number }
+export interface PessoaAjustes {
+  id: string;
+  nome: string;
+  lancamentos: number;
+}
 
 export function SecaoPessoas({ pessoas }: { pessoas: PessoaAjustes[] }) {
   const [ed, setEd] = useState<{ p: PessoaAjustes; nome: string } | null>(null);
@@ -272,21 +369,35 @@ export function SecaoPessoas({ pessoas }: { pessoas: PessoaAjustes[] }) {
   return (
     <Secao id="pessoas" titulo="Pessoas" descricao="Quem aparece nos seus Pix e reembolsos. Junte nomes repetidos (ex.: “Zeca” e “José Carlos”).">
       {pessoas.length === 0 ? (
-        <p className="text-[14px] text-texto-2">Ninguém ainda. Pessoas aparecem aqui quando você lança algo com “Pessoa”.</p>
+        <p className="text-texto-2 text-[14px]">Ninguém ainda. Pessoas aparecem aqui quando você lança algo com “Pessoa”.</p>
       ) : (
         <ul className="-mx-2 grid gap-x-4 sm:grid-cols-2">
           {pessoas.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-superficie-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-superficie-3 text-[13px] font-semibold">{p.nome.charAt(0)}</span>
+            <li key={p.id} className="hover:bg-superficie-2 flex items-center gap-3 rounded-lg px-2 py-1.5">
+              <span className="bg-superficie-3 grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold">{p.nome.charAt(0)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-medium">{p.nome}</span>
-                <span className="block text-[12px] text-texto-3">{p.lancamentos} {p.lancamentos === 1 ? "lançamento" : "lançamentos"}</span>
+                <span className="text-texto-3 block text-[12px]">
+                  {p.lancamentos} {p.lancamentos === 1 ? "lançamento" : "lançamentos"}
+                </span>
               </span>
-              <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label={`Renomear ${p.nome}`} data-dica="Renomear" onClick={() => setEd({ p, nome: p.nome })}>
+              <button
+                type="button"
+                className="btn btn-fantasma btn-icone size-8"
+                aria-label={`Renomear ${p.nome}`}
+                data-dica="Renomear"
+                onClick={() => setEd({ p, nome: p.nome })}
+              >
                 <Pencil className="size-4" />
               </button>
               {pessoas.length > 1 && (
-                <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label={`Juntar ${p.nome}`} data-dica="Juntar" onClick={() => setJuntar({ p, destino: "" })}>
+                <button
+                  type="button"
+                  className="btn btn-fantasma btn-icone size-8"
+                  aria-label={`Juntar ${p.nome}`}
+                  data-dica="Juntar"
+                  onClick={() => setJuntar({ p, destino: "" })}
+                >
                   <Merge className="size-4" />
                 </button>
               )}
@@ -300,8 +411,24 @@ export function SecaoPessoas({ pessoas }: { pessoas: PessoaAjustes[] }) {
         titulo="Renomear pessoa"
         rodape={
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secundario" onClick={() => setEd(null)}>Cancelar</button>
-            <button type="button" className="btn btn-primario" disabled={pendente || !ed?.nome.trim()} onClick={() => ed && rodar(() => renomearPessoa(ed.p.id, ed.nome), "Nome atualizado", () => setEd(null))}>Salvar</button>
+            <button type="button" className="btn btn-secundario" onClick={() => setEd(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn btn-primario"
+              disabled={pendente || !ed?.nome.trim()}
+              onClick={() =>
+                ed &&
+                rodar(
+                  () => renomearPessoa(ed.p.id, ed.nome),
+                  "Nome atualizado",
+                  () => setEd(null),
+                )
+              }
+            >
+              Salvar
+            </button>
           </div>
         }
       >
@@ -320,12 +447,21 @@ export function SecaoPessoas({ pessoas }: { pessoas: PessoaAjustes[] }) {
         titulo={`Juntar “${juntar?.p.nome ?? ""}”`}
         rodape={
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secundario" onClick={() => setJuntar(null)}>Cancelar</button>
+            <button type="button" className="btn btn-secundario" onClick={() => setJuntar(null)}>
+              Cancelar
+            </button>
             <button
               type="button"
               className="btn btn-primario"
               disabled={pendente || !juntar?.destino}
-              onClick={() => juntar && rodar(() => juntarPessoas(juntar.p.id, juntar.destino), "Pessoas juntadas", () => setJuntar(null))}
+              onClick={() =>
+                juntar &&
+                rodar(
+                  () => juntarPessoas(juntar.p.id, juntar.destino),
+                  "Pessoas juntadas",
+                  () => setJuntar(null),
+                )
+              }
             >
               Juntar
             </button>
@@ -334,10 +470,18 @@ export function SecaoPessoas({ pessoas }: { pessoas: PessoaAjustes[] }) {
       >
         {juntar && (
           <div className="space-y-3 px-5 pb-5 md:px-6">
-            <p className="text-[14px] text-texto-2">Os lançamentos de <b className="text-texto">{juntar.p.nome}</b> passam para a pessoa escolhida.</p>
+            <p className="text-texto-2 text-[14px]">
+              Os lançamentos de <b className="text-texto">{juntar.p.nome}</b> passam para a pessoa escolhida.
+            </p>
             <select className="campo" value={juntar.destino} onChange={(e) => setJuntar({ ...juntar, destino: e.target.value })} aria-label="Juntar com">
               <option value="">É a mesma pessoa que…</option>
-              {pessoas.filter((x) => x.id !== juntar.p.id).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              {pessoas
+                .filter((x) => x.id !== juntar.p.id)
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
             </select>
           </div>
         )}

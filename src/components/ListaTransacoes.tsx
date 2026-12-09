@@ -9,6 +9,8 @@ import { rotuloDiaLongo } from "@/lib/financas/periodo";
 import { IconeCategoria } from "@/components/Icone";
 import { ValorLiquido, ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "@/components/app/contexto";
+import { Avatar, IconePrioridade, SeloStatus } from "@/components/ui/Equipe";
+import { formatarData, hojeISO } from "@/lib/financas/datas";
 
 /** Efeito no saldo do dia: entradas somam; gastos e investimentos subtraem; transferências não mexem. */
 export function efeitoNoSaldo(t: TransacaoVista, modo: ModoCartao): number {
@@ -38,20 +40,24 @@ function Linha({
   t,
   modo,
   selecao,
-  deslizar,
+  deslizar: deslizarPedido,
 }: {
   t: TransacaoVista;
   modo: ModoCartao;
   selecao?: { marcada: boolean; alternar: (id: string, intervalo: boolean) => void };
   deslizar?: boolean;
 }) {
-  const { abrirEdicao, excluir, duplicar, destacado } = useApp();
+  const { abrirEdicao, excluir, duplicar, destacado, podeEditar, membro, dados } = useApp();
+  const responsavel = membro(t.responsavelId);
+  const deslizar = deslizarPedido && podeEditar;
+  const emAberto = t.status !== "pago" && t.status !== "cancelado";
+  const vencido = emAberto && !!t.vencimento && t.vencimento < hojeISO();
   const [dx, setDx] = useState(0);
   const inicio = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
-  const cor = t.tipo === "saida" ? t.categoriaCor ?? "var(--texto-3)" : COR_TIPO[t.tipo];
+  const cor = t.tipo === "saida" ? (t.categoriaCor ?? "var(--texto-3)") : COR_TIPO[t.tipo];
   const faturaIgnorada = t.tipo === "saida" && !contaComoSaida(t, modo);
   const meta = [
-    t.tipo === "saida" ? t.categoria ?? "Sem categoria" : t.tipo === "entrada" ? "Entrada" : t.tipo === "investimento" ? "Investimento" : "Transferência",
+    t.tipo === "saida" ? (t.categoria ?? "Sem categoria") : t.tipo === "entrada" ? "Entrada" : t.tipo === "investimento" ? "Investimento" : "Transferência",
     t.pessoa,
     t.hora,
     t.contaNome,
@@ -80,17 +86,21 @@ function Linha({
     : {};
 
   return (
-    <li className="relative overflow-hidden rounded-xl">
+    <li className="relative overflow-hidden rounded-lg">
       {deslizar && dx !== 0 && (
         <div aria-hidden className="absolute inset-0 flex items-center justify-between px-5 text-sm font-medium">
-          <span className="flex items-center gap-2 text-marca"><Pencil className="size-4" /> Editar</span>
-          <span className="flex items-center gap-2 text-perigo">Excluir <Trash2 className="size-4" /></span>
+          <span className="text-marca flex items-center gap-2">
+            <Pencil className="size-4" /> Editar
+          </span>
+          <span className="text-perigo flex items-center gap-2">
+            Excluir <Trash2 className="size-4" />
+          </span>
         </div>
       )}
       <div
         {...toque}
         style={dx ? { transform: `translateX(${dx}px)` } : undefined}
-        className={`linha relative flex items-center gap-3 rounded-xl bg-fundo px-2 transition-[background-color] duration-150 hover:bg-superficie-2 md:px-3 ${
+        className={`linha bg-fundo hover:bg-superficie-2 relative flex items-center gap-3 rounded-lg px-2 transition-[background-color] duration-150 md:px-3 ${
           destacado === t.id ? "recem-criado" : ""
         } ${selecao?.marcada ? "bg-marca-suave hover:bg-marca-suave" : ""}`}
       >
@@ -110,29 +120,52 @@ function Linha({
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
           style={{ paddingBlock: "var(--linha-py)" }}
         >
-          <span className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${cor} 16%, transparent)`, color: cor }}>
+          <span
+            className="grid size-8 shrink-0 place-items-center rounded-lg"
+            style={{ background: `color-mix(in srgb, ${cor} 16%, transparent)`, color: cor }}
+          >
             <IconeCategoria nome={t.categoriaIcone} tipo={t.tipo} className="size-[17px]" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-medium">{t.descricao}</span>
-            <span className="block truncate text-[12px] text-texto-3">
+            <span className="text-texto-3 block truncate text-[12px]">
               {meta.join(" · ")}
               {faturaIgnorada && " · não entra no total (modo por compra)"}
             </span>
           </span>
+          {/* Fluxo de equipe: só aparece o que pede atenção (status em aberto, prioridade alta, vencimento) */}
+          <span className="hidden shrink-0 items-center gap-2.5 md:flex">
+            {(t.prioridade === "alta" || t.prioridade === "urgente") && emAberto && <IconePrioridade prioridade={t.prioridade} />}
+            {emAberto && t.vencimento && (
+              <span className={`valor text-[12px] ${vencido ? "text-perigo" : "text-texto-3"}`} title={vencido ? "Vencido" : "Vencimento"}>
+                {vencido ? "venceu " : "vence "}
+                {formatarData(t.vencimento).replace(/ de d{4}$/, "")}
+              </span>
+            )}
+            {t.status !== "pago" && <SeloStatus status={t.status} />}
+            {dados.equipe.length > 1 && <Avatar membro={responsavel} tamanho={22} titulo={responsavel ? `Responsável: ${responsavel.nome}` : undefined} />}
+          </span>
           <ValorTransacao tipo={t.tipo} centavos={t.valorCentavos} className={`text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`} />
         </button>
-        <div className="linha-acoes hidden shrink-0 items-center md:flex">
-          <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Editar" data-dica="Editar" onClick={() => abrirEdicao(t)}>
-            <Pencil className="size-4" />
-          </button>
-          <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Duplicar" data-dica="Duplicar" onClick={() => void duplicar(t.id)}>
-            <Copy className="size-4" />
-          </button>
-          <button type="button" className="btn btn-fantasma btn-icone size-8 hover:text-perigo" aria-label="Excluir" data-dica="Excluir" onClick={() => void excluir([t.id])}>
-            <Trash2 className="size-4" />
-          </button>
-        </div>
+        {podeEditar && (
+          <div className="linha-acoes hidden shrink-0 items-center md:flex">
+            <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Editar" data-dica="Editar" onClick={() => abrirEdicao(t)}>
+              <Pencil className="size-4" />
+            </button>
+            <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Duplicar" data-dica="Duplicar" onClick={() => void duplicar(t.id)}>
+              <Copy className="size-4" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-fantasma btn-icone hover:text-perigo size-8"
+              aria-label="Excluir"
+              data-dica="Excluir"
+              onClick={() => void excluir([t.id])}
+            >
+              <Trash2 className="size-4" />
+            </button>
+          </div>
+        )}
       </div>
     </li>
   );
@@ -160,8 +193,8 @@ export function ListaTransacoes({
         return (
           <section key={g.dia ?? "sem-data"} aria-label={rotuloDiaLongo(g.dia, hoje)}>
             <header className="flex items-baseline justify-between px-2 pb-1 md:px-3">
-              <h3 className="text-[13px] font-semibold text-texto-2">{rotuloDiaLongo(g.dia, hoje)}</h3>
-              {g.dia ? <ValorLiquido centavos={liquido} className="text-[12px]" /> : <span className="text-[12px] text-texto-3">fora dos totais</span>}
+              <h3 className="text-texto-2 text-[13px] font-semibold">{rotuloDiaLongo(g.dia, hoje)}</h3>
+              {g.dia ? <ValorLiquido centavos={liquido} className="text-[12px]" /> : <span className="text-texto-3 text-[12px]">fora dos totais</span>}
             </header>
             <ul>
               {g.itens.map((t) => (

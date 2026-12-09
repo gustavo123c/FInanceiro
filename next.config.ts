@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import { cabecalhosSeguranca } from "./src/lib/seguranca";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  poweredByHeader: false,
+  // Imagem enxuta para Docker (ver Dockerfile).
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // Permite um build de produção sem apagar a pasta do servidor de desenvolvimento.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,
@@ -13,6 +17,17 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: cabecalhosSeguranca({
+          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          dev: process.env.NODE_ENV !== "production",
+        }),
+      },
+    ];
   },
 };
 

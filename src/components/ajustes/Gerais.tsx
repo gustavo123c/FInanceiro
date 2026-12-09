@@ -1,12 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Download, FileSpreadsheet, KeyRound, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { exportarTudo, salvarCartao, salvarNome } from "@/app/acoes-ajustes";
 import type { ModoCartao } from "@/lib/financas/tipos";
-import { aplicarDensidade, aplicarTema, alternarPrivado, lerDensidade, lerTema, type Densidade, type Tema } from "@/lib/preferencias";
+import {
+  aplicarDensidade,
+  aplicarTema,
+  alternarPrivado,
+  assinarPreferencias,
+  lerDensidade,
+  lerTema,
+  privadoAtivo,
+  type Densidade,
+  type Tema,
+} from "@/lib/preferencias";
 import { baixar, paraCSV, paraXLSX } from "@/lib/exportar";
 import { hojeISO } from "@/lib/financas/datas";
 import { SeletorModoCartao } from "@/app/(app)/ajustes/ModoCartao";
@@ -19,7 +29,7 @@ export function SecaoConta() {
   const [nome, setNome] = useState(dados.perfil.nome ?? "");
   const { pendente, rodar } = useAcao();
   return (
-    <Secao id="conta" titulo="Conta" descricao="Seus dados de acesso.">
+    <Secao id="conta" titulo="Minha conta" descricao="Seu nome aparece para a equipe nos comentários e nas atribuições.">
       <form
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
@@ -31,12 +41,14 @@ export function SecaoConta() {
           <span className="rotulo">Como quer ser chamado</span>
           <div className="mt-1 flex gap-2">
             <input className="campo" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} placeholder="Seu nome" />
-            <button className="btn btn-secundario" disabled={pendente || nome === (dados.perfil.nome ?? "")}>Salvar</button>
+            <button className="btn btn-secundario" disabled={pendente || nome === (dados.perfil.nome ?? "")}>
+              Salvar
+            </button>
           </div>
         </label>
         <div>
-          <span className="rotulo">E-mail</span>
-          <p className="mt-1 flex h-10 items-center truncate text-[14px]">{dados.email}</p>
+          <span className="rotulo">{dados.email?.endsWith("@meusgastos.local") ? "Usuário de acesso" : "E-mail"}</span>
+          <p className="mt-1 flex h-9 items-center truncate font-mono text-[13.5px]">{dados.email?.replace("@meusgastos.local", "")}</p>
         </div>
       </form>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -75,7 +87,11 @@ export function SecaoCartao() {
             <span className="rotulo">{rotulo}</span>
             <select className="campo mt-1 w-36" value={v ?? ""} onChange={(e) => set(e.target.value ? Number(e.target.value) : null)}>
               <option value="">Não informar</option>
-              {OPCOES_DIA.map((d) => <option key={d} value={d}>{d}</option>)}
+              {OPCOES_DIA.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
             </select>
           </label>
         ))}
@@ -88,23 +104,16 @@ export function SecaoCartao() {
           Salvar
         </button>
       </div>
-      <p className="mt-2 text-[12px] text-texto-3">Com o vencimento, a fatura aparece em “O que vence nos próximos dias” no Início.</p>
+      <p className="text-texto-3 mt-2 text-[12px]">Com o vencimento, a fatura aparece em “O que vence nos próximos dias” no Início.</p>
     </Secao>
   );
 }
 
 export function SecaoAparencia() {
-  const [tema, setTema] = useState<Tema>("sistema");
-  const [dens, setDens] = useState<Densidade>("confortavel");
-  const [privado, setPrivado] = useState(false);
-  useEffect(() => {
-    setTema(lerTema());
-    setDens(lerDensidade());
-    const ler = () => setPrivado(document.documentElement.dataset.privado === "1");
-    ler();
-    window.addEventListener("privado", ler);
-    return () => window.removeEventListener("privado", ler);
-  }, []);
+  // Preferências lidas do navegador e atualizadas pelo evento "preferencias" (sem efeito + setState).
+  const tema = useSyncExternalStore<Tema>(assinarPreferencias, lerTema, () => "sistema");
+  const dens = useSyncExternalStore<Densidade>(assinarPreferencias, lerDensidade, () => "confortavel");
+  const privado = useSyncExternalStore(assinarPreferencias, privadoAtivo, () => false);
   const TEMAS: { v: Tema; r: string; I: typeof Sun }[] = [
     { v: "sistema", r: "Automático", I: Monitor },
     { v: "claro", r: "Claro", I: Sun },
@@ -117,7 +126,7 @@ export function SecaoAparencia() {
           <span className="rotulo">Tema</span>
           <div className="mt-2 flex flex-wrap gap-2">
             {TEMAS.map(({ v, r, I }) => (
-              <button key={v} type="button" className="chip" aria-pressed={tema === v} onClick={() => { setTema(v); aplicarTema(v); }}>
+              <button key={v} type="button" className="chip" aria-pressed={tema === v} onClick={() => aplicarTema(v)}>
                 <I className="size-4" aria-hidden /> {r}
               </button>
             ))}
@@ -132,7 +141,7 @@ export function SecaoAparencia() {
                 ["compacta", "Compacta"],
               ] as const
             ).map(([v, r]) => (
-              <button key={v} type="button" className="chip" aria-pressed={dens === v} onClick={() => { setDens(v); aplicarDensidade(v); }}>
+              <button key={v} type="button" className="chip" aria-pressed={dens === v} onClick={() => aplicarDensidade(v)}>
                 {r}
               </button>
             ))}
@@ -141,9 +150,11 @@ export function SecaoAparencia() {
         <label className="flex cursor-pointer items-center justify-between gap-4">
           <span>
             <span className="block text-[14px] font-medium">Esconder valores</span>
-            <span className="block text-[13px] text-texto-2">Borra os números para usar em público. Atalho: <kbd>⇧H</kbd></span>
+            <span className="text-texto-2 block text-[13px]">
+              Borra os números para usar em público. Atalho: <kbd>⇧H</kbd>
+            </span>
           </span>
-          <input type="checkbox" role="switch" className="size-5 accent-[var(--marca)]" checked={privado} onChange={() => setPrivado(alternarPrivado())} />
+          <input type="checkbox" role="switch" className="size-5 accent-[var(--marca)]" checked={privado} onChange={() => alternarPrivado()} />
         </label>
       </div>
     </Secao>

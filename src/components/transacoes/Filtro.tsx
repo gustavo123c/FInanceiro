@@ -43,7 +43,7 @@ export function FiltroOpcoes<T extends string>({
       </button>
       {aberto && (
         <div role="listbox" aria-multiselectable className="menu top-10 left-0 max-h-80 overflow-y-auto">
-          {opcoes.length === 0 && <p className="px-2.5 py-2 text-[13px] text-texto-3">Nada para filtrar neste mês.</p>}
+          {opcoes.length === 0 && <p className="text-texto-3 px-2.5 py-2 text-[13px]">Nada para filtrar neste mês.</p>}
           {opcoes.map((o) => {
             const sel = marcados.has(o.valor);
             return (
@@ -70,7 +70,7 @@ export function FiltroOpcoes<T extends string>({
           })}
           {ativos.length > 0 && (
             <>
-              <div className="my-1 h-px bg-borda" />
+              <div className="bg-borda my-1 h-px" />
               <button type="button" className="menu-item text-texto-2" onClick={() => onMudar(new Set())}>
                 <X className="size-4" /> Limpar
               </button>
@@ -93,7 +93,13 @@ export function FiltroValor({ min, max, onMudar }: { min: number | null; max: nu
   const [a, setA] = useState(reais(min));
   const [b, setB] = useState(reais(max));
   const ativo = min !== null || max !== null;
-  const texto = !ativo ? "Valor" : min !== null && max !== null ? `R$ ${reais(min)} a ${reais(max)}` : min !== null ? `Acima de R$ ${reais(min)}` : `Até R$ ${reais(max)}`;
+  const texto = !ativo
+    ? "Valor"
+    : min !== null && max !== null
+      ? `R$ ${reais(min)} a ${reais(max)}`
+      : min !== null
+        ? `Acima de R$ ${reais(min)}`
+        : `Até R$ ${reais(max)}`;
   return (
     <div ref={ref} className="relative">
       <button type="button" className="chip" data-ativo={ativo} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
@@ -110,11 +116,11 @@ export function FiltroValor({ min, max, onMudar }: { min: number | null; max: nu
           }}
         >
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-[12px] text-texto-2">
+            <label className="text-texto-2 text-[12px]">
               De (R$)
               <input autoFocus inputMode="decimal" value={a} onChange={(e) => setA(e.target.value)} className="campo mt-1 h-9" placeholder="0" />
             </label>
-            <label className="text-[12px] text-texto-2">
+            <label className="text-texto-2 text-[12px]">
               Até (R$)
               <input inputMode="decimal" value={b} onChange={(e) => setB(e.target.value)} className="campo mt-1 h-9" placeholder="sem limite" />
             </label>
@@ -132,7 +138,9 @@ export function FiltroValor({ min, max, onMudar }: { min: number | null; max: nu
             >
               Limpar
             </button>
-            <button type="submit" className="btn btn-primario btn-sm">Aplicar</button>
+            <button type="submit" className="btn btn-primario btn-sm">
+              Aplicar
+            </button>
           </div>
         </form>
       )}

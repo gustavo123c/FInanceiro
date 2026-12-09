@@ -7,8 +7,8 @@ import { deslocarMes, mesSelecionado } from "@/lib/financas/periodo";
 
 export const PAGINAS = [
   { href: "/", rotulo: "Início", Icone: Home },
-  { href: "/transacoes", rotulo: "Transações", Icone: List },
-  { href: "/resumo", rotulo: "Resumo", Icone: BarChart3 },
+  { href: "/transacoes", rotulo: "Lançamentos", Icone: List },
+  { href: "/resumo", rotulo: "Relatórios", Icone: BarChart3 },
   { href: "/ajustes", rotulo: "Ajustes", Icone: Settings },
 ] as const;
 

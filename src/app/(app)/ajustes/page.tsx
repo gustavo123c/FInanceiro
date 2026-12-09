@@ -8,12 +8,16 @@ import { deslocarMes, limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/fina
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoAparencia, SecaoCartao, SecaoConta, SecaoDados, SecaoPerigo } from "@/components/ajustes/Gerais";
 import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes/Listas";
+import { SecaoCentrosCusto, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
 import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/ajustes/Planejamento";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 const SECOES = [
-  ["conta", "Conta"],
+  ["empresa", "Empresa"],
+  ["equipe", "Equipe e permissões"],
+  ["centros", "Centros de custo"],
+  ["conta", "Minha conta"],
   ["cartao", "Cartão de crédito"],
   ["categorias", "Categorias"],
   ["contas", "Contas e cartões"],
@@ -44,7 +48,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
   const contar = async (coluna: "conta_id" | "pessoa_id", id: string) =>
     (await supabase.from("transacoes").select("id", { count: "exact", head: true }).eq(coluna, id)).count ?? 0;
   const [contasC, pessoasC] = await Promise.all([
-    Promise.all((contas.data ?? []).map(async (c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, diaVencimento: c.dia_vencimento, lancamentos: await contar("conta_id", c.id) }))),
+    Promise.all(
+      (contas.data ?? []).map(async (c) => ({
+        id: c.id,
+        nome: c.nome,
+        tipo: c.tipo,
+        diaVencimento: c.dia_vencimento,
+        lancamentos: await contar("conta_id", c.id),
+      })),
+    ),
     Promise.all((pessoas.data ?? []).map(async (p) => ({ id: p.id, nome: p.nome, lancamentos: await contar("pessoa_id", p.id) }))),
   ]);
 
@@ -55,33 +67,45 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
   const nomesCat = new Map(categorias.map((c) => [c.id, c.nome]));
   const metasV: MetaAjustes[] = (metas.data ?? []).map((m) => ({
     id: m.id,
-    nome: m.nome ?? (m.tipo === "limite_categoria" ? `Limite de ${nomesCat.get(m.categoria_id) ?? "categoria"}` : m.tipo === "guardar" ? "Guardar por mês" : "Investir por mês"),
+    nome:
+      m.nome ??
+      (m.tipo === "limite_categoria"
+        ? `Limite de ${nomesCat.get(m.categoria_id) ?? "categoria"}`
+        : m.tipo === "guardar"
+          ? "Guardar por mês"
+          : "Investir por mês"),
     tipo: m.tipo,
     valorCentavos: Number(m.valor_centavos),
     prazo: m.prazo,
     atual:
       m.tipo === "limite_categoria"
-        ? r.porCategoria.find((c) => c.categoria === nomesCat.get(m.categoria_id))?.total ?? 0
+        ? (r.porCategoria.find((c) => c.categoria === nomesCat.get(m.categoria_id))?.total ?? 0)
         : m.tipo === "investir"
           ? r.investido
           : r.saldo,
   }));
-  const detectadas = detectarRecorrencias(historico, recorrencias.map((x) => x.descricao)).filter((d) => d.tipo !== "entrada" || d.valorCentavos > 0);
+  const detectadas = detectarRecorrencias(
+    historico,
+    recorrencias.map((x) => x.descricao),
+  ).filter((d) => d.tipo !== "entrada" || d.valorCentavos > 0);
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
       <aside className="hidden lg:block">
         <nav aria-label="Seções de ajustes" className="sticky top-24 space-y-0.5">
-          <h1 className="mb-3 px-3 text-[24px] font-semibold tracking-tight">Ajustes</h1>
+          <h1 className="titulo-pagina mb-3 px-3">Ajustes</h1>
           {SECOES.map(([id, rotulo]) => (
-            <a key={id} href={`#${id}`} className="block rounded-lg px-3 py-1.5 text-[14px] text-texto-2 hover:bg-superficie-2 hover:text-texto">
+            <a key={id} href={`#${id}`} className="text-texto-2 hover:bg-superficie-2 hover:text-texto block rounded-lg px-3 py-1.5 text-[14px]">
               {rotulo}
             </a>
           ))}
         </nav>
       </aside>
       <div className="min-w-0 space-y-4">
-        <h1 className="text-[24px] font-semibold tracking-tight lg:hidden">Ajustes</h1>
+        <h1 className="titulo-pagina lg:hidden">Ajustes</h1>
+        <SecaoEmpresa />
+        <SecaoEquipe />
+        <SecaoCentrosCusto />
         <SecaoConta />
         <SecaoCartao />
         <SecaoCategorias categorias={categorias.map((c) => ({ ...c, usos: nUsos.get(c.id) ?? 0 }))} />

@@ -14,7 +14,7 @@ export default function NovaSenha() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-6 py-10">
       <div className="space-y-3">
-        <span className="grid size-12 place-items-center rounded-2xl bg-marca text-superficie">
+        <span className="bg-marca text-superficie grid size-12 place-items-center rounded-2xl">
           <KeyRound className="size-6" />
         </span>
         <h1 className="text-3xl font-bold tracking-tight">Escolha sua senha</h1>
