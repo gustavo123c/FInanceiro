@@ -367,7 +367,12 @@ export async function enviarLinkMagico(_: unknown, form: FormData): Promise<{ ok
   const supabase = await criarClienteServidor();
   const origem = await origemDoSite();
   const { error } = await supabase.auth.signInWithOtp({ email: email.data, options: { emailRedirectTo: `${origem}/auth/callback` } });
-  if (error) return { ok: false, mensagem: "Não foi possível enviar o link agora. Tente em alguns minutos." };
+  if (error) {
+    if (error.code === "over_email_send_rate_limit" || error.status === 429) {
+      return { ok: false, mensagem: "Muitos links pedidos em pouco tempo. Use o último link que chegou no seu e-mail ou tente de novo em cerca de 1 hora." };
+    }
+    return { ok: false, mensagem: "Não foi possível enviar o link agora. Tente em alguns minutos." };
+  }
   return { ok: true, mensagem: `Enviamos um link para ${email.data}. Abra o e-mail e toque no link para entrar.` };
 }
 
