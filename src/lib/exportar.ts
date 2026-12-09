@@ -4,18 +4,26 @@ import type { TransacaoVista } from "@/lib/tipos-app";
 const TIPO: Record<string, string> = { entrada: "Entrada", saida: "Gasto", investimento: "Investimento", transferencia: "Transferência" };
 const COLUNAS = ["Data", "Hora", "Descrição", "Tipo", "Categoria", "Pessoa", "Conta", "Valor", "Nota"];
 
+/**
+ * Neutraliza fórmulas em textos vindos do usuário ou de extratos importados
+ * ("=HYPERLINK(...)", "+cmd", "@SUM"...): o Excel executaria a fórmula ao abrir o arquivo.
+ */
+export function textoSeguro(v: string): string {
+  return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+}
+
 function linha(t: TransacaoVista) {
   const valor = (t.tipo === "entrada" ? 1 : -1) * t.valorCentavos;
   return {
     data: t.data ? t.data.split("-").reverse().join("/") : "",
     hora: t.hora ?? "",
-    descricao: t.descricao,
+    descricao: textoSeguro(t.descricao),
     tipo: TIPO[t.tipo],
-    categoria: t.categoria ?? "",
-    pessoa: t.pessoa ?? "",
-    conta: t.contaNome ?? "",
+    categoria: textoSeguro(t.categoria ?? ""),
+    pessoa: textoSeguro(t.pessoa ?? ""),
+    conta: textoSeguro(t.contaNome ?? ""),
     valor,
-    nota: t.observacao ?? "",
+    nota: textoSeguro(t.observacao ?? ""),
   };
 }
 
