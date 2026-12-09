@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, FileSpreadsheet, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { Download, FileSpreadsheet, KeyRound, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { exportarTudo, salvarCartao, salvarNome } from "@/app/acoes-ajustes";
 import type { ModoCartao } from "@/lib/financas/tipos";
@@ -39,11 +39,16 @@ export function SecaoConta() {
           <p className="mt-1 flex h-10 items-center truncate text-[14px]">{dados.email}</p>
         </div>
       </form>
-      <form action={sair} className="mt-4">
-        <button className="btn btn-secundario">
-          <LogOut className="size-4" aria-hidden /> Sair
-        </button>
-      </form>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href="/nova-senha" className="btn btn-secundario">
+          <KeyRound className="size-4" aria-hidden /> Alterar senha
+        </Link>
+        <form action={sair}>
+          <button className="btn btn-secundario">
+            <LogOut className="size-4" aria-hidden /> Sair
+          </button>
+        </form>
+      </div>
     </Secao>
   );
 }

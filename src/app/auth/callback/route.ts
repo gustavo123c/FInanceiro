@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
-// Destino do link mágico e do login com Google.
+// Destino dos links por e-mail (confirmar conta, criar/recuperar senha) e do login com Google.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");

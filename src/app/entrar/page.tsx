@@ -4,7 +4,7 @@ import { FormEntrar } from "./FormEntrar";
 import { entrarComGoogle } from "../acoes";
 
 const ERROS: Record<string, string> = {
-  link: "Esse link expirou ou já foi usado. Peça um novo.",
+  link: "Esse link expirou ou já foi usado. Peça um novo em “Esqueci a senha”.",
   google: "Não foi possível entrar com o Google agora.",
 };
 
@@ -57,7 +57,7 @@ export default function Entrar({ searchParams }: PageProps<"/entrar">) {
       </div>
 
       <p className="text-center text-xs text-texto-3">
-        Seus dados ficam só com você. Nada de senha: enviamos um link de acesso por e-mail.
+        Seus dados ficam só com você.
       </p>
     </main>
   );

@@ -5,7 +5,7 @@ const PUBLICAS = ["/entrar", "/auth"];
 
 // Renova a sessão do Supabase e manda quem não está logado para /entrar.
 export async function proxy(request: NextRequest) {
-  // Se o Supabase devolver o link mágico para a URL do site (sem /auth/callback), encaminha.
+  // Se o Supabase devolver um link de e-mail para a URL do site (sem /auth/callback), encaminha.
   const code = request.nextUrl.searchParams.get("code");
   if (code && !request.nextUrl.pathname.startsWith("/auth")) {
     const url = request.nextUrl.clone();
