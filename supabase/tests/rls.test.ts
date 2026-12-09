@@ -1,73 +1,118 @@
-// Roda as migrações num Postgres embutido (PGlite) com um "auth" simulado
-// e confere que um usuário nunca vê nem altera dados de outro.
+// Roda as migrações num Postgres embutido (PGlite) com um "auth" simulado e confere:
+// - os dados antigos migram para uma empresa por usuário;
+// - uma empresa nunca vê nem altera dados de outra;
+// - papéis: admin / editor / visualizador;
+// - auditoria, comentários e a regra de "pelo menos um admin".
 import { PGlite } from "@electric-sql/pglite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const A = "00000000-0000-0000-0000-00000000000a";
-const B = "00000000-0000-0000-0000-00000000000b";
+const A = "00000000-0000-0000-0000-00000000000a"; // usuário antigo: vira admin da empresa A
+const B = "00000000-0000-0000-0000-00000000000b"; // outra empresa
+const C = "00000000-0000-0000-0000-00000000000c"; // visualizador na empresa de A
+const D = "00000000-0000-0000-0000-00000000000d"; // editor na empresa de A
 let db: PGlite;
+let empresaA: string;
 
 async function como<T>(usuario: string, fn: () => Promise<T>): Promise<T> {
   await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${usuario}', false);`);
   try {
     return await fn();
   } finally {
-    await db.exec(`reset role;`);
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`);
   }
 }
+
+const inserirTransacao = (extra = "", valores = "") =>
+  db.query(
+    `insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup${extra})
+     values ('saida', 100, '2026-12-05', 'x', 'x', 'x'${valores}) returning id`,
+  );
 
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated;
     create schema auth;
-    create table auth.users (id uuid primary key, email text);
+    create table auth.users (id uuid primary key, email text,
+      raw_app_meta_data jsonb not null default '{}', raw_user_meta_data jsonb not null default '{}');
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to authenticated;
     grant execute on function auth.uid() to authenticated;
+    grant usage on schema public to authenticated;
+    -- como no Supabase: tabelas novas já nascem com permissão; o RLS e os revokes da migração restringem
+    alter default privileges in schema public grant all on tables to authenticated;
+    alter default privileges in schema public grant all on sequences to authenticated;
   `);
   const dir = join(__dirname, "..", "migrations");
-  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, f), "utf8"));
+  const arquivos = readdirSync(dir).sort();
+  const antigas = arquivos.filter((f) => f < "20261209");
+  const novas = arquivos.filter((f) => f >= "20261209");
+  for (const f of antigas) await db.exec(readFileSync(join(dir, f), "utf8"));
+
+  // Usuário que já usava o app antes da migração, com um lançamento.
+  await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@teste.test');`);
+  await como(A, () =>
+    db.query(`insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup)
+              values ('saida', 2093, '2026-12-04', 'Uber', 'uber', 'x')`),
+  );
+
+  for (const f of novas) await db.exec(readFileSync(join(dir, f), "utf8"));
+  empresaA = (await db.query<{ id: string }>(`select empresa_atual_id id from public.usuarios where id = $1`, [A])).rows[0].id;
+
   await db.exec(`
-    grant usage on schema public to authenticated;
-    grant all on all tables in schema public to authenticated;
-    insert into auth.users (id, email) values ('${A}', 'a@teste.test'), ('${B}', 'b@teste.test');
+    insert into auth.users (id, email) values ('${B}', 'b@teste.test');
+    insert into auth.users (id, email, raw_app_meta_data) values
+      ('${C}', 'c@teste.test', '{"empresa_id": "${empresaA}", "papel": "visualizador"}'),
+      ('${D}', 'd@teste.test', '{"empresa_id": "${empresaA}", "papel": "editor", "cargo": "Analista"}');
   `);
 }, 60_000);
 
-describe("banco de dados", () => {
-  it("novo usuário ganha perfil, conta e as 12 categorias padrão", async () => {
-    const r = await db.query<{ n: number }>(`select count(*)::int n from public.categorias where usuario_id = $1`, [A]);
-    expect(r.rows[0].n).toBe(12);
-    const p = await db.query(`select modo_cartao from public.usuarios where id = $1`, [A]);
-    expect(p.rows).toHaveLength(1);
+describe("migração para empresas", () => {
+  it("usuário antigo vira admin de uma empresa com os mesmos dados", async () => {
+    const m = await db.query<{ papel: string }>(`select papel from public.membros where usuario_id = $1`, [A]);
+    expect(m.rows).toEqual([{ papel: "admin" }]);
+    const t = await db.query<{ empresa_id: string }>(`select empresa_id from public.transacoes`);
+    expect(t.rows).toEqual([{ empresa_id: empresaA }]);
+    const status = await db.query<{ status: string }>(`select status from public.transacoes`);
+    expect(status.rows[0].status).toBe("pago");
   });
 
-  it("um usuário nunca vê dados de outro", async () => {
-    await como(A, () =>
-      db.query(`insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup)
-                values ('saida', 2093, '2026-12-04', 'Uber', 'uber', 'x')`),
+  it("usuário novo ganha empresa própria com conta e as 12 categorias", async () => {
+    const r = await como(B, () => db.query<{ n: number }>(`select count(*)::int n from public.categorias`));
+    expect(r.rows[0].n).toBe(12);
+    const m = await db.query<{ papel: string; empresa_id: string }>(`select papel, empresa_id from public.membros where usuario_id = $1`, [B]);
+    expect(m.rows[0].papel).toBe("admin");
+    expect(m.rows[0].empresa_id).not.toBe(empresaA);
+  });
+
+  it("usuário criado por um admin entra na empresa dele, com o papel definido", async () => {
+    const m = await db.query<{ empresa_id: string; papel: string; cargo: string }>(
+      `select empresa_id, papel, cargo from public.membros where usuario_id = $1`,
+      [D],
     );
-    const vistoPorA = await como(A, () => db.query(`select * from public.transacoes`));
-    const vistoPorB = await como(B, () => db.query(`select * from public.transacoes`));
-    expect(vistoPorA.rows).toHaveLength(1);
-    expect(vistoPorB.rows).toHaveLength(0);
-    const catsB = await como(B, () => db.query<{ usuario_id: string }>(`select usuario_id from public.categorias`));
-    expect(catsB.rows.every((c) => c.usuario_id === B)).toBe(true);
+    expect(m.rows).toEqual([{ empresa_id: empresaA, papel: "editor", cargo: "Analista" }]);
+    const proprias = await db.query<{ n: number }>(`select count(*)::int n from public.membros where usuario_id = $1`, [C]);
+    expect(proprias.rows[0].n).toBe(1); // não ganhou empresa própria
+  });
+});
+
+describe("isolamento entre empresas", () => {
+  it("B não vê nada da empresa de A", async () => {
+    const t = await como(B, () => db.query(`select * from public.transacoes`));
+    expect(t.rows).toHaveLength(0);
+    const e = await como(B, () => db.query(`select * from public.empresas`));
+    expect(e.rows).toHaveLength(1);
+    const membros = await como(B, () => db.query(`select * from public.membros`));
+    expect(membros.rows).toHaveLength(1);
     const perfis = await como(B, () => db.query(`select * from public.usuarios`));
     expect(perfis.rows).toHaveLength(1);
   });
 
-  it("não deixa inserir em nome de outro usuário", async () => {
-    await expect(
-      como(B, () =>
-        db.query(`insert into public.transacoes (usuario_id, tipo, valor_centavos, descricao, descricao_normalizada, chave_dedup)
-                  values ('${A}', 'saida', 100, 'x', 'x', 'x')`),
-      ),
-    ).rejects.toThrow(/row-level security/);
+  it("B não grava dentro da empresa de A", async () => {
+    await expect(como(B, () => inserirTransacao(", empresa_id", `, '${empresaA}'`))).rejects.toThrow(/row-level security/);
   });
 
   it("B não altera nem apaga a transação de A", async () => {
@@ -75,41 +120,140 @@ describe("banco de dados", () => {
     const del = await como(B, () => db.query(`delete from public.transacoes`));
     expect(upd.affectedRows).toBe(0);
     expect(del.affectedRows).toBe(0);
-    const r = await db.query<{ valor_centavos: number }>(`select valor_centavos from public.transacoes`);
-    expect(Number(r.rows[0].valor_centavos)).toBe(2093);
   });
 
-  it("não deixa usar a categoria de outro usuário", async () => {
-    const catA = (await db.query<{ id: string }>(`select id from public.categorias where usuario_id = $1 limit 1`, [A])).rows[0].id;
-    await expect(
-      como(B, () =>
-        db.query(
-          `insert into public.transacoes (tipo, valor_centavos, descricao, descricao_normalizada, chave_dedup, categoria_id)
-                  values ('saida', 100, 'x', 'x', 'x', $1)`,
-          [catA],
-        ),
+  it("B não troca para a empresa de A", async () => {
+    await expect(como(B, () => db.query(`select public.trocar_empresa($1)`, [empresaA]))).rejects.toThrow(/não faz parte/);
+  });
+
+  it("não deixa usar a categoria de outra empresa", async () => {
+    const catA = (await db.query<{ id: string }>(`select id from public.categorias where empresa_id = $1 limit 1`, [empresaA])).rows[0].id;
+    await expect(como(B, () => inserirTransacao(", categoria_id", `, '${catA}'`))).rejects.toThrow(/foreign key/);
+  });
+
+  it("responsável precisa ser membro da empresa", async () => {
+    await expect(como(A, () => inserirTransacao(", responsavel_id", `, '${B}'`))).rejects.toThrow(/foreign key/);
+    const ok = await como(A, () => inserirTransacao(", responsavel_id", `, '${D}'`));
+    expect(ok.rows).toHaveLength(1);
+  });
+});
+
+describe("papéis", () => {
+  it("visualizador lê, mas não cria nem altera", async () => {
+    const t = await como(C, () => db.query(`select * from public.transacoes`));
+    expect(t.rows.length).toBeGreaterThan(0);
+    await expect(como(C, () => inserirTransacao())).rejects.toThrow(/row-level security/);
+    const upd = await como(C, () => db.query(`update public.transacoes set valor_centavos = 1`));
+    expect(upd.affectedRows).toBe(0);
+  });
+
+  it("editor cria usando a categoria criada por outro membro", async () => {
+    const cat = (await db.query<{ id: string }>(`select id from public.categorias where empresa_id = $1 limit 1`, [empresaA])).rows[0].id;
+    const r = await como(D, () => inserirTransacao(", categoria_id, status, prioridade", `, '${cat}', 'pendente', 'alta'`));
+    expect(r.rows).toHaveLength(1);
+  });
+
+  it("editor não muda papéis; admin muda", async () => {
+    const porEditor = await como(D, () => db.query(`update public.membros set papel = 'admin' where usuario_id = $1`, [C]));
+    expect(porEditor.affectedRows).toBe(0);
+    const porAdmin = await como(A, () => db.query(`update public.membros set papel = 'editor' where usuario_id = $1`, [C]));
+    expect(porAdmin.affectedRows).toBe(1);
+    await como(A, () => db.query(`update public.membros set papel = 'visualizador' where usuario_id = $1`, [C]));
+  });
+
+  it("a empresa nunca fica sem administrador", async () => {
+    await expect(como(A, () => db.query(`update public.membros set papel = 'editor' where usuario_id = $1`, [A]))).rejects.toThrow(
+      /pelo menos um administrador/,
+    );
+  });
+
+  it("admin altera nome da empresa, mas não o plano", async () => {
+    const r = await como(A, () => db.query(`update public.empresas set nome = 'Atlas Engenharia' where id = $1`, [empresaA]));
+    expect(r.affectedRows).toBe(1);
+    await expect(como(A, () => db.query(`update public.empresas set plano_id = 'empresa' where id = $1`, [empresaA]))).rejects.toThrow(
+      /permission denied/,
+    );
+    const porEditor = await como(D, () => db.query(`update public.empresas set nome = 'X' where id = $1`, [empresaA]));
+    expect(porEditor.affectedRows).toBe(0);
+  });
+
+  it("usuário não muda a própria empresa atual direto na tabela", async () => {
+    await expect(como(A, () => db.query(`update public.usuarios set empresa_atual_id = null where id = $1`, [A]))).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});
+
+describe("comentários e auditoria", () => {
+  it("visualizador comenta; outra empresa não vê o comentário", async () => {
+    const t = (await db.query<{ id: string }>(`select id from public.transacoes where empresa_id = $1 limit 1`, [empresaA])).rows[0].id;
+    await como(C, () => db.query(`insert into public.comentarios (transacao_id, texto) values ($1, 'Conferi a nota fiscal')`, [t]));
+    const vistoPorA = await como(A, () => db.query(`select * from public.comentarios`));
+    const vistoPorB = await como(B, () => db.query(`select * from public.comentarios`));
+    expect(vistoPorA.rows).toHaveLength(1);
+    expect(vistoPorB.rows).toHaveLength(0);
+  });
+
+  it("registra quem alterou o quê, só com as colunas que mudaram", async () => {
+    const t = (await db.query<{ id: string }>(`select id from public.transacoes where descricao = 'Uber'`)).rows[0].id;
+    await como(D, () => db.query(`update public.transacoes set status = 'aprovado', valor_centavos = 2100 where id = $1`, [t]));
+    const log = await como(A, () =>
+      db.query<{ usuario_id: string; acao: string; antes: Record<string, unknown>; depois: Record<string, unknown> }>(
+        `select usuario_id, acao, antes, depois from public.auditoria where registro_id = $1 and acao = 'alterou'`,
+        [t],
       ),
-    ).rejects.toThrow(/foreign key/);
+    );
+    expect(log.rows).toHaveLength(1);
+    expect(log.rows[0].usuario_id).toBe(D);
+    expect(log.rows[0].antes).toEqual({ status: "pago", valor_centavos: 2093 });
+    expect(log.rows[0].depois).toEqual({ status: "aprovado", valor_centavos: 2100 });
   });
 
+  it("visualizador vê o histórico de lançamentos, mas não o log administrativo", async () => {
+    const r = await como(C, () => db.query<{ tabela: string }>(`select distinct tabela from public.auditoria`));
+    expect(r.rows.map((x) => x.tabela)).toEqual(["transacoes"]);
+    const admin = await como(A, () => db.query<{ tabela: string }>(`select distinct tabela from public.auditoria order by 1`));
+    expect(admin.rows.map((x) => x.tabela)).toContain("membros");
+  });
+
+  it("ninguém apaga a auditoria", async () => {
+    const r = await como(A, () => db.query(`delete from public.auditoria`));
+    expect(r.affectedRows).toBe(0);
+  });
+});
+
+describe("valores e exclusão", () => {
   it("recusa valor zero ou negativo", async () => {
     await expect(
       como(A, () =>
-        db.query(`insert into public.transacoes (tipo, valor_centavos, descricao, descricao_normalizada, chave_dedup)
-                  values ('saida', 0, 'x', 'x', 'x')`),
+        db.query(`insert into public.transacoes (tipo, valor_centavos, descricao, descricao_normalizada, chave_dedup) values ('saida', 0, 'x', 'x', 'x')`),
       ),
     ).rejects.toThrow(/check/);
   });
 
-  it("excluir conta apaga todos os dados do usuário", async () => {
+  it("único admin de uma empresa com equipe não pode excluir a conta", async () => {
     await db.exec(`grant delete on auth.users to authenticated;`); // a função é security definer; no Supabase o dono é postgres
-    await como(A, () => db.query(`select public.excluir_minha_conta()`));
-    for (const t of ["usuarios", "contas", "categorias", "transacoes"]) {
-      const col = t === "usuarios" ? "id" : "usuario_id";
-      const r = await db.query<{ n: number }>(`select count(*)::int n from public.${t} where ${col} = $1`, [A]);
+    await expect(como(A, () => db.query(`select public.excluir_minha_conta()`))).rejects.toThrow(/único administrador/);
+  });
+
+  it("membro sai e os lançamentos que criou continuam na empresa", async () => {
+    const antes = await db.query<{ n: number }>(`select count(*)::int n from public.transacoes where empresa_id = $1`, [empresaA]);
+    await como(D, () => db.query(`select public.excluir_minha_conta()`));
+    const depois = await db.query<{ n: number }>(`select count(*)::int n from public.transacoes where empresa_id = $1`, [empresaA]);
+    expect(depois.rows[0].n).toBe(antes.rows[0].n);
+    const resp = await db.query<{ n: number }>(`select count(*)::int n from public.transacoes where responsavel_id = $1`, [D]);
+    expect(resp.rows[0].n).toBe(0);
+  });
+
+  it("conta sozinha na empresa: excluir apaga a empresa e todos os dados", async () => {
+    const empresaB = (await db.query<{ id: string }>(`select empresa_atual_id id from public.usuarios where id = $1`, [B])).rows[0].id;
+    await como(B, () => db.query(`select public.excluir_minha_conta()`));
+    for (const t of ["empresas", "categorias", "contas"]) {
+      const col = t === "empresas" ? "id" : "empresa_id";
+      const r = await db.query<{ n: number }>(`select count(*)::int n from public.${t} where ${col} = $1`, [empresaB]);
       expect(r.rows[0].n).toBe(0);
     }
-    const b = await db.query<{ n: number }>(`select count(*)::int n from public.categorias where usuario_id = $1`, [B]);
-    expect(b.rows[0].n).toBe(12);
+    const a = await db.query<{ n: number }>(`select count(*)::int n from public.categorias where empresa_id = $1`, [empresaA]);
+    expect(a.rows[0].n).toBe(12);
   });
 });
