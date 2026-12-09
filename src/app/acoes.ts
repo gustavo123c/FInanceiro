@@ -8,6 +8,7 @@ import { criarClienteServidor, usuarioAtual } from "@/lib/supabase/server";
 import { chaveDuplicata, capitalizar, normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO, FUSO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
+import { emailDoUsuario } from "@/lib/login";
 
 const uuid = z.uuid();
 const dataISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "data inválida");
@@ -24,6 +25,12 @@ const esquemaLancamento = z.object({
   contaDestinoId: uuid.nullable(),
   observacao: z.string().trim().max(500).nullable(),
   ehPagamentoFatura: z.boolean(),
+  // Fluxo de equipe (opcionais: quem não envia mantém o valor atual)
+  status: z.enum(["pendente", "em_revisao", "aprovado", "pago", "cancelado"]).optional(),
+  prioridade: z.enum(["baixa", "media", "alta", "urgente"]).optional(),
+  responsavelId: uuid.nullable().optional(),
+  vencimento: dataISO.nullable().optional(),
+  centroCustoId: uuid.nullable().optional(),
 });
 
 export type DadosLancamento = z.infer<typeof esquemaLancamento>;
@@ -101,6 +108,11 @@ async function montarLinha(supabase: Cliente, t: DadosLancamento) {
       observacao: t.observacao || null,
       eh_pagamento_fatura: t.tipo === "saida" && t.ehPagamentoFatura,
       chave_dedup: chaveDuplicata({ data: t.data, valorCentavos: t.valorCentavos, descricao, contaId }),
+      ...(t.status !== undefined && { status: t.status }),
+      ...(t.prioridade !== undefined && { prioridade: t.prioridade }),
+      ...(t.responsavelId !== undefined && { responsavel_id: t.responsavelId }),
+      ...(t.vencimento !== undefined && { vencimento: t.vencimento }),
+      ...(t.centroCustoId !== undefined && { centro_custo_id: t.centroCustoId }),
     },
     descricao,
   };
@@ -138,7 +150,7 @@ export async function criarLancamento(
         .from("regras_categorizacao")
         .upsert(
           { usuario_id: u.id, padrao: linha.descricao_normalizada, categoria_id: t.categoriaId, atualizado_em: new Date().toISOString() },
-          { onConflict: "usuario_id,padrao" },
+          { onConflict: "empresa_id,padrao" },
         );
     }
     revalidar();
@@ -158,7 +170,9 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
   const { supabase } = u;
   const { data: antes } = await supabase
     .from("transacoes")
-    .select("tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, pessoa:pessoas(nome)")
+    .select(
+      "tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, status, prioridade, responsavel_id, vencimento, centro_custo_id, pessoa:pessoas(nome)",
+    )
     .eq("id", uuid.parse(id))
     .single<{
       tipo: DadosLancamento["tipo"];
@@ -170,6 +184,11 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
       conta_destino_id: string | null;
       observacao: string | null;
       eh_pagamento_fatura: boolean;
+      status: NonNullable<DadosLancamento["status"]>;
+      prioridade: NonNullable<DadosLancamento["prioridade"]>;
+      responsavel_id: string | null;
+      vencimento: string | null;
+      centro_custo_id: string | null;
       pessoa: { nome: string } | null;
     }>();
   if (!antes) return { ok: false, erro: "Lançamento não encontrado." };
@@ -191,6 +210,11 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
         contaDestinoId: antes.conta_destino_id,
         observacao: antes.observacao,
         ehPagamentoFatura: antes.eh_pagamento_fatura,
+        status: antes.status,
+        prioridade: antes.prioridade,
+        responsavelId: antes.responsavel_id,
+        vencimento: antes.vencimento,
+        centroCustoId: antes.centro_custo_id,
       },
     };
   } catch (e) {
@@ -230,7 +254,7 @@ export async function aplicarCategoriaSemelhantes(id: string, categoriaId: strin
     .from("regras_categorizacao")
     .upsert(
       { usuario_id: u.id, padrao: t.descricao_normalizada, categoria_id: categoriaId, atualizado_em: new Date().toISOString() },
-      { onConflict: "usuario_id,padrao" },
+      { onConflict: "empresa_id,padrao" },
     );
   revalidar();
   return { ok: true, alteradas: data?.length ?? 0 };
@@ -238,7 +262,7 @@ export async function aplicarCategoriaSemelhantes(id: string, categoriaId: strin
 
 // ---------------------------------------------------------------- excluir / desfazer
 const COLUNAS_RESTAURAVEIS =
-  "id, tipo, valor_centavos, data, hora, descricao, descricao_normalizada, conta_id, conta_destino_id, categoria_id, pessoa_id, forma_pagamento, origem, importacao_id, reembolso_de_id, eh_pagamento_fatura, recorrencia_id, chave_dedup, confianca, observacao, criado_em";
+  "id, tipo, valor_centavos, data, hora, descricao, descricao_normalizada, conta_id, conta_destino_id, categoria_id, pessoa_id, forma_pagamento, origem, importacao_id, reembolso_de_id, eh_pagamento_fatura, recorrencia_id, chave_dedup, confianca, observacao, criado_em, status, prioridade, responsavel_id, vencimento, centro_custo_id";
 
 export type LinhaRestauravel = Record<string, unknown>;
 
@@ -405,16 +429,13 @@ export async function concluirOnboarding(entrada: { modo: "por_compra" | "so_fat
 
 export type EstadoEntrar = { ok: boolean; mensagem: string } | null;
 
-/** Domínio interno das contas: o usuário digita só "adm" e o Supabase recebe "adm@meusgastos.local". */
-const DOMINIO_LOGIN = "meusgastos.local";
-
 export async function entrarComSenha(_: EstadoEntrar, form: FormData): Promise<EstadoEntrar> {
   const usuario = String(form.get("usuario") ?? "")
     .trim()
     .toLowerCase();
   const senha = String(form.get("senha") ?? "");
   if (!usuario || !senha) return { ok: false, mensagem: "Digite usuário e senha." };
-  const email = usuario.includes("@") ? usuario : `${usuario}@${DOMINIO_LOGIN}`;
+  const email = emailDoUsuario(usuario);
   const supabase = await criarClienteServidor();
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
   if (error) {

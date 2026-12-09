@@ -4,6 +4,7 @@ import { FormEntrar } from "./FormEntrar";
 import { entrarComGoogle } from "../acoes";
 
 const ERROS: Record<string, string> = {
+  empresa: "Sua conta não está ligada a nenhuma empresa. Peça a um administrador para adicionar você.",
   link: "Esse link expirou ou já foi usado.",
   google: "Não foi possível entrar com o Google agora.",
 };

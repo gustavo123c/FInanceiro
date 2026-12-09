@@ -21,6 +21,11 @@ const base: TransacaoVista = {
   observacao: null,
   origem: "manual",
   criadoEm: "2026-12-04T10:00:00Z",
+  status: "pago",
+  prioridade: "media",
+  responsavelId: null,
+  vencimento: null,
+  centroCustoId: null,
 };
 
 describe("exportação", () => {

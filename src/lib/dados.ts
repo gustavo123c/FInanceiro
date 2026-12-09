@@ -3,13 +3,27 @@ import { redirect } from "next/navigation";
 import { usuarioAtual } from "@/lib/supabase/server";
 import type { FormaPagamento, ModoCartao, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
-import type { Categoria, Conta, DadosApp, Pessoa, Perfil, TransacaoVista } from "@/lib/tipos-app";
+import type {
+  Categoria,
+  CentroCusto,
+  Conta,
+  DadosApp,
+  Empresa,
+  Membro,
+  Papel,
+  Pessoa,
+  Perfil,
+  Prioridade,
+  StatusLancamento,
+  TransacaoVista,
+} from "@/lib/tipos-app";
 
 export type { Categoria, Conta, DadosApp, Pessoa, Perfil, TransacaoVista };
 
 const SELECT_TRANSACAO = `id, tipo, valor_centavos, data, hora, descricao, forma_pagamento, origem, observacao,
   eh_pagamento_fatura, reembolso_de_id, conta_id, conta_destino_id, categoria_id, pessoa_id, criado_em,
-  categoria:categorias(nome, cor, icone), pessoa:pessoas(nome), conta:contas!transacoes_usuario_id_conta_id_fkey(nome)`;
+  status, prioridade, responsavel_id, vencimento, centro_custo_id,
+  categoria:categorias(nome, cor, icone), pessoa:pessoas(nome), conta:contas!transacoes_conta_fk(nome)`;
 
 type LinhaTransacao = {
   id: string;
@@ -28,6 +42,11 @@ type LinhaTransacao = {
   categoria_id: string | null;
   pessoa_id: string | null;
   criado_em: string;
+  status: StatusLancamento;
+  prioridade: Prioridade;
+  responsavel_id: string | null;
+  vencimento: string | null;
+  centro_custo_id: string | null;
   categoria: { nome: string; cor: string; icone: string } | null;
   pessoa: { nome: string } | null;
   conta: { nome: string } | null;
@@ -56,6 +75,11 @@ function paraVista(l: LinhaTransacao): TransacaoVista {
     observacao: l.observacao,
     origem: l.origem,
     criadoEm: l.criado_em,
+    status: l.status,
+    prioridade: l.prioridade,
+    responsavelId: l.responsavel_id,
+    vencimento: l.vencimento,
+    centroCustoId: l.centro_custo_id,
   };
 }
 
@@ -65,11 +89,21 @@ export async function exigirUsuario() {
   if (!u) redirect("/entrar");
   const { data: perfil } = await u.supabase
     .from("usuarios")
-    .select("id, nome, modo_cartao, apagar_originais, onboarding_ok, cartao_dia_fechamento, cartao_dia_vencimento")
+    .select("id, nome, modo_cartao, apagar_originais, onboarding_ok, cartao_dia_fechamento, cartao_dia_vencimento, empresa_atual_id")
     .eq("id", u.id)
     .single<Perfil>();
   if (!perfil) redirect("/entrar");
-  return { ...u, perfil };
+  // Empresa atual e papel (o RLS já garante que só volta a empresa de que ele é membro).
+  const [{ data: empresa }, { data: papel }] = await Promise.all([
+    u.supabase
+      .from("empresas")
+      .select("id, nome, documento, logo_url, moeda, plano_id, assinatura_status")
+      .eq("id", perfil.empresa_atual_id ?? "00000000-0000-0000-0000-000000000000")
+      .maybeSingle<Empresa>(),
+    u.supabase.rpc("papel_atual"),
+  ]);
+  if (!empresa || !papel) redirect("/entrar?erro=empresa");
+  return { ...u, perfil, empresa, papel: papel as Papel };
 }
 
 export type Cliente = Awaited<ReturnType<typeof exigirUsuario>>["supabase"];
@@ -127,19 +161,30 @@ export async function listarCategorias(supabase: Cliente, incluirArquivadas = fa
 
 /** Tudo o que o "casco" do site precisa: header, modal de adicionar, ⌘K. */
 export async function carregarDadosApp(): Promise<DadosApp> {
-  const { supabase, perfil, email } = await exigirUsuario();
-  const [cats, pessoas, contas, regras, usos] = await Promise.all([
+  const { supabase, perfil, email, empresa, papel, id } = await exigirUsuario();
+  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros] = await Promise.all([
     listarCategorias(supabase),
     supabase.from("pessoas").select("id, nome").order("nome"),
     supabase.from("contas").select("id, nome, tipo, arquivada").eq("arquivada", false).order("criado_em"),
     listarRegras(supabase),
     supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(500),
+    listarEquipe(supabase, empresa.id, id),
+    supabase.from("membros").select("papel, empresa:empresas(id, nome)").eq("usuario_id", id),
+    supabase.from("centros_custo").select("id, nome, codigo").eq("arquivado", false).order("nome"),
   ]);
   const contagem = new Map<string, number>();
   (usos.data ?? []).forEach((u) => contagem.set(u.categoria_id!, (contagem.get(u.categoria_id!) ?? 0) + 1));
   return {
     perfil,
     email,
+    empresa,
+    papel,
+    equipe,
+    empresas: ((minhas.data ?? []) as unknown as { papel: Papel; empresa: { id: string; nome: string } | null }[])
+      .filter((m) => m.empresa)
+      .map((m) => ({ id: m.empresa!.id, nome: m.empresa!.nome, papel: m.papel }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    centrosCusto: (centros.data ?? []) as CentroCusto[],
     categorias: cats.map((c) => ({ ...c, usos: contagem.get(c.id) ?? 0 })),
     pessoas: (pessoas.data ?? []) as Pessoa[],
     contas: (contas.data ?? []) as Conta[],
@@ -179,4 +224,16 @@ export async function listarRecorrencias(supabase: Cliente): Promise<Recorrencia
     ativa: r.ativa,
     categoriaId: r.categoria_id,
   }));
+}
+
+/** Membros da empresa com nome (ordem: você primeiro, depois por nome). */
+export async function listarEquipe(supabase: Cliente, empresaId: string, eu: string): Promise<Membro[]> {
+  const { data } = await supabase
+    .from("membros")
+    .select("usuario_id, papel, cargo, usuario:usuarios(nome)")
+    .eq("empresa_id", empresaId)
+    .returns<{ usuario_id: string; papel: Papel; cargo: string | null; usuario: { nome: string | null } | null }[]>();
+  return (data ?? [])
+    .map((m) => ({ id: m.usuario_id, nome: m.usuario?.nome || "Sem nome", papel: m.papel, cargo: m.cargo, eu: m.usuario_id === eu }))
+    .sort((a, b) => Number(b.eu) - Number(a.eu) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
