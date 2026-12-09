@@ -1,0 +1,28 @@
+# Mantém o projeto gratuito do Supabase ativo: ele pausa depois de 7 dias sem uso.
+# Faz uma leitura simples no banco a cada 3 dias. Dá para rodar na mão em Actions › "Manter Supabase ativo" › Run workflow.
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "0 12 */3 * *" # a cada 3 dias, 09:00 de Brasília
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Chave pública (a mesma que o site já usa no navegador); o RLS protege os dados.
+      SUPABASE_URL: https://brcvxhzgipntfvoypxhb.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_bf3ubLazsRi9Oz3aLbdRPg_Zw6JV4dt
+    steps:
+      - name: Consultar o banco
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" --retry 3 --retry-delay 10             "$SUPABASE_URL/rest/v1/categorias?select=id&limit=1"             -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
+          echo "Resposta do Supabase: $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Supabase respondeu $status. Se o projeto foi pausado, abra o painel do Supabase e clique em Restore project."
+            exit 1
+          fi
