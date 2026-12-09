@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
-import { exigirUsuario, listarRecorrencias, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Inbox } from "lucide-react";
+import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
 import { composicao, fraseComparacaoSaldo, fraseRitmo, ritmoDoMes } from "@/lib/financas/analise";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -15,24 +15,47 @@ import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { AlertaSemData, BotaoAdicionar, EstadoVazio, ProximosPagamentos, type Pagamento } from "@/components/inicio/Interativos";
 
-export const metadata: Metadata = { title: "Início" };
+export const metadata: Metadata = { title: "Visão geral" };
+
+/** Indicador do topo: rótulo pequeno, número grande em mono e uma linha de contexto. */
+function Indicador({ rotulo, valor, contexto, href, tom }: { rotulo: string; valor: string; contexto: string; href: string; tom?: "alerta" | "perigo" }) {
+  return (
+    <Link href={href} className="card group hover:border-borda-forte block p-4 transition-colors">
+      <p className="text-texto-2 flex items-center justify-between text-[12.5px] font-medium">
+        {rotulo}
+        <ChevronRight className="text-texto-3 size-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+      </p>
+      <p className="valor mt-1.5 text-[22px] leading-tight font-semibold">{valor}</p>
+      <p className={`mt-1 text-[12px] ${tom === "perigo" ? "text-perigo" : tom === "alerta" ? "text-alerta" : "text-texto-3"}`}>{contexto}</p>
+    </Link>
+  );
+}
 
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const { supabase, perfil } = await exigirUsuario();
+  const { supabase, perfil, id, empresa } = await exigirUsuario();
   const hoje = hojeISO();
   const mes = mesSelecionado((await searchParams).mes, hoje);
   const modo = perfil.modo_cartao;
   const { inicio, fim } = limitesDoMes(mes);
   const inicioHistorico = `${deslocarMes(mes, -3)}-01`;
 
-  const [todas, semData, recorrencias, { count: totalGeral }] = await Promise.all([
+  const [comCanceladas, semData, recorrencias, { count: totalGeral }, abertos] = await Promise.all([
     transacoesDoPeriodo(supabase, inicioHistorico, fim),
     transacoesSemData(supabase),
     listarRecorrencias(supabase),
     supabase.from("transacoes").select("id", { count: "exact", head: true }),
+    transacoesDaFila(supabase, "abertos", id),
   ]);
+  // Lançamento cancelado não entra em nenhum total.
+  const todas = comCanceladas.filter((t) => t.status !== "cancelado");
+  const aPagar = abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento");
+  const aReceber = abertos.filter((t) => t.tipo === "entrada");
+  const soma = (l: TransacaoVista[]) => l.reduce((acc, t) => acc + t.valorCentavos, 0);
+  const vencidos = abertos.filter((t) => t.vencimento && t.vencimento < hoje).length;
+  const aguardando = abertos.filter((t) => t.status === "pendente" || t.status === "em_revisao").length;
+  const filaHref = (f: string) => `/transacoes?fila=${f}`;
   const doPeriodo = (i: string, f: string) => filtrarPeriodo(todas, i, f) as TransacaoVista[];
 
   const doMes = doPeriodo(inicio, fim);
@@ -69,7 +92,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
     return q ? `${href}?${q}` : href;
   };
 
-  // Próximos 30 dias: recorrências ativas + vencimento do cartão
+  // Próximos 30 dias: contas da equipe em aberto + recorrências ativas + vencimento do cartão
   const limite = somarDias(hoje, 30);
   const pagamentos: Pagamento[] = recorrencias
     .filter((x) => x.ativa && x.proximaData <= limite && x.tipo !== "entrada")
@@ -98,6 +121,21 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
     pagamentos.sort((a, b) => a.data.localeCompare(b.data));
   }
 
+  pagamentos.push(
+    ...aPagar
+      .filter((t) => t.vencimento && t.vencimento <= limite)
+      .map((t) => ({
+        id: null,
+        descricao: t.descricao,
+        data: t.vencimento!,
+        rotuloData: t.vencimento! < hoje ? `Vencido · ${rotuloDiaLongo(t.vencimento!, hoje)}` : `Vence ${rotuloDiaLongo(t.vencimento!, hoje).toLowerCase()}`,
+        valorCentavos: t.valorCentavos,
+        tipo: "fatura" as const,
+      })),
+  );
+  pagamentos.sort((a, b) => a.data.localeCompare(b.data));
+  pagamentos.splice(6);
+
   const segmentos = [
     { rotulo: "Gastos", fracao: comp.gasto, cor: "var(--serie-gasto)" },
     { rotulo: "Investido", fracao: comp.investido, cor: "var(--invest)" },
@@ -106,7 +144,43 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-      <h1 className="sr-only">Início · {rotuloMes(mes)}</h1>
+      <header className="flex flex-wrap items-end justify-between gap-3 lg:col-span-12">
+        <div>
+          <h1 className="titulo-pagina">Visão geral</h1>
+          <p className="text-texto-2 text-[13px]">
+            {empresa.nome} · {rotuloMes(mes)}
+          </p>
+        </div>
+        {aguardando > 0 && (
+          <Link href={filaHref("revisao")} className="btn btn-secundario btn-sm">
+            <Inbox className="size-4" aria-hidden /> {aguardando} aguardando aprovação
+          </Link>
+        )}
+      </header>
+
+      <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 lg:col-span-12 lg:grid-cols-4">
+        <Indicador
+          rotulo={`Saldo de ${nomeMes(mes)}`}
+          valor={formatarBRL(r.saldo)}
+          contexto={comparacao ?? "Entradas menos gastos e investimentos"}
+          href={comMes("/resumo")}
+        />
+        <Indicador
+          rotulo="A pagar"
+          valor={formatarBRL(soma(aPagar))}
+          contexto={vencidos > 0 ? `${vencidos} vencido${vencidos === 1 ? "" : "s"}` : `${aPagar.length} em aberto`}
+          tom={vencidos > 0 ? "perigo" : undefined}
+          href={filaHref("abertos")}
+        />
+        <Indicador rotulo="A receber" valor={formatarBRL(soma(aReceber))} contexto={`${aReceber.length} em aberto`} href={filaHref("abertos")} />
+        <Indicador
+          rotulo="Aguardando aprovação"
+          valor={String(aguardando)}
+          contexto={aguardando ? "Pendentes ou em revisão" : "Nada parado na fila"}
+          tom={aguardando ? "alerta" : undefined}
+          href={filaHref("revisao")}
+        />
+      </section>
 
       <div className="min-w-0 space-y-4 lg:col-span-5">
         {/* Saldo */}
@@ -114,7 +188,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           <h2 id="titulo-saldo" className="text-texto-2 text-[13px] font-medium">
             Saldo de {nomeMes(mes)}
           </h2>
-          <p className="mt-1 text-[44px] leading-[1.1] font-semibold tracking-tight">
+          <p className="mt-1 text-[40px] leading-[1.1] font-semibold tracking-tight">
             <ValorDestaque centavos={r.saldo} />
           </p>
           {comparacao && (
@@ -204,7 +278,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           <section className="card p-5" aria-labelledby="titulo-cat">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="titulo-cat" className="titulo-secao">
-                Onde mais gastei?
+                Onde a empresa mais gastou?
               </h2>
               <Link href={comMes("/resumo")} className="text-texto-2 hover:text-texto text-[13px]">
                 Ver resumo
@@ -242,7 +316,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         {pessoas.length > 0 && (
           <section className="card p-5" aria-labelledby="titulo-pessoas">
             <h2 id="titulo-pessoas" className="titulo-secao mb-3">
-              Com quem troquei dinheiro?
+              Fornecedores e clientes
             </h2>
             <ul className="-mx-2">
               {pessoas.map((p) => (

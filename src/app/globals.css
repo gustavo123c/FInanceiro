@@ -671,3 +671,33 @@ body {
     color: var(--texto-2);
   }
 }
+
+/* Impressão / PDF dos relatórios: só o conteúdo, em papel branco */
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --fundo: #ffffff;
+    --superficie: #ffffff;
+    --superficie-2: #f4f4f3;
+    --borda: rgba(0, 0, 0, 0.12);
+    --texto: #000000;
+    --texto-2: #444444;
+    --texto-3: #666666;
+  }
+  aside,
+  .nao-imprimir,
+  [role="toolbar"] {
+    display: none !important;
+  }
+  .lg:pl-[248px] {
+    padding-left: 0 !important;
+  }
+  .card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+  html[data-privado="1"] .valor {
+    filter: none;
+  }
+}

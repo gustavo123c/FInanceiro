@@ -10,10 +10,11 @@ import { formatarBRL, variacaoPercentual } from "@/lib/financas/dinheiro";
 import { PERIODOS, deslocarMes, intervaloAnterior, intervaloDoPeriodo, mesSelecionado, nomeMes, rotuloMes, type Periodo } from "@/lib/financas/periodo";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { EsqueletoPagina } from "@/components/Esqueleto";
+import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
 import { GraficoMensal } from "@/components/graficos/GraficoMensal";
 import { Calendario } from "@/components/graficos/Calendario";
 
-export const metadata: Metadata = { title: "Resumo" };
+export const metadata: Metadata = { title: "Relatórios" };
 
 const ehPeriodo = (v: unknown): v is Periodo => PERIODOS.some((p) => p.valor === v);
 const pct = (f: number) => `${Math.round(f * 100)}%`;
@@ -31,7 +32,7 @@ function Variacao({ atual, anterior, rotulo, bomSubir }: { atual: number; anteri
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["searchParams"] }) {
-  const { supabase, perfil } = await exigirUsuario();
+  const { supabase, perfil, empresa } = await exigirUsuario();
   const hoje = hojeISO();
   const sp = await searchParams;
   const mes = mesSelecionado(sp.mes, hoje);
@@ -45,7 +46,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const mesesBarras =
     atual.meses.length >= 6 ? atual.meses.slice(-12) : Array.from({ length: 6 }, (_, i) => deslocarMes(atual.meses[atual.meses.length - 1], i - 5));
   const inicioBusca = [anterior.inicio, `${mesesBarras[0]}-01`].sort()[0];
-  const todas = await transacoesDoPeriodo(supabase, inicioBusca, atual.fim);
+  const todas = (await transacoesDoPeriodo(supabase, inicioBusca, atual.fim)).filter((t) => t.status !== "cancelado");
   const doAtual = filtrarPeriodo(todas, atual.inicio, atual.fim) as TransacaoVista[];
   const doAnterior = filtrarPeriodo(todas, anterior.inicio, anterior.fim) as TransacaoVista[];
 
@@ -87,10 +88,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight md:text-[32px]">Resumo</h1>
-          <p className="text-texto-2 text-[13px]">{tituloPeriodo}</p>
+          <h1 className="titulo-pagina">Relatórios</h1>
+          <p className="text-texto-2 text-[13px]">
+            {empresa.nome} · {tituloPeriodo}
+          </p>
         </div>
-        <nav aria-label="Período" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+        <BotaoImprimir />
+        <nav aria-label="Período" className="nao-imprimir -mx-1 flex w-full gap-1 overflow-x-auto px-1">
           {PERIODOS.map((p) => (
             <Link
               key={p.valor}

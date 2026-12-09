@@ -169,7 +169,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   );
 
   return (
-    <header className="border-borda bg-fundo/85 sticky top-0 z-30 border-b backdrop-blur-md lg:hidden">
+    <header className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-30 border-b backdrop-blur-md lg:hidden">
       <div className="container-app flex h-16 items-center gap-2 md:gap-4">
         <Link href={link("/")} className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
           <span className="bg-tinta text-tinta-texto grid size-8 place-items-center rounded-lg">
@@ -215,7 +215,7 @@ export function BarraInferior() {
   return (
     <nav
       aria-label="Principal"
-      className="border-borda bg-superficie/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="nao-imprimir border-borda bg-superficie/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <div className="flex items-center px-1">
         <Aba p={a} caminho={caminho} href={link(a.href)} />

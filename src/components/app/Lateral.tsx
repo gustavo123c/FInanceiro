@@ -299,7 +299,7 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
   );
 
   return (
-    <div className="border-borda bg-fundo/85 sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 backdrop-blur-md lg:flex">
+    <div className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 backdrop-blur-md lg:flex">
       <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
         <span className="text-texto-3 truncate">{dados.empresa.nome}</span>
         <span className="text-texto-3" aria-hidden>

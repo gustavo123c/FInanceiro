@@ -8,12 +8,16 @@ import { deslocarMes, limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/fina
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoAparencia, SecaoCartao, SecaoConta, SecaoDados, SecaoPerigo } from "@/components/ajustes/Gerais";
 import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes/Listas";
+import { SecaoCentrosCusto, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
 import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/ajustes/Planejamento";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 const SECOES = [
-  ["conta", "Conta"],
+  ["empresa", "Empresa"],
+  ["equipe", "Equipe e permissões"],
+  ["centros", "Centros de custo"],
+  ["conta", "Minha conta"],
   ["cartao", "Cartão de crédito"],
   ["categorias", "Categorias"],
   ["contas", "Contas e cartões"],
@@ -89,7 +93,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
       <aside className="hidden lg:block">
         <nav aria-label="Seções de ajustes" className="sticky top-24 space-y-0.5">
-          <h1 className="mb-3 px-3 text-[24px] font-semibold tracking-tight">Ajustes</h1>
+          <h1 className="titulo-pagina mb-3 px-3">Ajustes</h1>
           {SECOES.map(([id, rotulo]) => (
             <a key={id} href={`#${id}`} className="text-texto-2 hover:bg-superficie-2 hover:text-texto block rounded-lg px-3 py-1.5 text-[14px]">
               {rotulo}
@@ -98,7 +102,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
         </nav>
       </aside>
       <div className="min-w-0 space-y-4">
-        <h1 className="text-[24px] font-semibold tracking-tight lg:hidden">Ajustes</h1>
+        <h1 className="titulo-pagina lg:hidden">Ajustes</h1>
+        <SecaoEmpresa />
+        <SecaoEquipe />
+        <SecaoCentrosCusto />
         <SecaoConta />
         <SecaoCartao />
         <SecaoCategorias categorias={categorias.map((c) => ({ ...c, usos: nUsos.get(c.id) ?? 0 }))} />

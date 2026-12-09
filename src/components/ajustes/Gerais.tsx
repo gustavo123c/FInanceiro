@@ -29,7 +29,7 @@ export function SecaoConta() {
   const [nome, setNome] = useState(dados.perfil.nome ?? "");
   const { pendente, rodar } = useAcao();
   return (
-    <Secao id="conta" titulo="Conta" descricao="Seus dados de acesso.">
+    <Secao id="conta" titulo="Minha conta" descricao="Seu nome aparece para a equipe nos comentários e nas atribuições.">
       <form
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
@@ -47,8 +47,8 @@ export function SecaoConta() {
           </div>
         </label>
         <div>
-          <span className="rotulo">E-mail</span>
-          <p className="mt-1 flex h-10 items-center truncate text-[14px]">{dados.email}</p>
+          <span className="rotulo">{dados.email?.endsWith("@meusgastos.local") ? "Usuário de acesso" : "E-mail"}</span>
+          <p className="mt-1 flex h-9 items-center truncate font-mono text-[13.5px]">{dados.email?.replace("@meusgastos.local", "")}</p>
         </div>
       </form>
       <div className="mt-4 flex flex-wrap gap-2">
