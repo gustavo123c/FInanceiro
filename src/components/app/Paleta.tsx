@@ -27,22 +27,23 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
   const { link } = useMes();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
-  const [resultados, setResultados] = useState<ResultadoBusca[]>([]);
+  const [achados, setResultados] = useState<ResultadoBusca[]>([]);
+  const resultados = q.trim().length >= 2 ? achados : [];
 
-  useEffect(() => {
+  // Limpa a busca a cada abertura (ajuste durante a renderização, sem efeito).
+  const [estavaAberta, setEstavaAberta] = useState(aberta);
+  if (estavaAberta !== aberta) {
+    setEstavaAberta(aberta);
     if (aberta) {
       setQ("");
       setSel(0);
       setResultados([]);
     }
-  }, [aberta]);
+  }
 
   // Busca nas transações (todas as datas), com atraso curto para não disparar a cada tecla.
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setResultados([]);
-      return;
-    }
+    if (q.trim().length < 2) return;
     let vivo = true;
     const t = setTimeout(async () => {
       const r = await buscarLancamentos(q);

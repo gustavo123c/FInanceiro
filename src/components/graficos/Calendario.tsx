@@ -11,7 +11,7 @@ const SEMANA = ["D", "S", "T", "Q", "Q", "S", "S"];
 
 /** Calendário de calor: cada quadrado é um dia, mais escuro = gastou mais. Uma cor só (intensidade). */
 export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number }[]; hoje: string }) {
-  const [ref, largura, medido] = useLargura<HTMLDivElement>();
+  const [ref, largura] = useLargura<HTMLDivElement>();
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
   if (!dias.length) return null;
 

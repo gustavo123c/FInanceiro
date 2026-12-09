@@ -57,13 +57,14 @@ export function TelaTransacoes({
   }, [inicial.focar]);
 
   // Seleção some quando os itens deixam de existir (ex.: excluídos).
-  useEffect(() => {
-    setSel((s) => {
-      const ids = new Set(transacoes.map((t) => t.id));
-      const n = new Set([...s].filter((id) => ids.has(id)));
-      return n.size === s.size ? s : n;
-    });
-  }, [transacoes]);
+  // Ajustado durante a renderização (sem efeito), para não renderizar duas vezes.
+  const [listaAnterior, setListaAnterior] = useState(transacoes);
+  if (listaAnterior !== transacoes) {
+    setListaAnterior(transacoes);
+    const ids = new Set(transacoes.map((t) => t.id));
+    const n = new Set([...sel].filter((id) => ids.has(id)));
+    if (n.size !== sel.size) setSel(n);
+  }
 
   const opcoesCat = useMemo(() => {
     const m = new Map<string, string>();

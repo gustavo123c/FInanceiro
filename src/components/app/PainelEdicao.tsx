@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes";
@@ -23,10 +23,13 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
 
-  useEffect(() => {
+  // Recarrega o formulário quando outra transação é aberta (ajuste durante a renderização).
+  const [aberta, setAberta] = useState<TransacaoVista | null>(null);
+  if (aberta !== transacao) {
+    setAberta(transacao);
     setEstado(transacao ? estadoDe(transacao) : null);
     setErro(null);
-  }, [transacao]);
+  }
 
   const t = transacao;
 

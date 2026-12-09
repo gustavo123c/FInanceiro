@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Download, FileSpreadsheet, KeyRound, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { exportarTudo, salvarCartao, salvarNome } from "@/app/acoes-ajustes";
 import type { ModoCartao } from "@/lib/financas/tipos";
-import { aplicarDensidade, aplicarTema, alternarPrivado, lerDensidade, lerTema, type Densidade, type Tema } from "@/lib/preferencias";
+import { aplicarDensidade, aplicarTema, alternarPrivado, assinarPreferencias, lerDensidade, lerTema, privadoAtivo, type Densidade, type Tema } from "@/lib/preferencias";
 import { baixar, paraCSV, paraXLSX } from "@/lib/exportar";
 import { hojeISO } from "@/lib/financas/datas";
 import { SeletorModoCartao } from "@/app/(app)/ajustes/ModoCartao";
@@ -94,17 +94,10 @@ export function SecaoCartao() {
 }
 
 export function SecaoAparencia() {
-  const [tema, setTema] = useState<Tema>("sistema");
-  const [dens, setDens] = useState<Densidade>("confortavel");
-  const [privado, setPrivado] = useState(false);
-  useEffect(() => {
-    setTema(lerTema());
-    setDens(lerDensidade());
-    const ler = () => setPrivado(document.documentElement.dataset.privado === "1");
-    ler();
-    window.addEventListener("privado", ler);
-    return () => window.removeEventListener("privado", ler);
-  }, []);
+  // Preferências lidas do navegador e atualizadas pelo evento "preferencias" (sem efeito + setState).
+  const tema = useSyncExternalStore<Tema>(assinarPreferencias, lerTema, () => "sistema");
+  const dens = useSyncExternalStore<Densidade>(assinarPreferencias, lerDensidade, () => "confortavel");
+  const privado = useSyncExternalStore(assinarPreferencias, privadoAtivo, () => false);
   const TEMAS: { v: Tema; r: string; I: typeof Sun }[] = [
     { v: "sistema", r: "Automático", I: Monitor },
     { v: "claro", r: "Claro", I: Sun },
@@ -117,7 +110,7 @@ export function SecaoAparencia() {
           <span className="rotulo">Tema</span>
           <div className="mt-2 flex flex-wrap gap-2">
             {TEMAS.map(({ v, r, I }) => (
-              <button key={v} type="button" className="chip" aria-pressed={tema === v} onClick={() => { setTema(v); aplicarTema(v); }}>
+              <button key={v} type="button" className="chip" aria-pressed={tema === v} onClick={() => aplicarTema(v)}>
                 <I className="size-4" aria-hidden /> {r}
               </button>
             ))}
@@ -132,7 +125,7 @@ export function SecaoAparencia() {
                 ["compacta", "Compacta"],
               ] as const
             ).map(([v, r]) => (
-              <button key={v} type="button" className="chip" aria-pressed={dens === v} onClick={() => { setDens(v); aplicarDensidade(v); }}>
+              <button key={v} type="button" className="chip" aria-pressed={dens === v} onClick={() => aplicarDensidade(v)}>
                 {r}
               </button>
             ))}
@@ -143,7 +136,7 @@ export function SecaoAparencia() {
             <span className="block text-[14px] font-medium">Esconder valores</span>
             <span className="block text-[13px] text-texto-2">Borra os números para usar em público. Atalho: <kbd>⇧H</kbd></span>
           </span>
-          <input type="checkbox" role="switch" className="size-5 accent-[var(--marca)]" checked={privado} onChange={() => setPrivado(alternarPrivado())} />
+          <input type="checkbox" role="switch" className="size-5 accent-[var(--marca)]" checked={privado} onChange={() => alternarPrivado()} />
         </label>
       </div>
     </Secao>

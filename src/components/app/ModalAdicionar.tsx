@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, Sparkles } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
@@ -25,18 +25,19 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
   const [chave, setChave] = useState(0); // remonta o campo de valor para focar de novo
   const outroRef = useRef(false);
 
-  useEffect(() => {
+  // Só ao abrir (ou trocar o tipo inicial): os dados mudam a cada salvamento e não devem limpar o formulário.
+  const [abertura, setAbertura] = useState({ aberta: false, tipoInicial });
+  if (abertura.aberta !== aberta || abertura.tipoInicial !== tipoInicial) {
+    setAbertura({ aberta, tipoInicial });
     if (aberta) {
-      setEstado(estadoVazio(dados, tipoInicial, hojeISO()));
+      setEstado(estadoVazio(dados, tipoInicial, hoje));
       setRapido("");
       setErro(null);
       setDuplicata(null);
       setSugeridaId(null);
       setChave((k) => k + 1);
     }
-    // Só ao abrir: os dados mudam a cada salvamento e não devem limpar o formulário.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberta, tipoInicial]);
+  }
 
   const idCategoria = (nome: string | null) =>
     nome ? dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null : null;

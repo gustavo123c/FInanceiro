@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Plus, Search, Settings, Wallet } from "lucide-react";
@@ -9,6 +9,8 @@ import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
 import { PAGINAS, estaAtivo, useMes } from "./navegacao";
 import { useApp } from "./contexto";
+
+const nadaAssinar = () => () => {};
 
 function useFora(ref: React.RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
   useEffect(() => {
@@ -151,8 +153,12 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   const caminho = usePathname();
   const { link } = useMes();
   const { abrirAdicionar } = useApp();
-  const [mac, setMac] = useState(false);
-  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+  // Lido do navegador sem efeito: no servidor vale "false" e no cliente o valor real.
+  const mac = useSyncExternalStore(
+    nadaAssinar,
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => false,
+  );
 
   return (
     <header className="sticky top-0 z-30 border-b border-borda bg-fundo/85 backdrop-blur-md">
@@ -214,25 +220,11 @@ export function BarraInferior() {
   const { abrirAdicionar } = useApp();
   const [a, b, c, d] = PAGINAS;
 
-  const Aba = ({ p }: { p: (typeof PAGINAS)[number] }) => {
-    const ativo = estaAtivo(caminho, p.href);
-    return (
-      <Link
-        href={link(p.href)}
-        aria-current={ativo ? "page" : undefined}
-        className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
-      >
-        <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
-        {p.rotulo}
-      </Link>
-    );
-  };
-
   return (
     <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
       <div className="flex items-center px-1">
-        <Aba p={a} />
-        <Aba p={b} />
+        <Aba p={a} caminho={caminho} href={link(a.href)} />
+        <Aba p={b} caminho={caminho} href={link(b.href)} />
         <div className="flex flex-1 justify-center">
           <button
             type="button"
@@ -243,9 +235,23 @@ export function BarraInferior() {
             <Plus className="size-6" strokeWidth={2.5} />
           </button>
         </div>
-        <Aba p={c} />
-        <Aba p={d} />
+        <Aba p={c} caminho={caminho} href={link(c.href)} />
+        <Aba p={d} caminho={caminho} href={link(d.href)} />
       </div>
     </nav>
+  );
+}
+
+function Aba({ p, caminho, href }: { p: (typeof PAGINAS)[number]; caminho: string; href: string }) {
+  const ativo = estaAtivo(caminho, p.href);
+  return (
+    <Link
+      href={href}
+      aria-current={ativo ? "page" : undefined}
+      className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
+    >
+      <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
+      {p.rotulo}
+    </Link>
   );
 }
