@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Copy, Pencil, Trash2 } from "lucide-react";
+import { Check, Copy, Pencil, Trash2 } from "lucide-react";
+import { definirData } from "@/app/acoes";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import { contaComoSaida } from "@/lib/financas/calculos";
@@ -35,6 +36,37 @@ const COR_TIPO: Record<string, string> = {
   investimento: "var(--invest)",
   transferencia: "var(--texto-3)",
 };
+
+/**
+ * "Na espera": marcar que o dinheiro entrou (ou saiu) põe a data de hoje e ele passa a contar nos totais.
+ * O aviso traz "Desfazer", que devolve para a espera.
+ */
+export function BotaoBaixa({ t }: { t: TransacaoVista }) {
+  const { toast } = useApp();
+  const [salvando, setSalvando] = useState(false);
+  const rotulo = t.tipo === "entrada" ? "Recebi" : t.tipo === "investimento" ? "Investi" : t.tipo === "transferencia" ? "Feito" : "Paguei";
+  async function darBaixa() {
+    setSalvando(true);
+    const r = await definirData(t.id, hojeISO());
+    setSalvando(false);
+    if (!r.ok) return toast({ mensagem: "Não foi possível salvar agora.", tipo: "erro" });
+    toast({
+      mensagem: `${t.descricao}: ${t.tipo === "entrada" ? "recebido" : "feito"} hoje. Já conta nos totais.`,
+      acao: { rotulo: "Desfazer", executar: async () => void (await definirData(t.id, null)) },
+    });
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void darBaixa()}
+      disabled={salvando}
+      className="btn btn-secundario btn-sm shrink-0"
+      aria-label={`${rotulo}: ${t.descricao}`}
+    >
+      <Check className="size-4" aria-hidden /> {rotulo}
+    </button>
+  );
+}
 
 function Linha({
   t,
@@ -190,6 +222,7 @@ function Linha({
             className={`text-[15px] md:text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`}
           />
         </button>
+        {podeEditar && t.data === null && <BotaoBaixa t={t} />}
         {podeEditar && (
           <div className="linha-acoes hidden shrink-0 items-center md:flex">
             <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Editar" data-dica="Editar" onClick={() => abrirEdicao(t)}>

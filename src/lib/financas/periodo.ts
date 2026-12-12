@@ -45,7 +45,7 @@ export function mesCurto(mes: string): string {
 
 /** "Hoje", "Ontem", "Domingo, 6 de dez." */
 export function rotuloDiaLongo(iso: string | null, hoje: string): string {
-  if (!iso) return "Sem data";
+  if (!iso) return "Na espera";
   if (iso === hoje) return "Hoje";
   if (iso === somarDias(hoje, -1)) return "Ontem";
   const d = Number(iso.slice(8));

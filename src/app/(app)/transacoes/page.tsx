@@ -7,7 +7,7 @@ import { limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo"
 import { TelaTransacoes, type Fila } from "@/components/transacoes/TelaTransacoes";
 
 export const metadata: Metadata = { title: "Lançamentos" };
-const FILAS: Fila[] = ["revisao", "meus", "abertos"];
+const FILAS: Fila[] = ["espera", "revisao", "meus", "abertos"];
 
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 80) : undefined);
 

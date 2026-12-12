@@ -26,9 +26,14 @@ const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
 ];
 const PAGINA = 200;
 
-export type Fila = "revisao" | "meus" | "abertos";
+export type Fila = "revisao" | "meus" | "abertos" | "espera";
 const FILAS: { id: Fila | null; rotulo: string; descricao: string }[] = [
   { id: null, rotulo: "Todos", descricao: "" },
+  {
+    id: "espera",
+    rotulo: "Na espera",
+    descricao: "Dinheiro sem data certa, como alguém que te deve. Fica fora dos totais até você marcar que recebeu ou pagou.",
+  },
   { id: "revisao", rotulo: "Aguardando aprovação", descricao: "Pendentes e em revisão, de qualquer mês." },
   { id: "meus", rotulo: "Atribuídos a mim", descricao: "Tudo em aberto com você como responsável." },
   { id: "abertos", rotulo: "A pagar e receber", descricao: "Tudo que ainda não foi pago, por vencimento." },
@@ -205,7 +210,7 @@ export function TelaTransacoes({
       <nav aria-label="Visões" className="border-borda trilho -mx-4 mb-3 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
         {FILAS.map((f) => {
           const ativa = f.id === fila;
-          const n = f.id === "revisao" ? dados.contagens.revisao : f.id === "meus" ? dados.contagens.meus : 0;
+          const n = f.id === "revisao" ? dados.contagens.revisao : f.id === "meus" ? dados.contagens.meus : f.id === "espera" ? dados.contagens.espera : 0;
           return (
             <Link
               key={f.rotulo}

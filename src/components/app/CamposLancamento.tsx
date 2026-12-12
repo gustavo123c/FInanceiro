@@ -174,7 +174,8 @@ export function CamposLancamento({
     const c = cats.find((x) => x.id === estado.categoriaId);
     if (c) visiveis[visiveis.length - 1] = c;
   }
-  const outraData = estado.data !== hoje && estado.data !== ontem;
+  const outraData = estado.data !== null && estado.data !== hoje && estado.data !== ontem;
+  const naEspera = estado.data === null;
 
   return (
     <div className="space-y-5">
@@ -223,6 +224,9 @@ export function CamposLancamento({
           <button type="button" className="chip" aria-pressed={estado.data === ontem} onClick={() => mudar({ data: ontem })}>
             Ontem
           </button>
+          <button type="button" className="chip" aria-pressed={naEspera} onClick={() => mudar({ data: null })}>
+            Na espera
+          </button>
           <label htmlFor={ids.data} className="sr-only">
             Outra data
           </label>
@@ -254,6 +258,11 @@ export function CamposLancamento({
             </button>
           </div>
         </div>
+        {naEspera && (
+          <p className="text-texto-2 mt-2 text-[13px]">
+            Sem data certa, como alguém que te deve. Fica fora dos totais até você marcar que {estado.tipo === "entrada" ? "recebeu" : "pagou"}.
+          </p>
+        )}
       </div>
 
       <div className={`grid gap-4 ${estado.tipo === "transferencia" ? "grid-cols-2" : "sm:grid-cols-2"}`}>

@@ -2,7 +2,8 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { CalendarClock, CreditCard, FileSpreadsheet, Plus, Repeat } from "lucide-react";
+import { CreditCard, FileSpreadsheet, Hourglass, Plus, Repeat } from "lucide-react";
+import { BotaoBaixa } from "@/components/ListaTransacoes";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { lancarRecorrencia } from "@/app/acoes";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -41,25 +42,41 @@ export function EstadoVazio({ rotuloMes, temHistorico }: { rotuloMes: string; te
 }
 
 export function AlertaSemData({ itens }: { itens: TransacaoVista[] }) {
-  const { abrirEdicao } = useApp();
+  const { abrirEdicao, podeEditar } = useApp();
   if (!itens.length) return null;
+  const aReceber = itens.filter((t) => t.tipo === "entrada").reduce((s, t) => s + t.valorCentavos, 0);
   return (
-    <section className="card flex items-start gap-3 p-4" aria-label="Lançamentos sem data">
-      <CalendarClock className="text-alerta mt-0.5 size-5 shrink-0" aria-hidden />
+    <section className="card flex items-start gap-3 p-4" aria-label="Na espera">
+      <Hourglass className="text-alerta mt-0.5 size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1 text-[14px]">
-        <p className="font-medium">{itens.length === 1 ? "1 lançamento sem data" : `${itens.length} lançamentos sem data`}</p>
-        <p className="text-texto-2 text-[13px]">Ficam fora dos totais até você escolher a data.</p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-medium">
+              Na espera {aReceber > 0 && <span className="valor text-texto-2 font-normal">· {formatarBRL(aReceber)} a receber</span>}
+            </p>
+            <p className="text-texto-2 text-[13px]">Sem data certa. Fora dos totais até você marcar que recebeu ou pagou.</p>
+          </div>
+          {itens.length > 3 && (
+            <Link href="/transacoes?fila=espera" className="text-texto-2 hover:text-texto -my-3 flex min-h-11 shrink-0 items-center px-1 text-[13px]">
+              Ver {itens.length}
+            </Link>
+          )}
+        </div>
         <ul className="mt-2 space-y-1">
           {itens.slice(0, 3).map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => abrirEdicao(t)}
-                className="hover:bg-superficie-2 toque flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left md:min-h-0"
+                className="hover:bg-superficie-2 toque flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left md:min-h-0"
               >
-                <span className="truncate">{t.descricao}</span>
-                <span className="valor text-texto-2">{formatarBRL(t.valorCentavos)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate">{t.descricao}</span>
+                  {t.pessoa && t.pessoa !== t.descricao && <span className="text-texto-3 block truncate text-[12px]">{t.pessoa}</span>}
+                </span>
+                <span className={`valor shrink-0 ${t.tipo === "entrada" ? "text-entrada" : "text-texto-2"}`}>{formatarBRL(t.valorCentavos)}</span>
               </button>
+              {podeEditar && <BotaoBaixa t={t} />}
             </li>
           ))}
         </ul>

@@ -321,10 +321,11 @@ export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string
   return { ok: true };
 }
 
-export async function definirData(id: string, data: string) {
+/** Define a data de um lançamento. null devolve para "Na espera" (fora dos totais). */
+export async function definirData(id: string, data: string | null) {
   const u = await usuarioAtual();
   if (!u) return { ok: false };
-  const d = dataISO.parse(data);
+  const d = data === null ? null : dataISO.parse(data);
   const { data: t } = await u.supabase.from("transacoes").select("valor_centavos, descricao, conta_id").eq("id", uuid.parse(id)).single();
   if (!t) return { ok: false };
   await u.supabase

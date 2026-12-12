@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   CircleDashed,
   Eye,
+  Hourglass,
   EyeOff,
   Home,
   Inbox,
@@ -225,7 +226,7 @@ function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
 }
 
 /** Navegação lateral do computador (lg+). No celular/tablet ficam o Header e a BarraInferior. */
-export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; contagens: { revisao: number; meus: number } }) {
+export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; contagens: { revisao: number; meus: number; espera: number } }) {
   const caminho = usePathname();
   const params = useSearchParams();
   const { link } = useMes();
@@ -255,6 +256,7 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
 
         <div className="space-y-0.5">
           <p className="sobrelinha px-2.5 pb-1">Fluxo de trabalho</p>
+          <ItemNav href={comFila("espera")} rotulo="Na espera" Icone={Hourglass} ativo={fila === "espera"} contagem={contagens.espera} />
           <ItemNav href={comFila("revisao")} rotulo="Aguardando aprovação" Icone={Inbox} ativo={fila === "revisao"} contagem={contagens.revisao} />
           <ItemNav href={comFila("meus")} rotulo="Atribuídos a mim" Icone={UserRoundCheck} ativo={fila === "meus"} contagem={contagens.meus} />
           <ItemNav href={comFila("abertos")} rotulo="A pagar e receber" Icone={CircleDashed} ativo={fila === "abertos"} />
