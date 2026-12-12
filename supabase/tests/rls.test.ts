@@ -170,17 +170,13 @@ describe("papéis", () => {
   it("admin altera nome da empresa, mas não o plano", async () => {
     const r = await como(A, () => db.query(`update public.empresas set nome = 'Atlas Engenharia' where id = $1`, [empresaA]));
     expect(r.affectedRows).toBe(1);
-    await expect(como(A, () => db.query(`update public.empresas set plano_id = 'empresa' where id = $1`, [empresaA]))).rejects.toThrow(
-      /permission denied/,
-    );
+    await expect(como(A, () => db.query(`update public.empresas set plano_id = 'empresa' where id = $1`, [empresaA]))).rejects.toThrow(/permission denied/);
     const porEditor = await como(D, () => db.query(`update public.empresas set nome = 'X' where id = $1`, [empresaA]));
     expect(porEditor.affectedRows).toBe(0);
   });
 
   it("usuário não muda a própria empresa atual direto na tabela", async () => {
-    await expect(como(A, () => db.query(`update public.usuarios set empresa_atual_id = null where id = $1`, [A]))).rejects.toThrow(
-      /permission denied/,
-    );
+    await expect(como(A, () => db.query(`update public.usuarios set empresa_atual_id = null where id = $1`, [A]))).rejects.toThrow(/permission denied/);
   });
 });
 
