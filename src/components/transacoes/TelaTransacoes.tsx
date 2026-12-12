@@ -13,10 +13,11 @@ import { contaComoSaida } from "@/lib/financas/calculos";
 import { normalizar } from "@/lib/financas/texto";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { alterarCategoriaEmMassa } from "@/app/acoes";
-import { baixar, paraCSV } from "@/lib/exportar";
+import { baixar, paraXLSX } from "@/lib/exportar";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { useApp } from "@/components/app/contexto";
 import { FiltroOpcoes, FiltroValor } from "./Filtro";
+import { QuemDeve } from "./QuemDeve";
 
 const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "saida", rotulo: "Gastos" },
@@ -200,10 +201,11 @@ export function TelaTransacoes({
         <button
           type="button"
           className="btn btn-secundario btn-sm"
-          onClick={() => baixar(`transacoes-${mes}.csv`, paraCSV(filtradas))}
+          onClick={async () => baixar(`lancamentos-${fila ?? mes}.xlsx`, await paraXLSX(filtradas))}
           disabled={!filtradas.length}
+          title="Baixa os lançamentos desta tela, com os filtros aplicados, para abrir no Excel"
         >
-          <Download className="size-4" aria-hidden /> Exportar CSV
+          <Download className="size-4" aria-hidden /> Baixar planilha
         </button>
       </div>
 
@@ -288,6 +290,8 @@ export function TelaTransacoes({
           </button>
         )}
       </div>
+
+      {fila === "espera" && <QuemDeve itens={filtradas} />}
 
       {filtradas.length === 0 ? (
         <div className="card vazio">
@@ -413,7 +417,11 @@ export function TelaTransacoes({
                 </select>
               </label>
             )}
-            <button type="button" className="btn btn-fantasma btn-sm" onClick={() => baixar(`transacoes-selecionadas.csv`, paraCSV(selecionadas))}>
+            <button
+              type="button"
+              className="btn btn-fantasma btn-sm"
+              onClick={async () => baixar(`lancamentos-selecionados.xlsx`, await paraXLSX(selecionadas))}
+            >
               <Download className="size-4" aria-hidden /> <span className="hidden sm:inline">Exportar</span>
             </button>
             {podeEditar && (

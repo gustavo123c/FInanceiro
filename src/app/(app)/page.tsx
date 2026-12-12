@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Inbox } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
-import { composicao, fraseComparacaoSaldo, fraseRitmo, ritmoDoMes } from "@/lib/financas/analise";
+import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { deslocarMes, diasNoMes, limitesDoMes, mesSelecionado, nomeMes, rotuloDiaLongo, rotuloMes } from "@/lib/financas/periodo";
@@ -13,6 +13,7 @@ import type { TransacaoVista } from "@/lib/tipos-app";
 import { ValorDestaque } from "@/components/ui/Valor";
 import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
+import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
 import { AlertaSemData, BotaoAdicionar, EstadoVazio, ProximosPagamentos, type Pagamento } from "@/components/inicio/Interativos";
 
 export const metadata: Metadata = { title: "Visão geral" };
@@ -48,19 +49,21 @@ function Indicador({
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const { supabase, perfil, id, empresa } = await exigirUsuario();
+  const { supabase, perfil, id, empresa, papel } = await exigirUsuario();
   const hoje = hojeISO();
   const mes = mesSelecionado((await searchParams).mes, hoje);
   const modo = perfil.modo_cartao;
   const { inicio, fim } = limitesDoMes(mes);
   const inicioHistorico = `${deslocarMes(mes, -3)}-01`;
 
-  const [comCanceladas, semData, recorrencias, { count: totalGeral }, abertos] = await Promise.all([
+  const [comCanceladas, semData, recorrencias, { count: totalGeral }, abertos, { data: metasDb }, { data: catsDb }] = await Promise.all([
     transacoesDoPeriodo(supabase, inicioHistorico, fim),
     transacoesSemData(supabase),
     listarRecorrencias(supabase),
     supabase.from("transacoes").select("id", { count: "exact", head: true }),
     transacoesDaFila(supabase, "abertos", id),
+    supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
+    supabase.from("categorias").select("id, nome, cor"),
   ]);
   // Lançamento cancelado não entra em nenhum total.
   const todas = comCanceladas.filter((t) => t.status !== "cancelado");
@@ -97,6 +100,20 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   });
   const ritmo = ritmoDoMes(doMes, mes, anteriores, hoje, modo);
   const top = r.porCategoria.slice(0, 5);
+  const previsao = mes === hoje.slice(0, 7) ? previsaoDoMes(ritmo, mes, r.saldo) : null;
+  const catPorId = new Map((catsDb ?? []).map((c) => [c.id as string, c as { id: string; nome: string; cor: string }]));
+  const metas: MetaDoMes[] = (metasDb ?? []).map((m) => {
+    const cat = m.categoria_id ? catPorId.get(m.categoria_id) : undefined;
+    const tipo = m.tipo as MetaDoMes["tipo"];
+    return {
+      id: m.id,
+      nome: m.nome ?? (tipo === "limite_categoria" ? (cat?.nome ?? "Categoria") : tipo === "guardar" ? "Guardar no mês" : "Investir no mês"),
+      tipo,
+      valorCentavos: Number(m.valor_centavos),
+      atual: tipo === "limite_categoria" ? (r.porCategoria.find((c) => c.categoria === cat?.nome)?.total ?? 0) : tipo === "investir" ? r.investido : r.saldo,
+      cor: cat?.cor ?? null,
+    };
+  });
   const pessoas = totaisPorPessoa(doMes).slice(0, 5);
   const risco = riscoCartaoEmDobro(doMes, modo);
   const cores = new Map(doMes.filter((t) => t.categoria).map((t) => [t.categoria!, t.categoriaCor ?? "var(--texto-3)"]));
@@ -286,6 +303,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
         <div className="empty:hidden max-lg:order-4">
           <AlertaSemData itens={semData} />
+        </div>
+
+        <div className="empty:hidden max-lg:order-4">
+          <MetasDoMes
+            previsao={previsao}
+            metas={metas}
+            nomeDoMes={nomeMes(mes).toLowerCase()}
+            ultimoDia={diasNoMes(mes)}
+            podeEditar={papel !== "visualizador"}
+          />
         </div>
 
         {/* Ritmo */}

@@ -2,7 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { FileSpreadsheet, Sparkles } from "lucide-react";
+import { FileSpreadsheet, Repeat, Sparkles } from "lucide-react";
+import { formatarBRL } from "@/lib/financas/dinheiro";
+import type { Atalho } from "@/lib/financas/atalhos";
 import { Folha } from "@/components/ui/Folha";
 import { criarLancamento, excluirLancamentos } from "@/app/acoes";
 import { hojeISO } from "@/lib/financas/datas";
@@ -55,6 +57,22 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
       return novo;
     });
   }
+
+  function usarAtalho(a: Atalho) {
+    navigator.vibrate?.(8);
+    setErro(null);
+    setDuplicata(null);
+    setSugeridaId(a.categoriaId);
+    setEstado((e) => ({
+      ...e,
+      tipo: a.tipo,
+      descricao: a.descricao,
+      valorCentavos: a.valorCentavos,
+      categoriaId: a.categoriaId,
+      categoriaManual: !!a.categoriaId,
+    }));
+  }
+  const atalhos = estado.descricao ? [] : dados.atalhos.filter((a) => a.tipo === estado.tipo).slice(0, 6);
 
   function aplicarTextoRapido() {
     const r = interpretarTexto(rapido, hoje, dados.regras);
@@ -136,6 +154,26 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
         }}
       >
         <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar({ tipo })} />
+        {atalhos.length > 0 && (
+          <div>
+            <p className="text-texto-3 mb-1.5 flex items-center gap-1 text-[12px]">
+              <Repeat className="size-3.5" aria-hidden /> Repetir um de sempre
+            </p>
+            <div className="trilho -mx-5 flex gap-1.5 overflow-x-auto px-5 md:-mx-6 md:px-6">
+              {atalhos.map((a) => (
+                <button
+                  key={a.descricao}
+                  type="button"
+                  onClick={() => usarAtalho(a)}
+                  className="toque bg-superficie-2 hover:bg-superficie-3 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] md:min-h-9"
+                >
+                  <span className="max-w-[9rem] truncate">{a.descricao}</span>
+                  <span className="valor text-texto-3 text-[12px]">{formatarBRL(a.valorCentavos)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <CampoValor key={chave} valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} autoFoco />
 
         <div className="bg-superficie-2 flex items-center gap-2 rounded-xl px-3">

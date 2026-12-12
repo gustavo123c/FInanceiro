@@ -95,6 +95,36 @@ export function fraseRitmo(r: Ritmo): string {
   return r.variacao < 0 ? `Você está ${pct}% abaixo do seu ritmo normal.` : `Você está ${pct}% acima do seu ritmo normal.`;
 }
 
+export interface Previsao {
+  gastoAteHoje: number;
+  gastoPrevisto: number; // gasto total esperado no fim do mês
+  saldoPrevisto: number;
+  baseadaEm: "historico" | "media-diaria";
+}
+
+/**
+ * Previsão de fim de mês: quanto ainda deve ser gasto no ritmo atual. Usa o formato dos meses
+ * anteriores (quem gasta muito no começo do mês não é projetado em linha reta) e, sem histórico,
+ * a média por dia. Só faz sentido no mês corrente, a partir do 3º dia e antes do último.
+ */
+export function previsaoDoMes(r: Ritmo, mes: string, saldoAtual: number): Previsao | null {
+  const n = diasNoMes(mes);
+  const dia = r.diaReferencia;
+  if (dia < 3 || dia >= n || !r.atual.length) return null;
+  const gastoAteHoje = r.atual[dia - 1];
+  let gastoPrevisto: number;
+  let baseadaEm: Previsao["baseadaEm"];
+  if (r.media && r.media[dia - 1] > 0) {
+    gastoPrevisto = Math.round(gastoAteHoje * (r.media[n - 1] / r.media[dia - 1]));
+    baseadaEm = "historico";
+  } else {
+    gastoPrevisto = Math.round((gastoAteHoje / dia) * n);
+    baseadaEm = "media-diaria";
+  }
+  gastoPrevisto = Math.max(gastoPrevisto, gastoAteHoje);
+  return { gastoAteHoje, gastoPrevisto, saldoPrevisto: saldoAtual - (gastoPrevisto - gastoAteHoje), baseadaEm };
+}
+
 // ---------------------------------------------------------------- por mês
 export interface Mensal {
   mes: string;

@@ -10,6 +10,7 @@ import {
   fraseRitmo,
   gastoPorDia,
   gerarInsights,
+  previsaoDoMes,
   resumoPorMes,
   ritmoDoMes,
   taxaDeEconomia,
@@ -136,5 +137,28 @@ describe("OFX", () => {
       ["2026-12-04", "UBER *TRIP", -20.93],
       ["2026-12-05", "PIX ZECA", 65],
     ]);
+  });
+});
+
+describe("previsão do mês", () => {
+  const base = { mesesComparados: 0, variacao: null };
+  it("sem histórico, projeta a média diária", () => {
+    const atual = Array.from({ length: 10 }, (_, i) => (i + 1) * 1000); // R$ 10 por dia
+    const p = previsaoDoMes({ ...base, atual, media: null, diaReferencia: 10 }, "2026-11", 50000)!;
+    expect(p.gastoPrevisto).toBe(30000);
+    expect(p.saldoPrevisto).toBe(50000 - 20000);
+    expect(p.baseadaEm).toBe("media-diaria");
+  });
+  it("com histórico, segue o formato dos meses anteriores", () => {
+    // Nos meses anteriores metade do gasto acontecia até o dia 10.
+    const media = Array.from({ length: 30 }, (_, i) => (i < 10 ? (i + 1) * 500 : 5000 + (i - 9) * 250));
+    const atual = Array.from({ length: 10 }, (_, i) => (i + 1) * 600);
+    const p = previsaoDoMes({ ...base, atual, media, diaReferencia: 10 }, "2026-11", 10000)!;
+    expect(p.gastoPrevisto).toBe(Math.round(6000 * (media[29] / media[9])));
+    expect(p.baseadaEm).toBe("historico");
+  });
+  it("não prevê no começo nem no último dia", () => {
+    expect(previsaoDoMes({ ...base, atual: [100, 200], media: null, diaReferencia: 2 }, "2026-11", 0)).toBeNull();
+    expect(previsaoDoMes({ ...base, atual: Array(30).fill(1), media: null, diaReferencia: 30 }, "2026-11", 0)).toBeNull();
   });
 });

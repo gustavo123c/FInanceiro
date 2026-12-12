@@ -175,7 +175,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   );
 
   return (
-    <header className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-30 border-b backdrop-blur-md lg:hidden">
+    <header className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden">
       <div className="container-app flex h-16 items-center gap-1 md:gap-4">
         <Link href={link("/")} className="alvo-44 flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
           <span className="bg-tinta text-tinta-texto grid size-8 place-items-center rounded-lg">

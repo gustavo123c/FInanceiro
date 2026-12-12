@@ -1,6 +1,7 @@
 // Tipos compartilhados entre servidor e navegador.
 import type { ModoCartao, Movimento, Origem } from "@/lib/financas/tipos";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
+import type { Atalho } from "@/lib/financas/atalhos";
 
 export interface Perfil {
   id: string;
@@ -95,4 +96,6 @@ export interface DadosApp {
   pessoas: Pessoa[];
   contas: Conta[];
   regras: RegraCategorizacao[];
+  /** O que mais se repete nos lançamentos recentes (atalhos do "Novo lançamento"). */
+  atalhos: Atalho[];
 }

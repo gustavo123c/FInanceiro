@@ -56,9 +56,9 @@ export function AlertaSemData({ itens }: { itens: TransacaoVista[] }) {
             </p>
             <p className="text-texto-2 text-[13px]">Sem data certa. Fora dos totais até você marcar que recebeu ou pagou.</p>
           </div>
-          {itens.length > 3 && (
-            <Link href="/transacoes?fila=espera" className="text-texto-2 hover:text-texto -my-3 flex min-h-11 shrink-0 items-center px-1 text-[13px]">
-              Ver {itens.length}
+          {(itens.length > 3 || aReceber > 0) && (
+            <Link href="/transacoes?fila=espera" className="text-marca -my-3 flex min-h-11 shrink-0 items-center px-1 text-[13px] font-medium hover:underline">
+              {aReceber > 0 ? "Por pessoa" : `Ver ${itens.length}`}
             </Link>
           )}
         </div>

@@ -8,6 +8,11 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "Saldo", template: "%s · Saldo" },
   description: "Gestão financeira para equipes: lançamentos, aprovações, contas a pagar e relatórios.",
+  applicationName: "Saldo",
+  // No iPhone: "Adicionar à Tela de Início" abre em tela cheia, com ícone próprio.
+  appleWebApp: { capable: true, title: "Saldo", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

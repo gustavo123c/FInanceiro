@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { usuarioAtual } from "@/lib/supabase/server";
+import { atalhosFrequentes } from "@/lib/financas/atalhos";
 import type { FormaPagamento, ModoCartao, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import type {
@@ -187,7 +188,12 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     supabase.from("pessoas").select("id, nome").order("nome"),
     supabase.from("contas").select("id, nome, tipo, arquivada").eq("arquivada", false).order("criado_em"),
     listarRegras(supabase),
-    supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(500),
+    supabase
+      .from("transacoes")
+      .select("descricao, tipo, valor_centavos, categoria_id")
+      .neq("status", "cancelado")
+      .order("criado_em", { ascending: false })
+      .limit(500),
     listarEquipe(supabase, empresa.id, id),
     supabase.from("membros").select("papel, empresa:empresas(id, nome)").eq("usuario_id", id),
     supabase.from("centros_custo").select("id, nome, codigo").eq("arquivado", false).order("nome"),
@@ -196,7 +202,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     supabase.from("transacoes").select("id", { count: "exact", head: true }).is("data", null).neq("status", "cancelado"),
   ]);
   const contagem = new Map<string, number>();
-  (usos.data ?? []).forEach((u) => contagem.set(u.categoria_id!, (contagem.get(u.categoria_id!) ?? 0) + 1));
+  (usos.data ?? []).forEach((u) => u.categoria_id && contagem.set(u.categoria_id, (contagem.get(u.categoria_id) ?? 0) + 1));
   return {
     perfil,
     email,
@@ -213,6 +219,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     pessoas: (pessoas.data ?? []) as Pessoa[],
     contas: (contas.data ?? []) as Conta[],
     regras,
+    atalhos: atalhosFrequentes(usos.data ?? []),
   };
 }
 
