@@ -485,3 +485,82 @@ export async function excluirMinhaConta() {
   await u.supabase.auth.signOut();
   redirect("/entrar?excluida=1");
 }
+
+// ---------------------------------------------------------------- "na espera": receber (ou pagar)
+/**
+ * Dá baixa num lançamento "na espera" na data informada.
+ * Valor inteiro: o próprio lançamento ganha a data. Parte do valor: cria um lançamento com a data e o
+ * valor recebido, e o restante continua na espera.
+ */
+export async function receberDaEspera(
+  id: string,
+  data: string,
+  valorCentavos: number,
+): Promise<Resultado<{ parcial: boolean; novoId: string | null; valorAntes: number }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou." };
+  const d = dataISO.parse(data);
+  const valor = z.number().int().positive().parse(valorCentavos);
+  const { data: t } = await u.supabase.from("transacoes").select(COLUNAS_RESTAURAVEIS).eq("id", uuid.parse(id)).single();
+  if (!t) return { ok: false, erro: "Lançamento não encontrado." };
+  if (t.data !== null) return { ok: false, erro: "Esse lançamento já tem data." };
+  const total = Number(t.valor_centavos);
+  if (valor > total) return { ok: false, erro: "O valor recebido é maior que o esperado." };
+  const desc = String(t.descricao);
+  const conta = t.conta_id as string | null;
+
+  if (valor === total) {
+    const { error } = await u.supabase
+      .from("transacoes")
+      .update({ data: d, chave_dedup: chaveDuplicata({ data: d, valorCentavos: total, descricao: desc, contaId: conta }) })
+      .eq("id", id);
+    if (error) return { ok: false, erro: "Não foi possível salvar agora." };
+    revalidar();
+    return { ok: true, parcial: false, novoId: null, valorAntes: total };
+  }
+
+  const { id: _id, criado_em: _c, importacao_id: _i, ...resto } = t as Record<string, unknown>;
+  void _id;
+  void _c;
+  void _i;
+  const { data: nova, error } = await u.supabase
+    .from("transacoes")
+    .insert({
+      ...resto,
+      data: d,
+      hora: null,
+      valor_centavos: valor,
+      origem: "manual",
+      chave_dedup: chaveDuplicata({ data: d, valorCentavos: valor, descricao: desc, contaId: conta }),
+    })
+    .select("id")
+    .single();
+  if (error) return { ok: false, erro: "Não foi possível salvar agora." };
+  const restante = total - valor;
+  await u.supabase
+    .from("transacoes")
+    .update({ valor_centavos: restante, chave_dedup: chaveDuplicata({ data: null, valorCentavos: restante, descricao: desc, contaId: conta }) })
+    .eq("id", id);
+  revalidar();
+  return { ok: true, parcial: true, novoId: nova.id, valorAntes: total };
+}
+
+/** Desfaz receberDaEspera: tudo volta para a espera como estava. */
+export async function desfazerRecebimento(id: string, novoId: string | null, valorAntes: number) {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false };
+  const { data: t } = await u.supabase.from("transacoes").select("descricao, conta_id").eq("id", uuid.parse(id)).single();
+  if (!t) return { ok: false };
+  if (novoId) await u.supabase.from("transacoes").delete().eq("id", uuid.parse(novoId));
+  const valor = z.number().int().positive().parse(valorAntes);
+  await u.supabase
+    .from("transacoes")
+    .update({
+      data: null,
+      valor_centavos: valor,
+      chave_dedup: chaveDuplicata({ data: null, valorCentavos: valor, descricao: t.descricao, contaId: t.conta_id }),
+    })
+    .eq("id", id);
+  revalidar();
+  return { ok: true };
+}

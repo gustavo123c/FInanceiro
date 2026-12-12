@@ -2,7 +2,10 @@
 
 import { useRef, useState } from "react";
 import { Check, Copy, Pencil, Trash2 } from "lucide-react";
-import { definirData } from "@/app/acoes";
+import { desfazerRecebimento, receberDaEspera } from "@/app/acoes";
+import { Folha } from "@/components/ui/Folha";
+import { CampoValor } from "@/components/app/CamposLancamento";
+import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import { contaComoSaida } from "@/lib/financas/calculos";
@@ -11,7 +14,7 @@ import { IconeCategoria } from "@/components/Icone";
 import { ValorLiquido, ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "@/components/app/contexto";
 import { Avatar, IconePrioridade, SeloStatus } from "@/components/ui/Equipe";
-import { formatarData, hojeISO } from "@/lib/financas/datas";
+import { formatarData, hojeISO, somarDias } from "@/lib/financas/datas";
 
 /** Efeito no saldo do dia: entradas somam; gastos e investimentos subtraem; transferências não mexem. */
 export function efeitoNoSaldo(t: TransacaoVista, modo: ModoCartao): number {
@@ -38,33 +41,117 @@ const COR_TIPO: Record<string, string> = {
 };
 
 /**
- * "Na espera": marcar que o dinheiro entrou (ou saiu) põe a data de hoje e ele passa a contar nos totais.
- * O aviso traz "Desfazer", que devolve para a espera.
+ * "Na espera": ao tocar em Recebi (ou Paguei), uma janela pergunta quando e quanto.
+ * Valor inteiro: o lançamento ganha a data e passa a contar nos totais.
+ * Parte do valor: o recebido entra com a data escolhida e o resto continua na espera.
+ * O aviso traz "Desfazer", que devolve tudo como estava.
  */
 export function BotaoBaixa({ t }: { t: TransacaoVista }) {
   const { toast } = useApp();
+  const [aberta, setAberta] = useState(false);
+  const [data, setData] = useState("");
+  const [valor, setValor] = useState(t.valorCentavos);
   const [salvando, setSalvando] = useState(false);
-  const rotulo = t.tipo === "entrada" ? "Recebi" : t.tipo === "investimento" ? "Investi" : t.tipo === "transferencia" ? "Feito" : "Paguei";
-  async function darBaixa() {
+  const entrada = t.tipo === "entrada";
+  const rotulo = entrada ? "Recebi" : t.tipo === "investimento" ? "Investi" : t.tipo === "transferencia" ? "Feito" : "Paguei";
+  const verbo = entrada ? "recebeu" : t.tipo === "investimento" ? "investiu" : t.tipo === "transferencia" ? "transferiu" : "pagou";
+  const hoje = hojeISO();
+  const ontem = somarDias(hoje, -1);
+  const parcial = valor > 0 && valor < t.valorCentavos;
+
+  function abrir() {
+    setData(hoje);
+    setValor(t.valorCentavos);
+    setAberta(true);
+  }
+
+  async function confirmar() {
+    if (!data || valor <= 0 || valor > t.valorCentavos) return;
     setSalvando(true);
-    const r = await definirData(t.id, hojeISO());
+    const r = await receberDaEspera(t.id, data, valor);
     setSalvando(false);
-    if (!r.ok) return toast({ mensagem: "Não foi possível salvar agora.", tipo: "erro" });
+    if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível salvar agora.", tipo: "erro" });
+    setAberta(false);
+    const quando = data === hoje ? "hoje" : data === ontem ? "ontem" : `em ${formatarData(data)}`;
     toast({
-      mensagem: `${t.descricao}: ${t.tipo === "entrada" ? "recebido" : "feito"} hoje. Já conta nos totais.`,
-      acao: { rotulo: "Desfazer", executar: async () => void (await definirData(t.id, null)) },
+      mensagem: r.parcial
+        ? `${formatarBRL(valor)} ${quando}. Faltam ${formatarBRL(t.valorCentavos - valor)} na espera.`
+        : `${t.descricao}: ${entrada ? "recebido" : "feito"} ${quando}. Já conta nos totais.`,
+      acao: { rotulo: "Desfazer", executar: async () => void (await desfazerRecebimento(t.id, r.novoId, r.valorAntes)) },
     });
   }
+
   return (
-    <button
-      type="button"
-      onClick={() => void darBaixa()}
-      disabled={salvando}
-      className="btn btn-secundario btn-sm shrink-0"
-      aria-label={`${rotulo}: ${t.descricao}`}
-    >
-      <Check className="size-4" aria-hidden /> {rotulo}
-    </button>
+    <>
+      <button type="button" onClick={abrir} className="btn btn-secundario btn-sm shrink-0" aria-label={`${rotulo}: ${t.descricao}`}>
+        <Check className="size-4" aria-hidden /> {rotulo}
+      </button>
+      {/* A janela fica dentro da linha no React: os toques nela não podem chegar aos gestos da linha. */}
+      <div
+        className="contents"
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
+        onContextMenu={(e) => e.stopPropagation()}
+      >
+        <Folha
+          aberta={aberta}
+          onFechar={() => setAberta(false)}
+          titulo={entrada ? `Recebi${t.pessoa ? ` de ${t.pessoa}` : ""}` : rotulo}
+          rodape={
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn btn-secundario" onClick={() => setAberta(false)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn-primario"
+                disabled={salvando || !data || valor <= 0 || valor > t.valorCentavos}
+                onClick={() => void confirmar()}
+              >
+                {salvando ? "Salvando…" : parcial ? `Confirmar ${formatarBRL(valor)}` : "Confirmar"}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-5 px-5 pb-5 md:px-6">
+            <p className="text-texto-2 text-[14px]">
+              {t.descricao} · esperado <span className="valor text-texto">{formatarBRL(t.valorCentavos)}</span>
+            </p>
+            <div>
+              <span className="rotulo">Quando você {verbo}?</span>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button type="button" className="chip" aria-pressed={data === hoje} onClick={() => setData(hoje)}>
+                  Hoje
+                </button>
+                <button type="button" className="chip" aria-pressed={data === ontem} onClick={() => setData(ontem)}>
+                  Ontem
+                </button>
+                <input
+                  type="date"
+                  aria-label="Outra data"
+                  value={data}
+                  onChange={(e) => setData(e.target.value)}
+                  className="chip tabular cursor-pointer bg-transparent"
+                  data-ativo={data !== hoje && data !== ontem}
+                />
+              </div>
+            </div>
+            <div>
+              <CampoValor valor={valor} onValor={setValor} />
+              <p className={`mt-2 text-[13px] ${valor > t.valorCentavos ? "text-perigo" : "text-texto-2"}`}>
+                {valor > t.valorCentavos
+                  ? `Maior que o esperado (${formatarBRL(t.valorCentavos)}).`
+                  : parcial
+                    ? `Só uma parte: ${formatarBRL(t.valorCentavos - valor)} continuam na espera.`
+                    : `Valor inteiro. Se ${verbo} só uma parte, mude o valor: o resto continua na espera.`}
+              </p>
+            </div>
+          </div>
+        </Folha>
+      </div>
+    </>
   );
 }
 
