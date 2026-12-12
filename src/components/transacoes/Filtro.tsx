@@ -36,13 +36,14 @@ export function FiltroOpcoes<T extends string>({
   const ativos = opcoes.filter((o) => marcados.has(o.valor));
   const texto = ativos.length === 0 ? rotulo : ativos.length === 1 ? `${rotulo}: ${ativos[0].rotulo}` : `${rotulo} (${ativos.length})`;
   return (
-    <div ref={ref} className="relative">
+    // No celular os chips ficam num trilho que rola de lado; sem "relative" aqui, o menu se ancora na barra de filtros e não é cortado.
+    <div ref={ref} className="md:relative">
       <button type="button" className="chip" data-ativo={ativos.length > 0} aria-expanded={aberto} aria-haspopup="listbox" onClick={() => setAberto(!aberto)}>
         <span className="max-w-44 truncate">{texto}</span>
         <ChevronDown className="size-3.5" aria-hidden />
       </button>
       {aberto && (
-        <div role="listbox" aria-multiselectable className="menu top-10 left-0 max-h-80 overflow-y-auto">
+        <div role="listbox" aria-multiselectable className="menu top-full left-0 mt-1 max-h-80 overflow-y-auto max-md:inset-x-4 md:top-10 md:mt-0">
           {opcoes.length === 0 && <p className="text-texto-3 px-2.5 py-2 text-[13px]">Nada para filtrar neste mês.</p>}
           {opcoes.map((o) => {
             const sel = marcados.has(o.valor);
@@ -101,14 +102,14 @@ export function FiltroValor({ min, max, onMudar }: { min: number | null; max: nu
         ? `Acima de R$ ${reais(min)}`
         : `Até R$ ${reais(max)}`;
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="md:relative">
       <button type="button" className="chip" data-ativo={ativo} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
         <span className="tabular">{texto}</span>
         <ChevronDown className="size-3.5" aria-hidden />
       </button>
       {aberto && (
         <form
-          className="menu top-10 left-0 w-64 space-y-3 p-3"
+          className="menu top-full left-0 mt-1 w-64 space-y-3 p-3 max-md:inset-x-4 max-md:w-auto md:top-10 md:mt-0"
           onSubmit={(e) => {
             e.preventDefault();
             onMudar(lerReais(a), lerReais(b));

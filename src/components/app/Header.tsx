@@ -38,7 +38,7 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
 
   return (
     <div ref={ref} className="relative flex items-center">
-      <button type="button" onClick={anterior} className="btn btn-fantasma btn-icone size-9" aria-label="Mês anterior" data-dica="Mês anterior (←)">
+      <button type="button" onClick={anterior} className="btn btn-fantasma btn-icone alvo-44 size-9" aria-label="Mês anterior" data-dica="Mês anterior (←)">
         <ChevronLeft className="size-4" />
       </button>
       <button
@@ -49,21 +49,24 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
         }}
         aria-expanded={aberto}
         aria-haspopup="dialog"
-        className={`hover:bg-superficie-2 h-9 rounded-lg px-2 text-[14px] font-semibold whitespace-nowrap ${compacto ? "min-w-0" : "min-w-[132px]"}`}
+        className={`hover:bg-superficie-2 alvo-44 h-9 rounded-lg px-2 text-[14px] font-semibold whitespace-nowrap ${compacto ? "min-w-0" : "md:min-w-[132px]"}`}
+        aria-label={`Escolher mês: ${rotuloMes(mes)}`}
       >
-        {rotuloMes(mes)}
+        {/* Em telas estreitas o mês encurta ("Dez 2026") para o topo caber sem rolagem lateral. */}
+        <span className="max-[399px]:hidden">{rotuloMes(mes)}</span>
+        <span className="hidden capitalize max-[399px]:inline">{`${MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3)} ${mes.slice(0, 4)}`}</span>
       </button>
-      <button type="button" onClick={proximo} className="btn btn-fantasma btn-icone size-9" aria-label="Próximo mês" data-dica="Próximo mês (→)">
+      <button type="button" onClick={proximo} className="btn btn-fantasma btn-icone alvo-44 size-9" aria-label="Próximo mês" data-dica="Próximo mês (→)">
         <ChevronRight className="size-4" />
       </button>
       {aberto && (
         <div role="dialog" aria-label="Escolher mês" className="menu top-11 left-1/2 w-[264px] -translate-x-1/2 p-3">
           <div className="mb-2 flex items-center justify-between">
-            <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Ano anterior" onClick={() => setAno(ano - 1)}>
+            <button type="button" className="btn btn-fantasma btn-icone alvo-44 size-8" aria-label="Ano anterior" onClick={() => setAno(ano - 1)}>
               <ChevronLeft className="size-4" />
             </button>
             <span className="tabular text-sm font-semibold">{ano}</span>
-            <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Próximo ano" onClick={() => setAno(ano + 1)}>
+            <button type="button" className="btn btn-fantasma btn-icone alvo-44 size-8" aria-label="Próximo ano" onClick={() => setAno(ano + 1)}>
               <ChevronRight className="size-4" />
             </button>
           </div>
@@ -78,7 +81,7 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
                     irPara(valor);
                     setAberto(false);
                   }}
-                  className={`h-9 rounded-lg text-[13px] capitalize ${valor === mes ? "bg-marca-suave text-marca font-semibold" : "hover:bg-superficie-2"}`}
+                  className={`h-11 rounded-lg text-[14px] capitalize md:h-9 md:text-[13px] ${valor === mes ? "bg-marca-suave text-marca font-semibold" : "hover:bg-superficie-2"}`}
                 >
                   {nome.slice(0, 3)}
                 </button>
@@ -114,9 +117,11 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Menu da conta"
-        className="bg-superficie-3 text-texto hover:ring-borda-forte grid size-9 place-items-center rounded-full text-[14px] font-semibold hover:ring-2"
+        className="group alvo-44 grid place-items-center rounded-full"
       >
-        {inicial}
+        <span className="bg-superficie-3 text-texto group-hover:ring-borda-forte grid size-9 place-items-center rounded-full text-[14px] font-semibold group-hover:ring-2">
+          {inicial}
+        </span>
       </button>
       {aberto && (
         <div role="menu" className="menu top-11 right-0">
@@ -170,8 +175,8 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
 
   return (
     <header className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-30 border-b backdrop-blur-md lg:hidden">
-      <div className="container-app flex h-16 items-center gap-2 md:gap-4">
-        <Link href={link("/")} className="flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
+      <div className="container-app flex h-16 items-center gap-1 md:gap-4">
+        <Link href={link("/")} className="alvo-44 flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
           <span className="bg-tinta text-tinta-texto grid size-8 place-items-center rounded-lg">
             <SimboloSaldo className="size-[18px]" />
           </span>
@@ -190,7 +195,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
           <Search className="size-4" aria-hidden /> Buscar
           <kbd className="ml-3">{mac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
-        <button type="button" onClick={onBuscar} className="btn btn-fantasma btn-icone size-9 md:hidden" aria-label="Buscar">
+        <button type="button" onClick={onBuscar} className="btn btn-fantasma btn-icone alvo-44 size-9 md:hidden" aria-label="Buscar">
           <Search className="size-5" />
         </button>
 
@@ -247,9 +252,11 @@ function Aba({ p, caminho, href }: { p: (typeof PAGINAS)[number]; caminho: strin
     <Link
       href={href}
       aria-current={ativo ? "page" : undefined}
-      className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
+      className={`group flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
     >
-      <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
+      <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-active:scale-95 ${ativo ? "bg-marca-suave" : ""}`}>
+        <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
+      </span>
       {p.rotulo}
     </Link>
   );

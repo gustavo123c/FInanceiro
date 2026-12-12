@@ -18,9 +18,23 @@ import { AlertaSemData, BotaoAdicionar, EstadoVazio, ProximosPagamentos, type Pa
 export const metadata: Metadata = { title: "Visão geral" };
 
 /** Indicador do topo: rótulo pequeno, número grande em mono e uma linha de contexto. */
-function Indicador({ rotulo, valor, contexto, href, tom }: { rotulo: string; valor: string; contexto: string; href: string; tom?: "alerta" | "perigo" }) {
+function Indicador({
+  rotulo,
+  valor,
+  contexto,
+  href,
+  tom,
+  className = "",
+}: {
+  rotulo: string;
+  valor: string;
+  contexto: string;
+  href: string;
+  tom?: "alerta" | "perigo";
+  className?: string;
+}) {
   return (
-    <Link href={href} className="card group hover:border-borda-forte block p-4 transition-colors">
+    <Link href={href} className={`card group hover:border-borda-forte toque block p-4 transition-colors ${className}`}>
       <p className="text-texto-2 flex items-center justify-between text-[12.5px] font-medium">
         {rotulo}
         <ChevronRight className="text-texto-3 size-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
@@ -143,8 +157,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   ].filter((s) => s.fracao > 0);
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-      <header className="flex flex-wrap items-end justify-between gap-3 lg:col-span-12">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-3 max-lg:order-1 lg:col-span-12">
         <div>
           <h1 className="titulo-pagina">Visão geral</h1>
           <p className="text-texto-2 text-[13px]">
@@ -158,12 +172,17 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         )}
       </header>
 
-      <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 lg:col-span-12 lg:grid-cols-4">
+      {/* No celular o saldo já está no cartão principal; os outros indicadores viram um trilho que desliza de lado. */}
+      <section
+        aria-label="Indicadores"
+        className="trilho -mx-4 flex gap-3 overflow-x-auto px-4 max-lg:order-3 lg:col-span-12 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0"
+      >
         <Indicador
           rotulo={`Saldo de ${nomeMes(mes)}`}
           valor={formatarBRL(r.saldo)}
           contexto={comparacao ?? "Entradas menos gastos e investimentos"}
           href={comMes("/resumo")}
+          className="max-lg:hidden"
         />
         <Indicador
           rotulo="A pagar"
@@ -171,20 +190,28 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           contexto={vencidos > 0 ? `${vencidos} vencido${vencidos === 1 ? "" : "s"}` : `${aPagar.length} em aberto`}
           tom={vencidos > 0 ? "perigo" : undefined}
           href={filaHref("abertos")}
+          className="max-lg:min-w-[160px] max-lg:flex-1"
         />
-        <Indicador rotulo="A receber" valor={formatarBRL(soma(aReceber))} contexto={`${aReceber.length} em aberto`} href={filaHref("abertos")} />
+        <Indicador
+          rotulo="A receber"
+          valor={formatarBRL(soma(aReceber))}
+          contexto={`${aReceber.length} em aberto`}
+          href={filaHref("abertos")}
+          className="max-lg:min-w-[160px] max-lg:flex-1"
+        />
         <Indicador
           rotulo="Aguardando aprovação"
           valor={String(aguardando)}
           contexto={aguardando ? "Pendentes ou em revisão" : "Nada parado na fila"}
           tom={aguardando ? "alerta" : undefined}
           href={filaHref("revisao")}
+          className="max-lg:min-w-[160px] max-lg:flex-1"
         />
       </section>
 
-      <div className="min-w-0 space-y-4 lg:col-span-5">
+      <div className="min-w-0 space-y-4 max-lg:contents max-lg:space-y-0 lg:col-span-5">
         {/* Saldo */}
-        <section className="card p-5 md:p-6" aria-labelledby="titulo-saldo">
+        <section className="card p-5 max-lg:order-2 md:p-6" aria-labelledby="titulo-saldo">
           <h2 id="titulo-saldo" className="text-texto-2 text-[13px] font-medium">
             Saldo de {nomeMes(mes)}
           </h2>
@@ -198,7 +225,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             </p>
           )}
 
-          <dl className="border-borda mt-5 grid grid-cols-3 gap-3 border-t pt-4">
+          <dl className="border-borda mt-5 grid grid-cols-3 gap-2 border-t pt-4 min-[400px]:gap-3">
             {(
               [
                 ["Entradas", r.entradas],
@@ -208,7 +235,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             ).map(([rotulo, v]) => (
               <div key={rotulo} className="min-w-0">
                 <dt className="text-texto-3 text-[12px]">{rotulo}</dt>
-                <dd className="valor mt-0.5 text-[15px] font-semibold sm:text-[16px]">{formatarBRL(v)}</dd>
+                <dd className="valor mt-0.5 truncate text-[13.5px] font-semibold min-[400px]:text-[15px] sm:text-[16px]">{formatarBRL(v)}</dd>
               </div>
             ))}
           </dl>
@@ -246,7 +273,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         </section>
 
         {risco && (
-          <div role="alert" className="card flex gap-3 p-4 text-[13px]">
+          <div role="alert" className="card flex gap-3 p-4 text-[13px] max-lg:order-4">
             <AlertTriangle className="text-alerta size-5 shrink-0" aria-hidden />
             <p>
               Você lançou compras no crédito <b>e</b> o pagamento da fatura. No modo “só pela fatura”, o gasto pode estar contado duas vezes.{" "}
@@ -257,11 +284,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           </div>
         )}
 
-        <AlertaSemData itens={semData} />
+        <div className="empty:hidden max-lg:order-4">
+          <AlertaSemData itens={semData} />
+        </div>
 
         {/* Ritmo */}
         {ritmo.diaReferencia > 0 && (
-          <section className="card p-5">
+          <section className="card p-5 max-lg:order-6">
             <GraficoRitmo
               atual={ritmo.atual}
               media={ritmo.media}
@@ -275,12 +304,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
         {/* Categorias */}
         {top.length > 0 && (
-          <section className="card p-5" aria-labelledby="titulo-cat">
+          <section className="card p-5 max-lg:order-6" aria-labelledby="titulo-cat">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="titulo-cat" className="titulo-secao">
                 Onde a empresa mais gastou?
               </h2>
-              <Link href={comMes("/resumo")} className="text-texto-2 hover:text-texto text-[13px]">
+              <Link href={comMes("/resumo")} className="text-texto-2 hover:text-texto -my-3 flex min-h-11 items-center px-1 text-[13px]">
                 Ver resumo
               </Link>
             </div>
@@ -292,7 +321,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
                   <li key={c.categoria}>
                     <Link
                       href={comMes("/transacoes", `categoria=${encodeURIComponent(c.categoria)}`)}
-                      className="group hover:bg-superficie-2 block rounded-lg px-2 py-2"
+                      className="group hover:bg-superficie-2 toque block rounded-lg px-2 py-2.5"
                     >
                       <div className="flex items-center gap-2 text-[14px]">
                         <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
@@ -314,7 +343,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
         {/* Pessoas */}
         {pessoas.length > 0 && (
-          <section className="card p-5" aria-labelledby="titulo-pessoas">
+          <section className="card p-5 max-lg:order-6" aria-labelledby="titulo-pessoas">
             <h2 id="titulo-pessoas" className="titulo-secao mb-3">
               Fornecedores e clientes
             </h2>
@@ -323,7 +352,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
                 <li key={p.pessoa}>
                   <Link
                     href={comMes("/transacoes", `pessoa=${encodeURIComponent(p.pessoa)}`)}
-                    className="hover:bg-superficie-2 flex items-center gap-3 rounded-lg px-2 py-2"
+                    className="hover:bg-superficie-2 toque flex min-h-11 items-center gap-3 rounded-lg px-2 py-2"
                   >
                     <span className="bg-superficie-3 grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold">{p.pessoa.charAt(0)}</span>
                     <span className="min-w-0 flex-1">
@@ -342,11 +371,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           </section>
         )}
 
-        <ProximosPagamentos itens={pagamentos} />
+        <div className="empty:hidden max-lg:order-6">
+          <ProximosPagamentos itens={pagamentos} />
+        </div>
       </div>
 
       {/* Últimos lançamentos */}
-      <section className="min-w-0 lg:col-span-7" aria-labelledby="titulo-ultimos">
+      <section className="min-w-0 max-lg:order-5 lg:col-span-7" aria-labelledby="titulo-ultimos">
         <div className="mb-3 flex items-center justify-between gap-3 px-2 md:px-3">
           <h2 id="titulo-ultimos" className="titulo-secao">
             Últimos lançamentos

@@ -670,6 +670,74 @@ body {
     background: linear-gradient(180deg, var(--superficie-2), var(--superficie));
     color: var(--texto-2);
   }
+
+  /* Trilho: linha de abas ou chips que rola de lado no celular, sem barra de rolagem e com a borda direita esmaecida */
+  @media (max-width: 767px) {
+    .trilho {
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: 16px;
+      overscroll-behavior-x: contain;
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+    /* A máscara apagaria o menu aberto de um chip (ele é desenhado fora do trilho). */
+    .trilho:has([aria-expanded="true"]) {
+      mask-image: none;
+    }
+    .trilho::-webkit-scrollbar {
+      display: none;
+    }
+    .trilho > * {
+      scroll-snap-align: start;
+    }
+  }
+
+  /* Toque: retorno imediato ao apertar (linhas, blocos de categoria) */
+  .toque {
+    transition:
+      transform 120ms var(--ease-suave),
+      background-color 150ms var(--ease-suave);
+  }
+  @media (hover: none) {
+    .toque:active {
+      transform: scale(0.98);
+      background: var(--superficie-2);
+    }
+  }
+
+  /* ---------- Celular: alvos de toque com 44 px e texto de 12 px no mínimo ---------- */
+  @media (max-width: 767px) {
+    .btn,
+    .btn-sm {
+      height: 44px;
+      padding: 0 14px;
+      font-size: 14px;
+    }
+    .btn-icone {
+      width: 44px;
+      padding: 0;
+    }
+    .campo {
+      height: 44px;
+    }
+    .chip {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .menu-item {
+      min-height: 44px;
+    }
+    .sobrelinha {
+      font-size: 12px;
+    }
+    /* Ícones do topo e do seletor de mês: área de toque de 44 px sem mudar o desenho */
+    .alvo-44 {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
 }
 
 /* Impressão / PDF dos relatórios: só o conteúdo, em papel branco */
@@ -690,7 +758,7 @@ body {
   [role="toolbar"] {
     display: none !important;
   }
-  .lg:pl-[248px] {
+  .area-principal {
     padding-left: 0 !important;
   }
   .card {

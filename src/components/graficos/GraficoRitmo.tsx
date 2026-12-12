@@ -58,13 +58,13 @@ export function GraficoRitmo({
           {marcas.map((v) => (
             <g key={v}>
               <line x1={m.l} x2={m.l + w} y1={y(v)} y2={y(v)} stroke="var(--grade)" />
-              <text x={m.l - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-[var(--texto-3)] text-[11px] tabular-nums">
+              <text x={m.l - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-[var(--texto-3)] text-[12px] tabular-nums">
                 {formatarCurto(v)}
               </text>
             </g>
           ))}
           {ticksX.map((d) => (
-            <text key={d} x={x(d)} y={altura - 4} textAnchor="middle" className="fill-[var(--texto-3)] text-[11px] tabular-nums">
+            <text key={d} x={x(d)} y={altura - 4} textAnchor="middle" className="fill-[var(--texto-3)] text-[12px] tabular-nums">
               {d}
             </text>
           ))}

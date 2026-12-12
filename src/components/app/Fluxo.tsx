@@ -16,7 +16,7 @@ export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento
     <div className="border-borda bg-superficie-2/40 grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg border p-3">
       <label className="block space-y-1">
         <span className="rotulo">Status</span>
-        <select className="campo h-9" value={estado.status} onChange={(e) => mudar({ status: e.target.value as EstadoLancamento["status"] })}>
+        <select className="campo h-11 md:h-9" value={estado.status} onChange={(e) => mudar({ status: e.target.value as EstadoLancamento["status"] })}>
           {ORDEM_STATUS.map((s) => (
             <option key={s} value={s}>
               {STATUS[s].rotulo}
@@ -26,7 +26,11 @@ export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento
       </label>
       <label className="block space-y-1">
         <span className="rotulo">Prioridade</span>
-        <select className="campo h-9" value={estado.prioridade} onChange={(e) => mudar({ prioridade: e.target.value as EstadoLancamento["prioridade"] })}>
+        <select
+          className="campo h-11 md:h-9"
+          value={estado.prioridade}
+          onChange={(e) => mudar({ prioridade: e.target.value as EstadoLancamento["prioridade"] })}
+        >
           {ORDEM_PRIORIDADE.map((p) => (
             <option key={p} value={p}>
               {PRIORIDADE[p].rotulo}
@@ -36,7 +40,7 @@ export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento
       </label>
       <label className="block space-y-1">
         <span className="rotulo">Responsável</span>
-        <select className="campo h-9" value={estado.responsavelId ?? ""} onChange={(e) => mudar({ responsavelId: e.target.value || null })}>
+        <select className="campo h-11 md:h-9" value={estado.responsavelId ?? ""} onChange={(e) => mudar({ responsavelId: e.target.value || null })}>
           <option value="">Ninguém</option>
           {dados.equipe.map((m) => (
             <option key={m.id} value={m.id}>
@@ -48,12 +52,12 @@ export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento
       </label>
       <label className="block space-y-1">
         <span className="rotulo">Vencimento{emAberto ? "" : " (opcional)"}</span>
-        <input type="date" className="campo h-9" value={estado.vencimento ?? ""} onChange={(e) => mudar({ vencimento: e.target.value || null })} />
+        <input type="date" className="campo h-11 md:h-9" value={estado.vencimento ?? ""} onChange={(e) => mudar({ vencimento: e.target.value || null })} />
       </label>
       {dados.centrosCusto.length > 0 && (
         <label className="col-span-2 block space-y-1">
           <span className="rotulo">Centro de custo</span>
-          <select className="campo h-9" value={estado.centroCustoId ?? ""} onChange={(e) => mudar({ centroCustoId: e.target.value || null })}>
+          <select className="campo h-11 md:h-9" value={estado.centroCustoId ?? ""} onChange={(e) => mudar({ centroCustoId: e.target.value || null })}>
             <option value="">Nenhum</option>
             {dados.centrosCusto.map((c) => (
               <option key={c.id} value={c.id}>

@@ -62,7 +62,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
           {marcas.map((v) => (
             <g key={v}>
               <line x1={m.l} x2={m.l + w} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--borda-forte)" : "var(--grade)"} />
-              <text x={m.l - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-[var(--texto-3)] text-[11px] tabular-nums">
+              <text x={m.l - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-[var(--texto-3)] text-[12px] tabular-nums">
                 {formatarCurto(v)}
               </text>
             </g>
@@ -72,7 +72,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
               {hover === i && <rect x={m.l + banda * i + 2} y={m.t} width={banda - 4} height={h} rx={6} fill="var(--superficie-2)" />}
               {retangulo(cx(i) - barra - 1, x.entradas, COR.entradas)}
               {retangulo(cx(i) + 1, x.saidas, COR.gastos)}
-              <text x={cx(i)} y={altura - 6} textAnchor="middle" className="fill-[var(--texto-3)] text-[11px]">
+              <text x={cx(i)} y={altura - 6} textAnchor="middle" className="fill-[var(--texto-3)] text-[12px]">
                 {mesCurto(x.mes)}
               </text>
             </g>

@@ -13,6 +13,7 @@ import { EsqueletoPagina } from "@/components/Esqueleto";
 import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
 import { GraficoMensal } from "@/components/graficos/GraficoMensal";
 import { Calendario } from "@/components/graficos/Calendario";
+import { RoscaCategorias } from "@/components/graficos/RoscaCategorias";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -85,7 +86,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const paramMes = typeof sp.mes === "string" ? `mes=${sp.mes}&` : "";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 md:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="titulo-pagina">Relatórios</h1>
@@ -94,7 +95,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           </p>
         </div>
         <BotaoImprimir />
-        <nav aria-label="Período" className="nao-imprimir -mx-1 flex w-full gap-1 overflow-x-auto px-1">
+        <nav aria-label="Período" className="nao-imprimir trilho -mx-4 flex w-full gap-1.5 overflow-x-auto px-4 md:mx-0 md:gap-1 md:px-0">
           {PERIODOS.map((p) => (
             <Link
               key={p.valor}
@@ -127,7 +128,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       )}
 
       {/* KPIs */}
-      <section aria-label="Números do período" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <section aria-label="Números do período" className="grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-5">
         {(
           [
             ["Entradas", r.entradas, ra.entradas, true],
@@ -136,13 +137,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
             ["Saldo", r.saldo, ra.saldo, true],
           ] as const
         ).map(([rotulo, v, a, bom]) => (
-          <div key={rotulo} className="card p-4">
+          <div key={rotulo} className="card min-w-0 p-3.5 md:p-4">
             <p className="text-texto-3 text-[12px]">{rotulo}</p>
-            <p className="valor mt-1 text-[20px] font-semibold tracking-tight">{formatarBRL(v)}</p>
+            <p className="valor mt-1 text-[18px] font-semibold tracking-tight md:text-[20px]">{formatarBRL(v)}</p>
             <Variacao atual={v} anterior={a} rotulo={rotuloAnt} bomSubir={bom} />
           </div>
         ))}
-        <div className="card col-span-2 p-4 lg:col-span-1">
+        <div className="card col-span-2 p-3.5 md:p-4 lg:col-span-1">
           <p className="text-texto-3 text-[12px]">Taxa de economia</p>
           <p className="valor mt-1 text-[20px] font-semibold tracking-tight">{taxa === null ? "—" : pct(taxa)}</p>
           <p className="text-texto-3 mt-1 text-[12px]">
@@ -179,36 +180,44 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           {categorias.length === 0 ? (
             <p className="text-texto-2 text-[14px]">Nenhum gasto no período.</p>
           ) : (
-            <ul className="-mx-2">
-              {categorias.map((c) => {
-                const cor = cores.get(c.categoria) ?? "var(--texto-3)";
-                const v = c.variacao;
-                return (
-                  <li key={c.categoria}>
-                    <Link
-                      href={`/transacoes?${paramMes}categoria=${encodeURIComponent(c.categoria)}`}
-                      className="hover:bg-superficie-2 block rounded-lg px-2 py-2"
-                    >
-                      <div className="flex items-center gap-2 text-[14px]">
-                        <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
-                        <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
-                        <span className="valor font-medium">{formatarBRL(c.total)}</span>
-                        <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(c.participacao)}</span>
-                        <span
-                          className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`}
-                          title={`Antes: ${formatarBRL(c.anterior)}`}
-                        >
-                          {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
-                        </span>
-                      </div>
-                      <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
-                        <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <div className="mb-4">
+                <RoscaCategorias
+                  itens={categorias.map((c) => ({ categoria: c.categoria, total: c.total, cor: cores.get(c.categoria) ?? "var(--texto-3)" }))}
+                  total={categorias.reduce((s, c) => s + c.total, 0)}
+                />
+              </div>
+              <ul className="-mx-2">
+                {categorias.map((c) => {
+                  const cor = cores.get(c.categoria) ?? "var(--texto-3)";
+                  const v = c.variacao;
+                  return (
+                    <li key={c.categoria}>
+                      <Link
+                        href={`/transacoes?${paramMes}categoria=${encodeURIComponent(c.categoria)}`}
+                        className="hover:bg-superficie-2 block rounded-lg px-2 py-2"
+                      >
+                        <div className="flex items-center gap-2 text-[14px]">
+                          <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
+                          <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
+                          <span className="valor font-medium">{formatarBRL(c.total)}</span>
+                          <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(c.participacao)}</span>
+                          <span
+                            className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`}
+                            title={`Antes: ${formatarBRL(c.anterior)}`}
+                          >
+                            {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
+                          </span>
+                        </div>
+                        <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
+                          <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </section>
 

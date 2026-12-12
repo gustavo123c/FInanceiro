@@ -167,7 +167,7 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
 
         <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
         <details className="group">
-          <summary className="text-texto-2 hover:text-texto flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium select-none">
+          <summary className="text-texto-2 hover:text-texto flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium select-none md:min-h-0">
             <span className="transition-transform group-open:rotate-90" aria-hidden>
               ›
             </span>
@@ -193,7 +193,7 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
           </div>
         )}
 
-        <Link href="/adicionar/planilha" onClick={onFechar} className="text-texto-2 hover:text-texto flex items-center gap-2 text-sm">
+        <Link href="/adicionar/planilha" onClick={onFechar} className="text-texto-2 hover:text-texto flex min-h-11 items-center gap-2 text-sm md:min-h-0">
           <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
         </Link>
       </form>

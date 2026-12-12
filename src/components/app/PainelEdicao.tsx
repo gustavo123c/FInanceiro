@@ -147,7 +147,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
               className={`-mb-px flex h-10 items-center gap-1.5 border-b-2 px-2 text-[13px] font-medium ${aba === id ? "border-texto text-texto" : "text-texto-2 hover:text-texto border-transparent"}`}
             >
               {rotulo}
-              {id === "atividade" && !!comentarios && <span className="valor bg-superficie-3 rounded px-1.5 text-[11px]">{comentarios}</span>}
+              {id === "atividade" && !!comentarios && <span className="valor bg-superficie-3 rounded px-1.5 text-[12px]">{comentarios}</span>}
             </button>
           ))}
           <span className="ml-auto">

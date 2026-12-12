@@ -37,7 +37,7 @@ export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number
         >
           {SEMANA.map((l, i) =>
             i % 2 === 1 || celula >= 14 ? (
-              <text key={i} x={0} y={i * (celula + gap) + celula / 2} dy="0.32em" className="fill-[var(--texto-3)] text-[10px]">
+              <text key={i} x={0} y={i * (celula + gap) + celula / 2} dy="0.32em" className="fill-[var(--texto-3)] text-[12px] md:text-[10px]">
                 {l}
               </text>
             ) : null,
@@ -94,7 +94,7 @@ export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number
       grafico={
         <>
           {grafico}
-          <div className="text-texto-3 mt-2 flex items-center gap-1.5 text-[11px]">
+          <div className="text-texto-3 mt-2 flex items-center gap-1.5 text-[12px]">
             Menos
             <span className="bg-superficie-2 size-2.5 rounded-[3px]" />
             {NIVEIS.map((o) => (

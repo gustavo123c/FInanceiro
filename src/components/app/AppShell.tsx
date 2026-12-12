@@ -132,7 +132,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         Pular para o conteúdo
       </a>
       <Lateral onAtalhos={() => setAjuda(true)} contagens={dados.contagens} />
-      <div className="lg:pl-[248px]">
+      <div className="area-principal lg:pl-[248px]">
         <Header onBuscar={() => setPaleta(true)} onAtalhos={() => setAjuda(true)} />
         <BarraTopo onBuscar={() => setPaleta(true)} />
         <main id="conteudo" className="container-app pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pt-8 lg:px-8 lg:pb-16">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { DadosApp, Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import type { DadosLancamento } from "@/app/acoes";
@@ -112,7 +112,7 @@ export function AbasTipo({ tipo, onTipo }: { tipo: TipoMovimento; onTipo: (t: Ti
           role="tab"
           aria-selected={tipo === t.valor}
           onClick={() => onTipo(t.valor)}
-          className={`h-9 truncate rounded-lg px-1 text-[13px] font-medium transition-colors duration-150 ${
+          className={`h-11 truncate rounded-lg px-1 text-[14px] font-medium transition-colors duration-150 md:h-9 md:text-[13px] ${
             tipo === t.valor ? "bg-superficie text-texto shadow-sm" : "text-texto-2 hover:text-texto"
           }`}
         >
@@ -190,15 +190,15 @@ export function CamposLancamento({
                   type="button"
                   aria-pressed={sel}
                   onClick={() => mudar({ categoriaId: sel ? null : c.id, categoriaManual: true })}
-                  className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-[12px] leading-tight transition-colors duration-150 ${
+                  className={`toque flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-[12.5px] leading-tight transition-colors duration-150 md:min-h-[72px] md:text-[12px] ${
                     sel ? "bg-marca-suave text-texto ring-marca ring-2" : "text-texto-2 hover:bg-superficie-2"
                   }`}
                 >
                   <span
-                    className="grid size-9 place-items-center rounded-full"
+                    className="grid size-11 place-items-center rounded-full md:size-9"
                     style={{ background: `color-mix(in srgb, ${c.cor} 18%, transparent)`, color: c.cor }}
                   >
-                    <IconeCategoria nome={c.icone} tipo="saida" className="size-[18px]" />
+                    <IconeCategoria nome={c.icone} tipo="saida" className="size-[22px] md:size-[18px]" />
                   </span>
                   <span className="line-clamp-2">{c.nome}</span>
                 </button>
@@ -226,14 +226,33 @@ export function CamposLancamento({
           <label htmlFor={ids.data} className="sr-only">
             Outra data
           </label>
-          <input
-            id={ids.data}
-            type="date"
-            value={estado.data ?? ""}
-            onChange={(e) => mudar({ data: e.target.value || null })}
-            className="chip tabular cursor-pointer bg-transparent"
-            data-ativo={outraData}
-          />
+          {/* Setas de um dia: corrigir a data com um toque, sem abrir o calendário. */}
+          <div className="flex items-center">
+            <button
+              type="button"
+              className="btn btn-fantasma btn-icone"
+              aria-label="Dia anterior"
+              onClick={() => mudar({ data: somarDias(estado.data ?? hoje, -1) })}
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+            </button>
+            <input
+              id={ids.data}
+              type="date"
+              value={estado.data ?? ""}
+              onChange={(e) => mudar({ data: e.target.value || null })}
+              className="chip tabular cursor-pointer bg-transparent"
+              data-ativo={outraData}
+            />
+            <button
+              type="button"
+              className="btn btn-fantasma btn-icone"
+              aria-label="Dia seguinte"
+              onClick={() => mudar({ data: somarDias(estado.data ?? hoje, 1) })}
+            >
+              <ChevronRight className="size-4" aria-hidden />
+            </button>
+          </div>
         </div>
       </div>
 

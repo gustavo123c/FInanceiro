@@ -55,7 +55,7 @@ export function AlertaSemData({ itens }: { itens: TransacaoVista[] }) {
               <button
                 type="button"
                 onClick={() => abrirEdicao(t)}
-                className="hover:bg-superficie-2 flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left"
+                className="hover:bg-superficie-2 toque flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left md:min-h-0"
               >
                 <span className="truncate">{t.descricao}</span>
                 <span className="valor text-texto-2">{formatarBRL(t.valorCentavos)}</span>
@@ -86,14 +86,14 @@ export function ProximosPagamentos({ itens }: { itens: Pagamento[] }) {
         <h2 id="titulo-proximos" className="titulo-secao">
           O que vence nos próximos dias?
         </h2>
-        <Link href="/ajustes#recorrencias" className="text-texto-2 hover:text-texto text-[13px]">
+        <Link href="/ajustes#recorrencias" className="text-texto-2 hover:text-texto -my-3 flex min-h-11 items-center px-1 text-[13px]">
           Gerenciar
         </Link>
       </div>
       {itens.length === 0 ? (
         <p className="text-texto-2 text-[13px]">
           Nada nos próximos 30 dias. Cadastre contas fixas em{" "}
-          <Link className="underline" href="/ajustes#recorrencias">
+          <Link className="inline-block py-3 underline md:py-0" href="/ajustes#recorrencias">
             Ajustes › Recorrências
           </Link>
           .

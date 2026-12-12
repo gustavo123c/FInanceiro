@@ -44,7 +44,7 @@ function Linha({
 }: {
   t: TransacaoVista;
   modo: ModoCartao;
-  selecao?: { marcada: boolean; alternar: (id: string, intervalo: boolean) => void };
+  selecao?: { marcada: boolean; ativa: boolean; alternar: (id: string, intervalo: boolean) => void };
   deslizar?: boolean;
 }) {
   const { abrirEdicao, excluir, duplicar, destacado, podeEditar, membro, dados } = useApp();
@@ -54,6 +54,13 @@ function Linha({
   const vencido = emAberto && !!t.vencimento && t.vencimento < hojeISO();
   const [dx, setDx] = useState(0);
   const inicio = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
+  // Segurar a linha (toque longo) seleciona; o clique que vem logo depois é ignorado.
+  const segurar = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const segurou = useRef(false);
+  const pararSegurar = () => {
+    if (segurar.current) clearTimeout(segurar.current);
+    segurar.current = null;
+  };
   const cor = t.tipo === "saida" ? (t.categoriaCor ?? "var(--texto-3)") : COR_TIPO[t.tipo];
   const faturaIgnorada = t.tipo === "saida" && !contaComoSaida(t, modo);
   const meta = [
@@ -63,27 +70,59 @@ function Linha({
     t.contaNome,
   ].filter(Boolean);
 
-  const toque = deslizar
-    ? {
-        onTouchStart: (e: React.TouchEvent) => {
-          inicio.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, horizontal: null };
-        },
-        onTouchMove: (e: React.TouchEvent) => {
-          const s = inicio.current;
-          if (!s) return;
-          const mx = e.touches[0].clientX - s.x;
-          const my = e.touches[0].clientY - s.y;
-          if (s.horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s.horizontal = Math.abs(mx) > Math.abs(my);
-          if (s.horizontal) setDx(Math.max(-120, Math.min(120, mx)));
-        },
-        onTouchEnd: () => {
-          if (dx <= -90) void excluir([t.id]);
-          else if (dx >= 90) abrirEdicao(t);
-          setDx(0);
-          inicio.current = null;
-        },
-      }
-    : {};
+  const toque =
+    deslizar || selecao
+      ? {
+          onTouchStart: (e: React.TouchEvent) => {
+            inicio.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, horizontal: null };
+            segurou.current = false;
+            if (selecao) {
+              pararSegurar();
+              segurar.current = setTimeout(() => {
+                segurou.current = true;
+                selecao.alternar(t.id, false);
+                navigator.vibrate?.(12);
+              }, 450);
+            }
+          },
+          onTouchMove: (e: React.TouchEvent) => {
+            const s = inicio.current;
+            if (!s) return;
+            const mx = e.touches[0].clientX - s.x;
+            const my = e.touches[0].clientY - s.y;
+            if (Math.abs(mx) > 8 || Math.abs(my) > 8) pararSegurar();
+            if (!deslizar || selecao?.ativa) return;
+            if (s.horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s.horizontal = Math.abs(mx) > Math.abs(my);
+            if (s.horizontal) setDx(Math.max(-120, Math.min(120, mx)));
+          },
+          onTouchEnd: () => {
+            pararSegurar();
+            if (dx <= -90) void excluir([t.id]);
+            else if (dx >= 90) abrirEdicao(t);
+            setDx(0);
+            inicio.current = null;
+          },
+          onTouchCancel: () => {
+            pararSegurar();
+            setDx(0);
+            inicio.current = null;
+          },
+          onContextMenu: (e: React.MouseEvent) => {
+            // Evita o menu do navegador ao segurar a linha no celular.
+            if (selecao && window.matchMedia("(hover: none)").matches) e.preventDefault();
+          },
+        }
+      : {};
+
+  function aoTocar() {
+    if (segurou.current) {
+      segurou.current = false;
+      return;
+    }
+    // No celular, com a seleção ligada, tocar marca ou desmarca em vez de abrir a edição.
+    if (selecao?.ativa && window.matchMedia("(hover: none)").matches) selecao.alternar(t.id, false);
+    else abrirEdicao(t);
+  }
 
   return (
     <li className="relative overflow-hidden rounded-lg">
@@ -100,7 +139,7 @@ function Linha({
       <div
         {...toque}
         style={dx ? { transform: `translateX(${dx}px)` } : undefined}
-        className={`linha bg-fundo hover:bg-superficie-2 relative flex items-center gap-3 rounded-lg px-2 transition-[background-color] duration-150 md:px-3 ${
+        className={`linha bg-fundo hover:bg-superficie-2 toque relative flex items-center gap-3 rounded-lg px-2 transition-[background-color] duration-150 md:px-3 ${
           destacado === t.id ? "recem-criado" : ""
         } ${selecao?.marcada ? "bg-marca-suave hover:bg-marca-suave" : ""}`}
       >
@@ -111,23 +150,23 @@ function Linha({
             onChange={() => {}}
             onClick={(e) => selecao.alternar(t.id, e.shiftKey)}
             aria-label={`Selecionar ${t.descricao}`}
-            className="size-4 shrink-0 cursor-pointer accent-[var(--marca)]"
+            className={`size-5 shrink-0 cursor-pointer accent-[var(--marca)] md:size-4 ${selecao.ativa ? "" : "max-md:hidden"}`}
           />
         )}
         <button
           type="button"
-          onClick={() => abrirEdicao(t)}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          onClick={aoTocar}
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left md:min-h-0"
           style={{ paddingBlock: "var(--linha-py)" }}
         >
           <span
-            className="grid size-8 shrink-0 place-items-center rounded-lg"
+            className="grid size-10 shrink-0 place-items-center rounded-xl md:size-8 md:rounded-lg"
             style={{ background: `color-mix(in srgb, ${cor} 16%, transparent)`, color: cor }}
           >
-            <IconeCategoria nome={t.categoriaIcone} tipo={t.tipo} className="size-[17px]" />
+            <IconeCategoria nome={t.categoriaIcone} tipo={t.tipo} className="size-5 md:size-[17px]" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-medium">{t.descricao}</span>
+            <span className="block truncate text-[15px] font-medium md:text-[14px]">{t.descricao}</span>
             <span className="text-texto-3 block truncate text-[12px]">
               {meta.join(" · ")}
               {faturaIgnorada && " · não entra no total (modo por compra)"}
@@ -145,7 +184,11 @@ function Linha({
             {t.status !== "pago" && <SeloStatus status={t.status} />}
             {dados.equipe.length > 1 && <Avatar membro={responsavel} tamanho={22} titulo={responsavel ? `Responsável: ${responsavel.nome}` : undefined} />}
           </span>
-          <ValorTransacao tipo={t.tipo} centavos={t.valorCentavos} className={`text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`} />
+          <ValorTransacao
+            tipo={t.tipo}
+            centavos={t.valorCentavos}
+            className={`text-[15px] md:text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`}
+          />
         </button>
         {podeEditar && (
           <div className="linha-acoes hidden shrink-0 items-center md:flex">
@@ -203,7 +246,7 @@ export function ListaTransacoes({
                   t={t}
                   modo={modo}
                   deslizar={deslizar}
-                  selecao={selecionadas && alternar ? { marcada: selecionadas.has(t.id), alternar } : undefined}
+                  selecao={selecionadas && alternar ? { marcada: selecionadas.has(t.id), ativa: selecionadas.size > 0, alternar } : undefined}
                 />
               ))}
             </ul>

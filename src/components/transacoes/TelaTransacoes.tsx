@@ -202,7 +202,7 @@ export function TelaTransacoes({
         </button>
       </div>
 
-      <nav aria-label="Visões" className="border-borda -mx-4 mb-3 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
+      <nav aria-label="Visões" className="border-borda trilho -mx-4 mb-3 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
         {FILAS.map((f) => {
           const ativa = f.id === fila;
           const n = f.id === "revisao" ? dados.contagens.revisao : f.id === "meus" ? dados.contagens.meus : 0;
@@ -211,12 +211,12 @@ export function TelaTransacoes({
               key={f.rotulo}
               href={linkFila(f.id)}
               aria-current={ativa ? "page" : undefined}
-              className={`-mb-px flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-[13px] font-medium transition-colors ${
+              className={`-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[14px] font-medium transition-colors md:h-9 md:px-2.5 md:text-[13px] ${
                 ativa ? "border-texto text-texto" : "text-texto-2 hover:text-texto border-transparent"
               }`}
             >
               {f.rotulo}
-              {n > 0 && <span className="valor bg-superficie-3 text-texto-2 rounded px-1.5 text-[11px]">{n}</span>}
+              {n > 0 && <span className="valor bg-superficie-3 text-texto-2 rounded px-1.5 text-[12px]">{n}</span>}
             </Link>
           );
         })}
@@ -239,7 +239,7 @@ export function TelaTransacoes({
           />
           <kbd className="absolute top-1/2 right-3 hidden -translate-y-1/2 md:inline-grid">/</kbd>
         </div>
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 md:flex-wrap md:overflow-visible">
+        <div className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           <FiltroOpcoes rotulo="Status" opcoes={opcoesStatus} marcados={status} onMudar={setStatus} />
           {dados.equipe.length > 1 && <FiltroOpcoes rotulo="Responsável" opcoes={opcoesResponsavel} marcados={responsaveis} onMudar={setResponsaveis} />}
           <FiltroOpcoes rotulo="Prioridade" opcoes={opcoesPrioridade} marcados={prioridades} onMudar={setPrioridades} />
@@ -259,10 +259,10 @@ export function TelaTransacoes({
       </div>
 
       <div className="text-texto-2 mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-[13px] md:px-3">
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2 md:min-h-0">
           <input
             type="checkbox"
-            className="size-4 accent-[var(--marca)]"
+            className="size-5 accent-[var(--marca)] md:size-4"
             checked={todasMarcadas}
             onChange={() => setSel(todasMarcadas ? new Set() : new Set(visiveis.map((t) => t.id)))}
             aria-label="Selecionar todas"
