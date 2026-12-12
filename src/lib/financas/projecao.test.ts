@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { ocorrenciasNoPeriodo, projetarMes } from "./projecao";
+
+const rec = (descricao: string, valor: number, proximaData: string, tipo = "saida", frequencia: "semanal" | "mensal" | "anual" = "mensal") => ({
+  descricao,
+  tipo,
+  valorCentavos: valor,
+  frequencia,
+  proximaData,
+  ativa: true,
+});
+
+describe("contas fixas no período", () => {
+  it("expande semanais e mensais e põe as atrasadas em hoje", () => {
+    const e = ocorrenciasNoPeriodo(
+      [rec("Academia", 2000, "2026-11-28", "saida", "semanal"), rec("Aluguel", 120000, "2026-12-20"), rec("Atrasada", 500, "2026-12-01")],
+      "2026-12-12",
+      "2026-12-31",
+    );
+    // A semanal atrasada (28/11, não lançada) conta uma vez hoje, além da de hoje mesmo.
+    expect(e.map((x) => `${x.data} ${x.descricao}`)).toEqual([
+      "2026-12-12 Academia",
+      "2026-12-12 Academia",
+      "2026-12-12 Atrasada",
+      "2026-12-19 Academia",
+      "2026-12-20 Aluguel",
+      "2026-12-26 Academia",
+    ]);
+  });
+  it("mensal no dia 31 cai no último dia do mês curto", () => {
+    expect(ocorrenciasNoPeriodo([rec("X", 1, "2027-01-31")], "2027-01-31", "2027-02-28").map((x) => x.data)).toEqual(["2027-01-31", "2027-02-28"]);
+    expect(ocorrenciasNoPeriodo([rec("X", 1, "2027-01-31")], "2027-02-01", "2027-03-31").map((x) => x.data)).toEqual([
+      "2027-02-01",
+      "2027-02-28",
+      "2027-03-31",
+    ]);
+  });
+  it("ignora inativas e transferências", () => {
+    expect(
+      ocorrenciasNoPeriodo([{ ...rec("A", 1, "2026-12-15"), ativa: false }, rec("B", 1, "2026-12-15", "transferencia")], "2026-12-12", "2026-12-31"),
+    ).toEqual([]);
+  });
+});
+
+describe("projeção do mês", () => {
+  const saldoAteDia = Array.from({ length: 10 }, (_, i) => 100000 - (i + 1) * 1000); // dia 10: R$ 900
+  it("pode gastar por dia = (saldo + a receber - fixas) / dias que faltam", () => {
+    const p = projetarMes({
+      mes: "2026-11",
+      hoje: "2026-11-10",
+      saldoAteDia,
+      gastoAindaPrevisto: 20000,
+      recorrencias: [rec("Aluguel", 30000, "2026-11-20"), rec("Freela", 10000, "2026-11-25", "entrada")],
+    })!;
+    expect(p.livre).toBe(90000 + 10000 - 30000);
+    expect(p.diasRestantes).toBe(21);
+    expect(p.porDia).toBe(Math.floor(70000 / 21));
+    // fixas (300) > ritmo previsto (200): nada de variável extra
+    expect(p.saldoFinal).toBe(70000);
+    expect(p.primeiroNegativo).toBeNull();
+  });
+  it("aponta o primeiro dia negativo e a conta que causa", () => {
+    const p = projetarMes({ mes: "2026-11", hoje: "2026-11-10", saldoAteDia, gastoAindaPrevisto: 0, recorrencias: [rec("Aluguel", 120000, "2026-11-20")] })!;
+    expect(p.primeiroNegativo?.dia).toBe(20);
+    expect(p.primeiroNegativo?.causa?.descricao).toBe("Aluguel");
+    expect(p.porDia).toBe(0);
+  });
+  it("só no mês corrente", () => {
+    expect(projetarMes({ mes: "2026-10", hoje: "2026-11-10", saldoAteDia, gastoAindaPrevisto: 0, recorrencias: [] })).toBeNull();
+  });
+});

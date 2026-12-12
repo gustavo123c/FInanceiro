@@ -9,13 +9,14 @@ import { alternarPrivado } from "@/lib/preferencias";
 import { Contexto, type AvisoToast, type ContextoApp } from "./contexto";
 import { Toasts, type ToastAtivo } from "./Toasts";
 import { BarraInferior, Header } from "./Header";
-import { ModalAdicionar } from "./ModalAdicionar";
+import { ModalAdicionar, type Preenchido } from "./ModalAdicionar";
 import { PainelEdicao } from "./PainelEdicao";
 import { AjudaAtalhos, Paleta } from "./Paleta";
 import { useMes } from "./navegacao";
 import { BarraTopo, Lateral } from "./Lateral";
 import { ModalCompartilhar } from "./ModalCompartilhar";
 import { NavegacaoFluida } from "./NavegacaoFluida";
+import { Assistente } from "./Assistente";
 
 const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
@@ -24,11 +25,15 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   const caminho = usePathname();
   const { anterior, proximo } = useMes();
   const [toasts, setToasts] = useState<ToastAtivo[]>([]);
-  const [adicionar, setAdicionar] = useState<{ aberta: boolean; tipo: TipoMovimento }>({ aberta: false, tipo: "saida" });
+  const [adicionar, setAdicionar] = useState<{ aberta: boolean; tipo: TipoMovimento; voz?: boolean; preenchido?: Preenchido }>({
+    aberta: false,
+    tipo: "saida",
+  });
   const [edicao, setEdicao] = useState<TransacaoVista | null>(null);
   const [paleta, setPaleta] = useState(false);
   const [ajuda, setAjuda] = useState(false);
   const [compartilhar, setCompartilhar] = useState(false);
+  const [assistente, setAssistente] = useState(false);
   const [destacado, setDestacado] = useState<string | null>(null);
   const seq = useRef(0);
 
@@ -79,8 +84,9 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
       podeEditar: dados.papel !== "visualizador",
       membro: (id) => (id ? (dados.equipe.find((m) => m.id === id) ?? null) : null),
       abrirCompartilhar: () => setCompartilhar(true),
+      abrirAssistente: () => setAssistente(true),
       toast,
-      abrirAdicionar: (o) => setAdicionar({ aberta: true, tipo: o?.tipo ?? "saida" }),
+      abrirAdicionar: (o) => setAdicionar({ aberta: true, tipo: o?.tipo ?? "saida", voz: o?.voz }),
       abrirEdicao: setEdicao,
       destacado,
       destacar,
@@ -90,6 +96,31 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
     [dados, toast, destacado, destacar, excluir, duplicar],
   );
 
+  // Chegou pelo atalho "Falar um lançamento" (?falar=1) ou pelo "Compartilhar → Saldo" (?compartilhado=1).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const falar = url.searchParams.get("falar") === "1";
+    const compartilhado = url.searchParams.get("compartilhado") === "1";
+    if (!falar && !compartilhado) return;
+    url.searchParams.delete("falar");
+    url.searchParams.delete("compartilhado");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (dados.papel === "visualizador") return;
+    let preenchido: Preenchido | undefined;
+    if (compartilhado) {
+      const c = document.cookie.split("; ").find((x) => x.startsWith("saldo-compartilhado="));
+      document.cookie = "saldo-compartilhado=; path=/; max-age=0";
+      try {
+        preenchido = c ? (JSON.parse(decodeURIComponent(c.slice(c.indexOf("=") + 1))) as Preenchido) : undefined;
+      } catch {
+        preenchido = undefined;
+      }
+    }
+    // Estado vindo de fora (URL/cookie) só existe no navegador, depois da primeira pintura.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAdicionar({ aberta: true, tipo: preenchido?.lido?.tipo ?? "saida", voz: falar, preenchido });
+  }, [dados.papel]);
+
   // Atalhos globais
   useEffect(() => {
     const ao = (e: KeyboardEvent) => {
@@ -98,7 +129,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         setPaleta((p) => !p);
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || digitando(e.target) || document.querySelector("dialog[open]")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || digitando(e.target) || document.querySelector("dialog[open], [data-tela-cheia]")) return;
       if (e.key === "n" || e.key === "N") {
         if (e.shiftKey || dados.papel === "visualizador") return;
         e.preventDefault();
@@ -143,7 +174,14 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         </div>
         <BarraInferior />
         <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />
-        <ModalAdicionar aberta={adicionar.aberta} tipoInicial={adicionar.tipo} onFechar={() => setAdicionar((a) => ({ ...a, aberta: false }))} />
+        <Assistente aberta={assistente} onFechar={() => setAssistente(false)} />
+        <ModalAdicionar
+          aberta={adicionar.aberta}
+          tipoInicial={adicionar.tipo}
+          voz={adicionar.voz}
+          preenchido={adicionar.preenchido}
+          onFechar={() => setAdicionar((a) => ({ ...a, aberta: false, voz: false, preenchido: undefined }))}
+        />
         <PainelEdicao transacao={edicao} onFechar={() => setEdicao(null)} />
         <Paleta aberta={paleta} onFechar={() => setPaleta(false)} />
         <AjudaAtalhos aberta={ajuda} onFechar={() => setAjuda(false)} />

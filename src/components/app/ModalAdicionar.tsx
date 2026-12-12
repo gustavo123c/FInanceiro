@@ -1,10 +1,19 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, Repeat, Sparkles } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Atalho } from "@/lib/financas/atalhos";
+import { interpretarFala } from "@/lib/financas/fala";
+import { BotaoMicrofone, useVoz } from "./Voz";
+import type { ComprovanteLido } from "@/lib/financas/comprovante";
+
+/** Lançamento vindo de fora (comprovante compartilhado): abre preenchido para conferir. */
+export interface Preenchido {
+  lido: ComprovanteLido | null;
+  aviso: string | null;
+}
 import { Folha } from "@/components/ui/Folha";
 import { criarLancamento, excluirLancamentos } from "@/app/acoes";
 import { hojeISO } from "@/lib/financas/datas";
@@ -16,7 +25,19 @@ import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type Es
 import { useApp } from "./contexto";
 import { CamposFluxo } from "./Fluxo";
 
-export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: boolean; tipoInicial: TipoMovimento; onFechar: () => void }) {
+export function ModalAdicionar({
+  aberta,
+  tipoInicial,
+  voz: vozAoAbrir,
+  preenchido,
+  onFechar,
+}: {
+  aberta: boolean;
+  tipoInicial: TipoMovimento;
+  voz?: boolean;
+  preenchido?: Preenchido;
+  onFechar: () => void;
+}) {
   const { dados, toast, destacar } = useApp();
   const hoje = hojeISO();
   const [estado, setEstado] = useState<EstadoLancamento>(() => estadoVazio(dados, tipoInicial, hoje));
@@ -27,19 +48,67 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
   const [salvando, iniciar] = useTransition();
   const [chave, setChave] = useState(0); // remonta o campo de valor para focar de novo
   const outroRef = useRef(false);
+  const [ouvido, setOuvido] = useState<string | null>(null);
+  const [avisoFora, setAvisoFora] = useState<string | null>(null);
+  const voz = useVoz(aplicarFala, (mensagem) => toast({ mensagem, tipo: "erro" }));
 
   // Só ao abrir (ou trocar o tipo inicial): os dados mudam a cada salvamento e não devem limpar o formulário.
   const [abertura, setAbertura] = useState({ aberta: false, tipoInicial });
   if (abertura.aberta !== aberta || abertura.tipoInicial !== tipoInicial) {
     setAbertura({ aberta, tipoInicial });
     if (aberta) {
-      setEstado(estadoVazio(dados, tipoInicial, hoje));
+      const vazio = estadoVazio(dados, tipoInicial, hoje);
+      const l = preenchido?.lido;
+      setEstado(
+        l
+          ? {
+              ...vazio,
+              tipo: l.tipo,
+              valorCentavos: l.valorCentavos ?? 0,
+              data: l.data,
+              descricao: l.descricao,
+              pessoa: l.pessoa ?? "",
+              categoriaId: null,
+              categoriaManual: false,
+            }
+          : vazio,
+      );
       setRapido("");
       setErro(null);
       setDuplicata(null);
       setSugeridaId(null);
+      setOuvido(null);
+      setAvisoFora(preenchido ? (preenchido.aviso ?? "Veio do comprovante compartilhado. Confira e salve.") : null);
       setChave((k) => k + 1);
     }
+  }
+
+  // Aberto pelo atalho "Falar um lançamento": já começa ouvindo.
+  const { iniciar: iniciarVoz, parar: pararVoz, suportado: vozSuportada } = voz;
+  useEffect(() => {
+    if (aberta && vozAoAbrir && vozSuportada) iniciarVoz();
+    if (!aberta) pararVoz();
+  }, [aberta, vozAoAbrir, vozSuportada, iniciarVoz, pararVoz]);
+
+  function aplicarFala(texto: string) {
+    setOuvido(texto);
+    const r = interpretarFala(texto, hoje, dados.regras);
+    if (!r) return;
+    const catId = idCategoria(r.categoria);
+    setSugeridaId(catId);
+    setErro(null);
+    setDuplicata(null);
+    setEstado((e) => ({
+      ...e,
+      tipo: r.tipo,
+      valorCentavos: r.valorCentavos ?? e.valorCentavos,
+      data: r.espera ? null : r.data,
+      descricao: r.descricao,
+      categoriaId: catId,
+      categoriaManual: false,
+      pessoa: r.pessoa ?? "",
+    }));
+    navigator.vibrate?.([8, 40, 8]);
   }
 
   const idCategoria = (nome: string | null) => (nome ? (dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null) : null);
@@ -154,6 +223,11 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
         }}
       >
         <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar({ tipo })} />
+        {avisoFora && (
+          <p role="status" className="bg-marca-suave rounded-lg px-3 py-2 text-[13px]">
+            {avisoFora}
+          </p>
+        )}
         {atalhos.length > 0 && (
           <div>
             <p className="text-texto-3 mb-1.5 flex items-center gap-1 text-[12px]">
@@ -192,7 +266,9 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
               }
             }}
             onBlur={() => rapido && aplicarTextoRapido()}
-            placeholder='Ou escreva: "uber 23,50 ontem"'
+            placeholder={
+              voz.ouvindo ? "Fale agora… ex.: gastei 30 no mercado" : voz.suportado ? 'Fale ou escreva: "uber 23,50 ontem"' : 'Ou escreva: "uber 23,50 ontem"'
+            }
             className="placeholder:text-texto-3 h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
             autoComplete="off"
           />
@@ -201,7 +277,13 @@ export function ModalAdicionar({ aberta, tipoInicial, onFechar }: { aberta: bool
               Preencher
             </button>
           )}
+          {voz.suportado && !rapido && <BotaoMicrofone ouvindo={voz.ouvindo} onClick={voz.ouvindo ? voz.parar : voz.iniciar} className="-mr-2" />}
         </div>
+        {(voz.ouvindo || ouvido) && (
+          <p className="text-texto-2 -mt-3 text-[13px]" aria-live="polite">
+            {voz.ouvindo ? (voz.parcial ? `“${voz.parcial}”` : "Ouvindo…") : `Ouvi: “${ouvido}”. Confira e salve.`}
+          </p>
+        )}
 
         <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
         <details className="group">

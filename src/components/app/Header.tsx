@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Plus, Search, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Plus, Search, Settings, Sparkles } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
@@ -166,7 +166,7 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
 
 export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalhos: () => void }) {
   const { link } = useMes();
-  const { abrirAdicionar, podeEditar } = useApp();
+  const { abrirAdicionar, abrirAssistente, podeEditar } = useApp();
   // Lido do navegador sem efeito: no servidor vale "false" e no cliente o valor real.
   const mac = useSyncExternalStore(
     nadaAssinar,
@@ -195,6 +195,9 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
         >
           <Search className="size-4" aria-hidden /> Buscar
           <kbd className="ml-3">{mac ? "⌘K" : "Ctrl K"}</kbd>
+        </button>
+        <button type="button" onClick={abrirAssistente} className="btn btn-fantasma btn-icone alvo-44 size-9 md:hidden" aria-label="Pergunte sobre seus gastos">
+          <Sparkles className="text-marca size-5" />
         </button>
         <button type="button" onClick={onBuscar} className="btn btn-fantasma btn-icone alvo-44 size-9 md:hidden" aria-label="Buscar">
           <Search className="size-5" />

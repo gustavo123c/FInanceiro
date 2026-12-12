@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Inbox } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Inbox, Sparkles } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
 import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
@@ -14,6 +14,10 @@ import { ValorDestaque } from "@/components/ui/Valor";
 import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
+import { projetarMes } from "@/lib/financas/projecao";
+import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
+import { BotaoPerguntar } from "@/components/app/Assistente";
+import { AvisosDetetive } from "@/components/inicio/Detetive";
 import { AlertaSemData, BotaoAdicionar, EstadoVazio, ProximosPagamentos, type Pagamento } from "@/components/inicio/Interativos";
 
 export const metadata: Metadata = { title: "Visão geral" };
@@ -101,6 +105,23 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   const ritmo = ritmoDoMes(doMes, mes, anteriores, hoje, modo);
   const top = r.porCategoria.slice(0, 5);
   const previsao = mes === hoje.slice(0, 7) ? previsaoDoMes(ritmo, mes, r.saldo) : null;
+  // Saldo do mês acumulado dia a dia até hoje (para a projeção e o "pode gastar por dia").
+  const diaHoje = mes === hoje.slice(0, 7) ? Number(hoje.slice(8)) : 0;
+  const saldoAteDia = Array.from(
+    { length: diaHoje },
+    (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
+  );
+  const detetive = diaHoje > 0 ? detetiveDeAssinaturas(todas, recorrencias, hoje) : null;
+  const projecao =
+    diaHoje > 0
+      ? projetarMes({
+          mes,
+          hoje,
+          saldoAteDia,
+          gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0,
+          recorrencias,
+        })
+      : null;
   const catPorId = new Map((catsDb ?? []).map((c) => [c.id as string, c as { id: string; nome: string; cor: string }]));
   const metas: MetaDoMes[] = (metasDb ?? []).map((m) => {
     const cat = m.categoria_id ? catPorId.get(m.categoria_id) : undefined;
@@ -182,11 +203,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             {empresa.nome} · {rotuloMes(mes)}
           </p>
         </div>
-        {aguardando > 0 && (
-          <Link href={filaHref("revisao")} className="btn btn-secundario btn-sm">
-            <Inbox className="size-4" aria-hidden /> {aguardando} aguardando aprovação
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <BotaoPerguntar className="btn btn-secundario btn-sm" />
+          {aguardando > 0 && (
+            <Link href={filaHref("revisao")} className="btn btn-secundario btn-sm">
+              <Inbox className="size-4" aria-hidden /> {aguardando} aguardando aprovação
+            </Link>
+          )}
+        </div>
       </header>
 
       {/* No celular o saldo já está no cartão principal; os outros indicadores viram um trilho que desliza de lado. */}
@@ -301,6 +325,21 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           </div>
         )}
 
+        {diaHoje > 0 && diaHoje <= 7 && (
+          <Link
+            href="/retrospectiva"
+            className="toque card flex items-center gap-3 p-4 max-lg:order-4"
+            style={{ background: "linear-gradient(120deg, color-mix(in srgb, var(--marca) 22%, var(--superficie)), var(--superficie))" }}
+          >
+            <Sparkles className="text-marca size-5 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-medium">Sua retrospectiva de {nomeMes(deslocarMes(mes, -1)).toLowerCase()} está pronta</span>
+              <span className="text-texto-2 block text-[12.5px]">Os destaques do mês, em telas animadas.</span>
+            </span>
+            <ChevronRight className="text-texto-3 size-4" aria-hidden />
+          </Link>
+        )}
+
         <div className="empty:hidden max-lg:order-4">
           <AlertaSemData itens={semData} />
         </div>
@@ -308,12 +347,22 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         <div className="empty:hidden max-lg:order-4">
           <MetasDoMes
             previsao={previsao}
+            projecao={projecao}
+            diaHoje={diaHoje}
             metas={metas}
             nomeDoMes={nomeMes(mes).toLowerCase()}
-            ultimoDia={diasNoMes(mes)}
             podeEditar={papel !== "visualizador"}
           />
         </div>
+
+        {detetive && (detetive.aumentos.length > 0 || detetive.parecidas.length > 0) && (
+          <section className="card p-4 max-lg:order-4" aria-label="Avisos sobre assinaturas">
+            <AvisosDetetive d={detetive} limite={2} />
+            <Link href="/resumo#titulo-assinaturas" className="text-marca mt-1 flex min-h-11 items-center text-[13px] font-medium hover:underline md:min-h-9">
+              Ver assinaturas e contas fixas
+            </Link>
+          </section>
+        )}
 
         {/* Ritmo */}
         {ritmo.diaReferencia > 0 && (

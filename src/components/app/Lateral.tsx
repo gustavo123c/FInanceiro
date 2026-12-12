@@ -21,6 +21,7 @@ import {
   Search,
   Settings,
   Share2,
+  Sparkles,
   UserRoundCheck,
   Users,
 } from "lucide-react";
@@ -292,7 +293,7 @@ const TITULOS: [string, string][] = [
 /** Barra superior do computador: contexto da página, período, busca, equipe e ação principal. */
 export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
   const caminho = usePathname();
-  const { dados, abrirAdicionar, abrirCompartilhar, podeEditar } = useApp();
+  const { dados, abrirAdicionar, abrirCompartilhar, abrirAssistente, podeEditar } = useApp();
   const titulo = TITULOS.find(([p]) => caminho.startsWith(p))?.[1] ?? "Visão geral";
   const mac = useSyncExternalStore(
     () => () => {},
@@ -320,6 +321,9 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
       >
         <Search className="size-3.5" aria-hidden /> Buscar ou executar…
         <kbd className="ml-auto">{mac ? "⌘K" : "Ctrl K"}</kbd>
+      </button>
+      <button type="button" onClick={abrirAssistente} className="btn btn-secundario btn-sm gap-1.5" data-dica="Perguntar sobre seus gastos">
+        <Sparkles className="text-marca size-3.5" aria-hidden /> Pergunte
       </button>
       <button type="button" onClick={abrirCompartilhar} className="btn btn-secundario btn-sm gap-2" aria-label="Compartilhar e gerenciar acesso">
         <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />

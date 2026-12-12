@@ -2,6 +2,8 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Target, TrendingDown, TrendingUp } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Previsao } from "@/lib/financas/analise";
+import type { Projecao } from "@/lib/financas/projecao";
+import { GraficoProjecao } from "@/components/graficos/GraficoProjecao";
 
 export interface MetaDoMes {
   id: string;
@@ -55,51 +57,84 @@ function Barra({ m }: { m: MetaDoMes }) {
   );
 }
 
-/** Tela inicial: como o mês deve terminar no ritmo atual e os limites/metas definidos em Ajustes. */
+/** Tela inicial: quanto dá para gastar por dia, como o mês deve terminar e os limites/metas de Ajustes. */
 export function MetasDoMes({
   previsao,
+  projecao,
   metas,
   nomeDoMes,
-  ultimoDia,
+  diaHoje,
   podeEditar,
 }: {
   previsao: Previsao | null;
+  projecao: Projecao | null;
   metas: MetaDoMes[];
   nomeDoMes: string;
-  ultimoDia: number;
+  diaHoje: number;
   podeEditar: boolean;
 }) {
-  if (!previsao && !metas.length) return null;
-  const negativo = previsao ? previsao.saldoPrevisto < 0 : false;
-  const falta = previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0;
+  if (!projecao && !metas.length) return null;
+  const negativo = projecao ? projecao.saldoFinal < 0 : false;
   return (
     <section className="card p-5" aria-labelledby="titulo-plano">
       <h2 id="titulo-plano" className="titulo-secao flex items-center gap-2">
-        <Target className="text-marca size-4" aria-hidden /> {previsao ? `Como ${nomeDoMes} deve terminar` : "Limites e metas"}
+        <Target className="text-marca size-4" aria-hidden /> {projecao ? `Como ${nomeDoMes} deve terminar` : "Limites e metas"}
       </h2>
 
-      {previsao && (
-        <div className="mt-3">
-          <p className="text-texto-2 text-[13px]">No ritmo atual, você fecha o mês com</p>
-          <p className={`valor mt-0.5 flex items-center gap-1.5 text-[24px] leading-tight font-semibold ${negativo ? "text-perigo" : ""}`}>
-            {negativo ? <TrendingDown className="size-5" aria-hidden /> : <TrendingUp className="text-entrada size-5" aria-hidden />}
-            {formatarBRL(previsao.saldoPrevisto)}
-          </p>
-          <p className="text-texto-3 mt-1 text-[12px]">
-            {falta > 0 ? (
-              <>
-                Ainda deve gastar cerca de <span className="valor">{formatarBRL(falta)}</span> até o dia {ultimoDia}
-                {previsao.baseadaEm === "historico" ? ", pelo jeito dos últimos meses" : ""}. Conta só o que já entrou.
-              </>
-            ) : (
-              "Conta só o que já entrou."
-            )}
-          </p>
-        </div>
+      {projecao && (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-texto-2 text-[12.5px]">Pode gastar por dia</p>
+              <p className={`valor mt-0.5 text-[24px] leading-tight font-semibold ${projecao.porDia === 0 ? "text-alerta" : "text-entrada"}`}>
+                {formatarBRL(projecao.porDia)}
+              </p>
+              <p className="text-texto-3 mt-0.5 text-[12px]">
+                {projecao.porDia === 0
+                  ? "As contas fixas que faltam já passam do que sobrou."
+                  : `nos ${projecao.diasRestantes} ${projecao.diasRestantes === 1 ? "dia" : "dias"} que faltam, sem ficar no vermelho`}
+              </p>
+            </div>
+            <div>
+              <p className="text-texto-2 text-[12.5px]">No ritmo atual, fecha com</p>
+              <p className={`valor mt-0.5 flex items-center gap-1 text-[24px] leading-tight font-semibold ${negativo ? "text-perigo" : ""}`}>
+                {negativo ? <TrendingDown className="size-5 shrink-0" aria-hidden /> : <TrendingUp className="text-entrada size-5 shrink-0" aria-hidden />}
+                {formatarBRL(projecao.saldoFinal)}
+              </p>
+              <p className="text-texto-3 mt-0.5 text-[12px]">
+                {projecao.fixasAPagar > 0 ? `com ${formatarBRL(projecao.fixasAPagar)} de contas fixas` : "contando o que já entrou"}
+                {previsao?.baseadaEm === "historico" ? ", pelo jeito dos últimos meses" : ""}
+              </p>
+            </div>
+          </div>
+
+          {projecao.primeiroNegativo && (
+            <p className="bg-perigo-suave text-perigo mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-[13px]">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                {projecao.primeiroNegativo.dia === diaHoje ? "Hoje" : `No dia ${projecao.primeiroNegativo.dia}`} o saldo do mês fica negativo
+                {projecao.primeiroNegativo.causa ? (
+                  <>
+                    {" "}
+                    com <b className="font-medium">{projecao.primeiroNegativo.causa.descricao}</b> ({formatarBRL(projecao.primeiroNegativo.causa.valorCentavos)}
+                    )
+                  </>
+                ) : (
+                  ""
+                )}
+                .
+              </span>
+            </p>
+          )}
+
+          <div className="mt-4">
+            <GraficoProjecao dias={projecao.dias} hoje={diaHoje} nomeDoMes={nomeDoMes} />
+          </div>
+        </>
       )}
 
       {metas.length > 0 ? (
-        <ul className={`divide-borda divide-y ${previsao ? "border-borda mt-4 border-t pt-1" : "mt-2"}`}>
+        <ul className={`divide-borda divide-y ${projecao ? "border-borda mt-4 border-t pt-1" : "mt-2"}`}>
           {metas.map((m) => (
             <Barra key={m.id} m={m} />
           ))}

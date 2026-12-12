@@ -1,0 +1,143 @@
+// Quanto dá para gastar por dia e como o saldo do mês deve andar até o último dia.
+import { somarDias } from "./datas";
+import { deslocarMes, diasNoMes, limitesDoMes } from "./periodo";
+import { calcularResumo, filtrarPeriodo } from "./calculos";
+import { previsaoDoMes, ritmoDoMes } from "./analise";
+import type { ModoCartao, Movimento } from "./tipos";
+
+export interface RecorrenciaBase {
+  descricao: string;
+  tipo: string;
+  valorCentavos: number;
+  frequencia: "semanal" | "mensal" | "anual";
+  proximaData: string;
+  ativa: boolean;
+}
+
+export interface EventoFixo {
+  data: string;
+  descricao: string;
+  valorCentavos: number;
+  tipo: "entrada" | "saida" | "investimento";
+}
+
+function avancar(data: string, f: RecorrenciaBase["frequencia"], diaOriginal: number): string {
+  if (f === "semanal") return somarDias(data, 7);
+  const [a, m] = data.split("-").map(Number);
+  const [na, nm] = f === "anual" ? [a + 1, m] : m === 12 ? [a + 1, 1] : [a, m + 1];
+  const mes = `${na}-${String(nm).padStart(2, "0")}`;
+  return `${mes}-${String(Math.min(diaOriginal, diasNoMes(mes))).padStart(2, "0")}`;
+}
+
+/** Contas fixas que ainda vão acontecer entre `de` e `ate`. Uma atrasada (não lançada) conta em `de`. */
+export function ocorrenciasNoPeriodo(recs: RecorrenciaBase[], de: string, ate: string): EventoFixo[] {
+  const out: EventoFixo[] = [];
+  for (const r of recs) {
+    if (!r.ativa || r.tipo === "transferencia" || r.valorCentavos <= 0) continue;
+    const diaOriginal = Number(r.proximaData.slice(8));
+    let d = r.proximaData;
+    let primeira = true;
+    for (let guarda = 0; d <= ate && guarda < 60; guarda++) {
+      if (d >= de || primeira) out.push({ data: d < de ? de : d, descricao: r.descricao, valorCentavos: r.valorCentavos, tipo: r.tipo as EventoFixo["tipo"] });
+      primeira = false;
+      d = avancar(d, r.frequencia, diaOriginal);
+    }
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data) || b.valorCentavos - a.valorCentavos);
+}
+
+export interface DiaProjetado {
+  dia: number;
+  saldo: number;
+  real: boolean;
+  eventos: EventoFixo[];
+}
+
+export interface Projecao {
+  dias: DiaProjetado[];
+  /** Sobra para gastos do dia a dia, já tirando as contas fixas que faltam. */
+  livre: number;
+  porDia: number;
+  diasRestantes: number; // contando hoje
+  fixasAPagar: number;
+  fixasAReceber: number;
+  saldoFinal: number;
+  primeiroNegativo: { dia: number; causa: EventoFixo | null } | null;
+}
+
+/**
+ * `saldoAteDia[i]` = saldo do mês acumulado no fim do dia i+1 (real), até hoje.
+ * `gastoVariavelPrevisto` = quanto ainda deve sair até o fim do mês no ritmo atual (inclui o que é fixo);
+ * a parte que não é conta fixa é espalhada igualmente pelos dias que faltam.
+ */
+export function projetarMes(p: {
+  mes: string;
+  hoje: string;
+  saldoAteDia: number[];
+  gastoAindaPrevisto: number;
+  recorrencias: RecorrenciaBase[];
+}): Projecao | null {
+  const n = diasNoMes(p.mes);
+  const dia = Number(p.hoje.slice(8));
+  if (p.hoje.slice(0, 7) !== p.mes || p.saldoAteDia.length < dia) return null;
+  const saldoHoje = p.saldoAteDia[dia - 1];
+  const eventos = ocorrenciasNoPeriodo(p.recorrencias, p.hoje, `${p.mes}-${String(n).padStart(2, "0")}`);
+  const fixasAPagar = eventos.filter((e) => e.tipo !== "entrada").reduce((s, e) => s + e.valorCentavos, 0);
+  const fixasAReceber = eventos.filter((e) => e.tipo === "entrada").reduce((s, e) => s + e.valorCentavos, 0);
+  const diasDepois = n - dia;
+  const variavel = Math.max(0, p.gastoAindaPrevisto - fixasAPagar);
+  const porDiaVariavel = diasDepois > 0 ? variavel / diasDepois : 0;
+
+  const dias: DiaProjetado[] = [];
+  let primeiroNegativo: Projecao["primeiroNegativo"] = null;
+  for (let d = 1; d <= n; d++) {
+    const data = `${p.mes}-${String(d).padStart(2, "0")}`;
+    const doDia = eventos.filter((e) => e.data === data);
+    let saldo: number;
+    if (d < dia) saldo = p.saldoAteDia[d - 1];
+    else {
+      const anterior = d === dia ? saldoHoje : dias[d - 2].saldo;
+      const fixo = doDia.reduce((s, e) => s + (e.tipo === "entrada" ? e.valorCentavos : -e.valorCentavos), 0);
+      saldo = Math.round(anterior + fixo - (d > dia ? porDiaVariavel : 0));
+    }
+    dias.push({ dia: d, saldo, real: d <= dia, eventos: doDia });
+    if (!primeiroNegativo && d >= dia && saldo < 0) {
+      const causa = doDia.filter((e) => e.tipo !== "entrada").sort((a, b) => b.valorCentavos - a.valorCentavos)[0] ?? null;
+      primeiroNegativo = { dia: d, causa };
+    }
+  }
+  const livre = saldoHoje + fixasAReceber - fixasAPagar;
+  const diasRestantes = n - dia + 1;
+  return {
+    dias,
+    livre,
+    porDia: livre > 0 ? Math.floor(livre / diasRestantes) : 0,
+    diasRestantes,
+    fixasAPagar,
+    fixasAReceber,
+    saldoFinal: dias[n - 1].saldo,
+    primeiroNegativo,
+  };
+}
+
+/** Tudo junto para o mês corrente: ritmo → previsão → projeção dia a dia (usado na tela inicial e no assistente). */
+export function projecaoDoMesAtual(todas: Movimento[], recorrencias: RecorrenciaBase[], hoje: string, modo: ModoCartao) {
+  const mes = hoje.slice(0, 7);
+  const { inicio, fim } = limitesDoMes(mes);
+  const doMes = filtrarPeriodo(todas, inicio, fim);
+  const anteriores = [1, 2, 3].map((n) => {
+    const m = deslocarMes(mes, -n);
+    const l = limitesDoMes(m);
+    return { mes: m, movs: filtrarPeriodo(todas, l.inicio, l.fim) };
+  });
+  const ritmo = ritmoDoMes(doMes, mes, anteriores, hoje, modo);
+  const saldo = calcularResumo(doMes, modo).saldo;
+  const previsao = previsaoDoMes(ritmo, mes, saldo);
+  const dia = Number(hoje.slice(8));
+  const saldoAteDia = Array.from(
+    { length: dia },
+    (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
+  );
+  const projecao = projetarMes({ mes, hoje, saldoAteDia, gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0, recorrencias });
+  return { ritmo, previsao, projecao };
+}

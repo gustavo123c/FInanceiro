@@ -1,8 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lightbulb } from "lucide-react";
-import { exigirUsuario, transacoesDoPeriodo } from "@/lib/dados";
+import { Lightbulb, Sparkles } from "lucide-react";
+import { exigirUsuario, listarRecorrencias, transacoesDoPeriodo } from "@/lib/dados";
+import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
+import { BotaoPerguntar } from "@/components/app/Assistente";
+import { CartaoAssinaturas } from "@/components/inicio/Detetive";
 import { calcularResumo, filtrarPeriodo, totaisPorPessoa } from "@/lib/financas/calculos";
 import { compararCategorias, gastoPorDia, gerarInsights, resumoPorMes, taxaDeEconomia } from "@/lib/financas/analise";
 import { hojeISO } from "@/lib/financas/datas";
@@ -47,7 +50,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const mesesBarras =
     atual.meses.length >= 6 ? atual.meses.slice(-12) : Array.from({ length: 6 }, (_, i) => deslocarMes(atual.meses[atual.meses.length - 1], i - 5));
   const inicioBusca = [anterior.inicio, `${mesesBarras[0]}-01`].sort()[0];
-  const todas = (await transacoesDoPeriodo(supabase, inicioBusca, atual.fim)).filter((t) => t.status !== "cancelado");
+  // O detetive olha sempre os últimos 6 meses até hoje, qualquer que seja o período escolhido.
+  const inicioDetetive = `${deslocarMes(hoje.slice(0, 7), -6)}-01`;
+  const [comCanceladas, recorrencias] = await Promise.all([
+    transacoesDoPeriodo(supabase, [inicioBusca, inicioDetetive].sort()[0], [atual.fim, hoje].sort()[1]),
+    listarRecorrencias(supabase),
+  ]);
+  const todas = comCanceladas.filter((t) => t.status !== "cancelado");
+  const detetive = detetiveDeAssinaturas(todas, recorrencias, hoje);
   const doAtual = filtrarPeriodo(todas, atual.inicio, atual.fim) as TransacaoVista[];
   const doAnterior = filtrarPeriodo(todas, anterior.inicio, anterior.fim) as TransacaoVista[];
 
@@ -94,7 +104,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
             {empresa.nome} · {tituloPeriodo}
           </p>
         </div>
-        <BotaoImprimir />
+        <div className="nao-imprimir flex gap-2">
+          <Link href={`/retrospectiva${typeof sp.mes === "string" ? `?mes=${sp.mes}` : ""}`} className="btn btn-secundario">
+            <Sparkles className="text-marca size-4" aria-hidden /> Retrospectiva
+          </Link>
+          <BotaoPerguntar />
+          <BotaoImprimir />
+        </div>
         <nav aria-label="Período" className="nao-imprimir trilho -mx-4 flex w-full gap-1.5 overflow-x-auto px-4 md:mx-0 md:gap-1 md:px-0">
           {PERIODOS.map((p) => (
             <Link
@@ -170,6 +186,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       <section className="card p-5">
         <GraficoMensal meses={mensal} />
       </section>
+
+      <CartaoAssinaturas d={detetive} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section aria-labelledby="titulo-cats" className="card min-w-0 p-5 lg:col-span-7">

@@ -17,8 +17,10 @@ export interface ContextoApp {
   podeEditar: boolean;
   membro: (id: string | null | undefined) => Membro | null;
   abrirCompartilhar: () => void;
+  /** Assistente "Pergunte" */
+  abrirAssistente: () => void;
   toast: (t: AvisoToast) => void;
-  abrirAdicionar: (opcoes?: { tipo?: TipoMovimento }) => void;
+  abrirAdicionar: (opcoes?: { tipo?: TipoMovimento; voz?: boolean }) => void;
   abrirEdicao: (t: TransacaoVista) => void;
   destacado: string | null;
   destacar: (id: string) => void;

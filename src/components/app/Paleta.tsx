@@ -10,6 +10,8 @@ import {
   EyeOff,
   FileSpreadsheet,
   Home,
+  Mic,
+  Sparkles,
   List,
   PiggyBank,
   Search,
@@ -36,7 +38,7 @@ interface Comando {
 
 export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
   const router = useRouter();
-  const { abrirAdicionar } = useApp();
+  const { abrirAdicionar, abrirAssistente } = useApp();
   const { link } = useMes();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
@@ -81,6 +83,9 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
         executar: () => abrirAdicionar({ tipo: "transferencia" }),
       },
       { id: "invest", rotulo: "Adicionar investimento", grupo: "Ações", Icone: PiggyBank, executar: () => abrirAdicionar({ tipo: "investimento" }) },
+      { id: "falar", rotulo: "Falar um lançamento", grupo: "Ações", Icone: Mic, executar: () => abrirAdicionar({ tipo: "saida", voz: true }) },
+      { id: "perguntar", rotulo: "Perguntar sobre meus gastos", grupo: "Ações", Icone: Sparkles, executar: () => abrirAssistente() },
+      { id: "retro", rotulo: "Ver retrospectiva do mês", grupo: "Páginas", Icone: Sparkles, executar: () => router.push("/retrospectiva") },
       { id: "importar", rotulo: "Importar planilha ou extrato", grupo: "Ações", Icone: FileSpreadsheet, executar: () => router.push("/adicionar/planilha") },
       { id: "privado", rotulo: "Esconder ou mostrar valores", grupo: "Ações", Icone: EyeOff, tecla: "⇧H", executar: () => alternarPrivado() },
       { id: "inicio", rotulo: "Ir para Início", grupo: "Páginas", Icone: Home, executar: ir("/") },
@@ -88,7 +93,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
       { id: "resumo", rotulo: "Ir para Resumo", grupo: "Páginas", Icone: BarChart3, executar: ir("/resumo") },
       { id: "ajustes", rotulo: "Ir para Ajustes", grupo: "Páginas", Icone: Settings, executar: () => router.push("/ajustes") },
     ];
-  }, [router, link, abrirAdicionar]);
+  }, [router, link, abrirAdicionar, abrirAssistente]);
 
   const termo = normalizar(q);
   const filtrados = termo ? comandos.filter((c) => normalizar(c.rotulo).includes(termo)) : comandos;
