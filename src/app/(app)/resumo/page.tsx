@@ -210,7 +210,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
                           </span>
                         </div>
                         <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
-                          <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
+                          <div className="barra-cresce h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
                         </div>
                       </Link>
                     </li>

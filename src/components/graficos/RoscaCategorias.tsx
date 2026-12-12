@@ -46,7 +46,7 @@ export function RoscaCategorias({ itens, total }: { itens: FatiaCategoria[]; tot
   return (
     <div className="flex justify-center" onPointerLeave={() => setAtiva(null)}>
       <div className="relative size-[188px] md:size-[200px]">
-        <svg viewBox="0 0 100 100" className="size-full -rotate-90" role="img" aria-label={`Gastos por categoria: ${descricao}.`}>
+        <svg viewBox="0 0 100 100" className="rosca-gira size-full -rotate-90" role="img" aria-label={`Gastos por categoria: ${descricao}.`}>
           <circle cx="50" cy="50" r={RAIO} fill="none" stroke="var(--superficie-2)" strokeWidth={ESPESSURA} />
           {arcos.map((a, i) => (
             <circle

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 /**
@@ -26,12 +26,31 @@ export function Folha({
   semCabecalho?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Ao fechar, o conteúdo fica na tela durante a animação de saída e só depois o dialog fecha.
+  const [fechando, setFechando] = useState(false);
+  const [anterior, setAnterior] = useState(aberta);
+  if (anterior !== aberta) {
+    setAnterior(aberta);
+    setFechando(!aberta);
+  }
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (aberta && !d.open) d.showModal();
-    if (!aberta && d.open) d.close();
+    if (aberta) {
+      d.removeAttribute("data-fechando");
+      if (!d.open) d.showModal();
+      return;
+    }
+    if (!d.open) return;
+    d.setAttribute("data-fechando", "");
+    // Com "reduzir movimento" a saída é só um esmaecer (ver globals.css), com a mesma duração.
+    const t = setTimeout(() => {
+      d.close();
+      d.removeAttribute("data-fechando");
+      setFechando(false);
+    }, 190);
+    return () => clearTimeout(t);
   }, [aberta]);
 
   return (
@@ -47,7 +66,7 @@ export function Folha({
         if (e.target === ref.current) onFechar(); // clique fora
       }}
     >
-      {aberta && (
+      {(aberta || fechando) && (
         <>
           {!semCabecalho && (
             <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-2 md:px-6 md:pt-5">

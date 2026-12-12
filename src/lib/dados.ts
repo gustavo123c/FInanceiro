@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { usuarioAtual } from "@/lib/supabase/server";
 import type { FormaPagamento, ModoCartao, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
@@ -84,27 +85,30 @@ function paraVista(l: LinhaTransacao): TransacaoVista {
 }
 
 /** Exige login e devolve o cliente + perfil. Manda para /entrar se não estiver logado. */
-export async function exigirUsuario() {
+/**
+ * Sessão + perfil + empresa atual + papel. Memorizado por requisição (cache): o layout e a página
+ * pedem os mesmos dados e só uma ida ao banco acontece. Perfil e empresa vêm numa consulta só,
+ * em paralelo com o papel.
+ */
+export const exigirUsuario = cache(async () => {
   const u = await usuarioAtual();
   if (!u) redirect("/entrar");
-  const { data: perfil } = await u.supabase
-    .from("usuarios")
-    .select("id, nome, modo_cartao, apagar_originais, onboarding_ok, cartao_dia_fechamento, cartao_dia_vencimento, empresa_atual_id")
-    .eq("id", u.id)
-    .single<Perfil>();
-  if (!perfil) redirect("/entrar");
-  // Empresa atual e papel (o RLS já garante que só volta a empresa de que ele é membro).
-  const [{ data: empresa }, { data: papel }] = await Promise.all([
+  const [{ data: linha }, { data: papel }] = await Promise.all([
     u.supabase
-      .from("empresas")
-      .select("id, nome, documento, logo_url, moeda, plano_id, assinatura_status")
-      .eq("id", perfil.empresa_atual_id ?? "00000000-0000-0000-0000-000000000000")
-      .maybeSingle<Empresa>(),
+      .from("usuarios")
+      .select(
+        "id, nome, modo_cartao, apagar_originais, onboarding_ok, cartao_dia_fechamento, cartao_dia_vencimento, empresa_atual_id, empresa:empresas!usuarios_empresa_atual_id_fkey(id, nome, documento, logo_url, moeda, plano_id, assinatura_status)",
+      )
+      .eq("id", u.id)
+      .single<Perfil & { empresa: Empresa | null }>(),
     u.supabase.rpc("papel_atual"),
   ]);
+  if (!linha) redirect("/entrar");
+  // O RLS já garante que só volta a empresa de que ele é membro.
+  const { empresa, ...perfil } = linha;
   if (!empresa || !papel) redirect("/entrar?erro=empresa");
-  return { ...u, perfil, empresa, papel: papel as Papel };
-}
+  return { ...u, perfil: perfil as Perfil, empresa, papel: papel as Papel };
+});
 
 export type Cliente = Awaited<ReturnType<typeof exigirUsuario>>["supabase"];
 

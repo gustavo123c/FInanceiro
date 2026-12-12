@@ -42,6 +42,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
     // Topo arredondado, base reta no zero
     return (
       <path
+        className="barra-sobe"
         d={`M${x},${zero} V${zero - altBarra + r} Q${x},${zero - altBarra} ${x + r},${zero - altBarra} H${x + barra - r} Q${x + barra},${zero - altBarra} ${x + barra},${zero - altBarra + r} V${zero} Z`}
         fill={cor}
       />
@@ -77,7 +78,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
               </text>
             </g>
           ))}
-          <path d={linhaSaldo} fill="none" stroke={COR.saldo} strokeWidth={2} strokeLinejoin="round" />
+          <path className="linha-desenha" pathLength={1} d={linhaSaldo} fill="none" stroke={COR.saldo} strokeWidth={2} strokeLinejoin="round" />
           {meses.map((x, i) => (
             <circle key={x.mes} cx={cx(i)} cy={y(x.saldo)} r={hover === i ? 5 : 4} fill={COR.saldo} stroke="var(--superficie)" strokeWidth={2} />
           ))}

@@ -28,7 +28,9 @@ export function useMes() {
     if (novo === atualDeHoje) p.delete("mes");
     else p.set("mes", novo);
     const q = p.toString();
-    router.push(`${caminho}${q ? `?${q}` : ""}`, { scroll: false });
+    const alvo = `${caminho}${q ? `?${q}` : ""}`;
+    window.dispatchEvent(new CustomEvent("navegar", { detail: alvo }));
+    router.push(alvo, { scroll: false });
   }
 
   return {

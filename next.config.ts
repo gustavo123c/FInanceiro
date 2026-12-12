@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Voltar para uma tela aberta há pouco é instantâneo; salvar algo (server action) invalida e recarrega.
+    staleTimes: { dynamic: 30 },
+  },
   turbopack: {
     rules: {
       "*.css": {

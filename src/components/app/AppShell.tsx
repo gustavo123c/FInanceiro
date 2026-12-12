@@ -15,6 +15,7 @@ import { AjudaAtalhos, Paleta } from "./Paleta";
 import { useMes } from "./navegacao";
 import { BarraTopo, Lateral } from "./Lateral";
 import { ModalCompartilhar } from "./ModalCompartilhar";
+import { NavegacaoFluida } from "./NavegacaoFluida";
 
 const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
@@ -125,27 +126,29 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
 
   return (
     <Contexto.Provider value={ctx}>
-      <a
-        href="#conteudo"
-        className="focus:bg-superficie sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:px-3 focus:py-2"
-      >
-        Pular para o conteúdo
-      </a>
-      <Lateral onAtalhos={() => setAjuda(true)} contagens={dados.contagens} />
-      <div className="area-principal lg:pl-[248px]">
-        <Header onBuscar={() => setPaleta(true)} onAtalhos={() => setAjuda(true)} />
-        <BarraTopo onBuscar={() => setPaleta(true)} />
-        <main id="conteudo" className="container-app pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pt-8 lg:px-8 lg:pb-16">
-          {children}
-        </main>
-      </div>
-      <BarraInferior />
-      <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />
-      <ModalAdicionar aberta={adicionar.aberta} tipoInicial={adicionar.tipo} onFechar={() => setAdicionar((a) => ({ ...a, aberta: false }))} />
-      <PainelEdicao transacao={edicao} onFechar={() => setEdicao(null)} />
-      <Paleta aberta={paleta} onFechar={() => setPaleta(false)} />
-      <AjudaAtalhos aberta={ajuda} onFechar={() => setAjuda(false)} />
-      <Toasts lista={toasts} remover={removerToast} />
+      <NavegacaoFluida>
+        <a
+          href="#conteudo"
+          className="focus:bg-superficie sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:px-3 focus:py-2"
+        >
+          Pular para o conteúdo
+        </a>
+        <Lateral onAtalhos={() => setAjuda(true)} contagens={dados.contagens} />
+        <div className="area-principal lg:pl-[248px]">
+          <Header onBuscar={() => setPaleta(true)} onAtalhos={() => setAjuda(true)} />
+          <BarraTopo onBuscar={() => setPaleta(true)} />
+          <main id="conteudo" className="container-app pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pt-8 lg:px-8 lg:pb-16">
+            {children}
+          </main>
+        </div>
+        <BarraInferior />
+        <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />
+        <ModalAdicionar aberta={adicionar.aberta} tipoInicial={adicionar.tipo} onFechar={() => setAdicionar((a) => ({ ...a, aberta: false }))} />
+        <PainelEdicao transacao={edicao} onFechar={() => setEdicao(null)} />
+        <Paleta aberta={paleta} onFechar={() => setPaleta(false)} />
+        <AjudaAtalhos aberta={ajuda} onFechar={() => setAjuda(false)} />
+        <Toasts lista={toasts} remover={removerToast} />
+      </NavegacaoFluida>
     </Contexto.Provider>
   );
 }

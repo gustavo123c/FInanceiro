@@ -8,6 +8,7 @@ import { sair } from "@/app/acoes";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
 import { PAGINAS, estaAtivo, useMes } from "./navegacao";
+import { useDestino } from "./NavegacaoFluida";
 import { useApp } from "./contexto";
 import { SimboloSaldo } from "@/components/ui/Marca";
 
@@ -247,14 +248,19 @@ export function BarraInferior() {
 }
 
 function Aba({ p, caminho, href }: { p: (typeof PAGINAS)[number]; caminho: string; href: string }) {
-  const ativo = estaAtivo(caminho, p.href);
+  // Acende na hora do toque, antes de a próxima tela chegar.
+  const destino = useDestino();
+  const ativo = estaAtivo(destino ? destino.split("?")[0] : caminho, p.href);
   return (
     <Link
       href={href}
       aria-current={ativo ? "page" : undefined}
       className={`group flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
     >
-      <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-active:scale-95 ${ativo ? "bg-marca-suave" : ""}`}>
+      <span
+        className={`aba-pilula grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-active:scale-90 ${ativo ? "bg-marca-suave" : ""}`}
+        data-ativa={ativo}
+      >
         <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
       </span>
       {p.rotulo}

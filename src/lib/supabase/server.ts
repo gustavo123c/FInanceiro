@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { io } from "next/cache";
+import { cache } from "react";
 
 export async function criarClienteServidor() {
   const cookieStore = await cookies();
@@ -20,10 +21,10 @@ export async function criarClienteServidor() {
 }
 
 /** Id do usuário logado (verificado pelo JWT) ou null. */
-export async function usuarioAtual() {
+export const usuarioAtual = cache(async function usuarioAtual() {
   await io(); // a partir daqui roda a cada requisição (relógio, sessão)
   const supabase = await criarClienteServidor();
   const { data } = await supabase.auth.getClaims();
   const sub = data?.claims?.sub;
   return sub ? { supabase, id: sub as string, email: (data!.claims.email as string | undefined) ?? null } : null;
-}
+});

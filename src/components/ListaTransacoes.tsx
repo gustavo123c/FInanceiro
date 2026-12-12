@@ -359,7 +359,7 @@ export function ListaTransacoes({
               <h3 className="text-texto-2 text-[13px] font-semibold">{rotuloDiaLongo(g.dia, hoje)}</h3>
               {g.dia ? <ValorLiquido centavos={liquido} className="text-[12px]" /> : <span className="text-texto-3 text-[12px]">fora dos totais</span>}
             </header>
-            <ul>
+            <ul className="lista-entra">
               {g.itens.map((t) => (
                 <Linha
                   key={t.id}

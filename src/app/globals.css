@@ -112,6 +112,7 @@
   --radius-card: 12px;
   --radius-modal: 16px;
   --ease-suave: cubic-bezier(0.2, 0, 0, 1);
+  --ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
@@ -451,13 +452,213 @@ body {
     animation: aparecer 180ms var(--ease-suave);
   }
 
+  /* ---------------------------------------------------------------- movimento
+     Curvas: saída rápida e pouso suave (--ease-saida); entradas em cascata. */
+  @keyframes subir {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes descer-sair {
+    to {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  @keyframes sumir {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes zoom-sair {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes sair-direita {
+    to {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes crescer-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes crescer-y {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes desenhar {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes girar-entrar {
+    from {
+      opacity: 0;
+      transform: rotate(-150deg) scale(0.85);
+    }
+  }
+  @keyframes pilula {
+    from {
+      transform: scaleX(0.4);
+      opacity: 0;
+    }
+  }
+
+  /* Tela nova: cada bloco sobe em cascata (só os primeiros, para não atrasar o resto). */
+  #conteudo > * > * {
+    animation: subir 420ms var(--ease-saida) backwards;
+  }
+  #conteudo > * > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  #conteudo > * > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  #conteudo > * > :nth-child(4) {
+    animation-delay: 150ms;
+  }
+  #conteudo > * > :nth-child(5) {
+    animation-delay: 200ms;
+  }
+  #conteudo > * > :nth-child(n + 6) {
+    animation-delay: 240ms;
+  }
+  /* Colunas com display: contents (Início no celular): anima os blocos de dentro */
+  #conteudo > * > [class*="contents"] > * {
+    animation: subir 420ms var(--ease-saida) 80ms backwards;
+  }
+
+  /* Linhas da lista entram em cascata */
+  .lista-entra > li {
+    animation: subir 360ms var(--ease-saida) backwards;
+  }
+  .lista-entra > li:nth-child(2) {
+    animation-delay: 30ms;
+  }
+  .lista-entra > li:nth-child(3) {
+    animation-delay: 60ms;
+  }
+  .lista-entra > li:nth-child(4) {
+    animation-delay: 90ms;
+  }
+  .lista-entra > li:nth-child(5) {
+    animation-delay: 120ms;
+  }
+  .lista-entra > li:nth-child(n + 6) {
+    animation-delay: 150ms;
+  }
+
+  /* Gráficos e barras crescem ao aparecer */
+  .barra-cresce {
+    transform-origin: left center;
+    animation: crescer-x 700ms var(--ease-saida) 200ms backwards;
+  }
+  .barra-sobe {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: crescer-y 600ms var(--ease-saida) 150ms backwards;
+  }
+  .linha-desenha {
+    stroke-dasharray: 1;
+    animation: desenhar 900ms var(--ease-suave) 350ms backwards;
+  }
+  .rosca-gira {
+    animation: girar-entrar 700ms var(--ease-saida) 150ms backwards;
+  }
+
+  /* Barra inferior: a pílula da aba ativa "abre" */
+  .aba-pilula[data-ativa="true"] {
+    animation: pilula 260ms var(--ease-saida);
+  }
+
+  /* Navegando: barra de progresso no topo e a tela atual esmaece (só se demorar) */
+  .barra-progresso {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 70;
+    height: 3px;
+    background: var(--marca);
+    box-shadow: 0 0 10px var(--marca);
+    transform: scaleX(0);
+    transform-origin: left;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .barra-progresso[data-estado="indo"] {
+    opacity: 1;
+    transform: scaleX(0.85);
+    transition:
+      transform 2.4s cubic-bezier(0.1, 0.7, 0.2, 1),
+      opacity 120ms linear;
+  }
+  .barra-progresso[data-estado="fim"] {
+    opacity: 0;
+    transform: scaleX(1);
+    transition:
+      transform 200ms var(--ease-suave),
+      opacity 250ms linear 150ms;
+  }
+  #conteudo {
+    transition: opacity 200ms var(--ease-suave);
+  }
+  html[data-navegando] #conteudo {
+    opacity: 0.55;
+    transition-delay: 120ms;
+  }
+
+  /* Janelas também animam ao fechar (ver Folha.tsx) */
+  dialog.folha[data-fechando] {
+    animation: descer-sair 200ms var(--ease-suave) forwards;
+  }
+  dialog.folha[data-fechando]::backdrop {
+    animation: sumir 200ms var(--ease-suave) forwards;
+  }
+  @media (min-width: 768px) {
+    dialog.folha-centro[data-fechando],
+    dialog.folha-topo[data-fechando] {
+      animation: zoom-sair 160ms var(--ease-suave) forwards;
+    }
+    dialog.folha-lado[data-fechando] {
+      animation: sair-direita 200ms var(--ease-suave) forwards;
+    }
+  }
+
+  /* "Reduzir movimento" ligado no aparelho: nada desliza, gira ou cresce; as coisas só esmaecem.
+     (Antes tudo era desligado e o site ficava parado demais.) */
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+    #conteudo > * > *,
+    #conteudo > * > [class*="contents"] > *,
+    .lista-entra > li,
+    .anim-baixo,
+    .anim-direita,
+    .rosca-gira,
+    .menu,
+    dialog.folha[open] {
+      animation-name: aparecer !important;
+      animation-duration: 200ms !important;
+    }
+    dialog.folha[data-fechando] {
+      animation-name: sumir !important;
+    }
+    .barra-cresce,
+    .barra-sobe,
+    .linha-desenha,
+    .aba-pilula[data-ativa="true"],
+    .esqueleto {
+      animation: none !important;
+    }
+    .toque:active {
+      transform: none;
     }
   }
 

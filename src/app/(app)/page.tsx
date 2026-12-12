@@ -257,7 +257,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
                 aria-label={segmentos.map((s) => `${s.rotulo} ${pct(s.fracao)}`).join(", ")}
               >
                 {segmentos.map((s) => (
-                  <span key={s.rotulo} className="h-full" style={{ width: `${s.fracao * 100}%`, background: s.cor }} />
+                  <span key={s.rotulo} className="barra-cresce h-full" style={{ width: `${s.fracao * 100}%`, background: s.cor }} />
                 ))}
               </div>
               <ul className="text-texto-2 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
@@ -331,7 +331,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
                         <ChevronRight className="text-texto-3 size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                       </div>
                       <div className="bg-superficie-2 mt-1.5 mr-14 ml-4 h-1.5 rounded-full">
-                        <div className="h-full rounded-full" style={{ width: `${Math.max(2, f * 100)}%`, background: cor }} />
+                        <div className="barra-cresce h-full rounded-full" style={{ width: `${Math.max(2, f * 100)}%`, background: cor }} />
                       </div>
                     </Link>
                   </li>
