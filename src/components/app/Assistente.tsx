@@ -10,6 +10,7 @@ import { useApp } from "./contexto";
 const SUGESTOES = [
   "Quanto posso gastar por dia?",
   "Quanto gastei com Uber este mês?",
+  "Quanto gastei nos últimos 5 dias?",
   "Em que posso cortar?",
   "Quem me deve?",
   "Quanto sobrou no mês passado?",
@@ -26,6 +27,8 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
   const { toast } = useApp();
   const [texto, setTexto] = useState("");
   const [conversa, setConversa] = useState<Troca[]>([]);
+  // Última pergunta entendida: dá sentido a continuações como "e nos últimos 5 dias?"
+  const anterior = useRef<string | undefined>(undefined);
   const [pensando, iniciar] = useTransition();
   const fim = useRef<HTMLDivElement>(null);
   const voz = useVoz(
@@ -41,7 +44,8 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
     iniciar(async () => {
       let resposta: RespostaAssistente;
       try {
-        resposta = await perguntar(pergunta);
+        resposta = await perguntar(pergunta, anterior.current);
+        if (resposta.entendida) anterior.current = resposta.entendida;
       } catch {
         resposta = { texto: "Não consegui buscar seus números agora. Tente de novo.", fonte: "nenhuma" };
       }

@@ -32,7 +32,7 @@ describe("assistente", () => {
     expect(periodoDaPergunta("ultimos 3 meses", HOJE)).toMatchObject({ inicio: "2026-10-01", fim: HOJE });
   });
   it("quanto gastei com uber (palavra da descrição)", () => {
-    expect(responderLocal("Quanto gastei com Uber este mês?", d)?.texto).toBe("Você gastou R$ 65,00 com uber este mês, em 2 vezes.");
+    expect(responderLocal("Quanto gastei com Uber este mês?", d)?.texto).toBe("Você gastou R$ 65,00 com Uber este mês, em 2 vezes.");
   });
   it("por categoria, nos últimos meses", () => {
     expect(responderLocal("quanto gastei com alimentação nos últimos 2 meses", d)?.texto).toContain("R$ 340,00");
@@ -48,5 +48,34 @@ describe("assistente", () => {
   });
   it("não entende → null (vai para a IA)", () => {
     expect(responderLocal("me conta uma piada", d)).toBeNull();
+  });
+});
+
+describe("assistente: dias, continuações e nomes", () => {
+  it("últimos N dias e semanas", () => {
+    expect(periodoDaPergunta("quanto gastei nos ultimos 5 dias", HOJE)).toMatchObject({ inicio: "2026-12-08", fim: HOJE, rotulo: "nos últimos 5 dias" });
+    expect(periodoDaPergunta("gastos dos ultimos cinco dias", HOJE).inicio).toBe("2026-12-08");
+    expect(periodoDaPergunta("ultimas 2 semanas", HOJE).inicio).toBe("2026-11-29");
+    expect(periodoDaPergunta("semana passada", HOJE)).toMatchObject({ inicio: "2026-11-29", fim: "2026-12-05" });
+  });
+  it("mostra o nome com acento", () => {
+    expect(responderLocal("quanto gastei em alimentacao", d)?.texto).toBe("Você gastou R$ 240,00 com Alimentação este mês, em 2 vezes.");
+    expect(responderLocal("quanto gastei com uber", d)?.texto).toContain("com Uber este mês");
+  });
+  it("entende continuação com novo período", () => {
+    const r1 = responderLocal("quanto eu gastei em alimentação nos ultimos 5 dias", d)!;
+    expect(r1.texto).toBe("Você gastou R$ 200,00 com Alimentação nos últimos 5 dias, em 1 vez.");
+    const r2 = responderLocal("mas quantos nos ultimos 10 dias?", d, r1.entendida)!;
+    expect(r2.texto).toBe("Você gastou R$ 240,00 com Alimentação nos últimos 10 dias, em 2 vezes.");
+    const r3 = responderLocal("e no mês passado?", d, r2.entendida)!;
+    expect(r3.texto).toBe("Você gastou R$ 100,00 com Alimentação em novembro, em 1 vez.");
+  });
+  it("entende continuação com novo assunto", () => {
+    const r1 = responderLocal("quanto gastei com mercado mês passado", d)!;
+    const r2 = responderLocal("e com uber?", d, r1.entendida)!;
+    expect(r2.texto).toBe("Você gastou R$ 30,00 com Uber em novembro, em 1 vez.");
+  });
+  it("sem pergunta anterior, continuação não é respondida", () => {
+    expect(responderLocal("e nos ultimos 5 dias?", d)).toBeNull();
   });
 });

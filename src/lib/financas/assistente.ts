@@ -3,7 +3,7 @@
 import type { ModoCartao, Movimento } from "./tipos";
 import { calcularResumo, contaComoSaida, filtrarPeriodo, maioresGastos } from "./calculos";
 import { formatarBRL } from "./dinheiro";
-import { somarDias } from "./datas";
+import { diaDaSemana, somarDias } from "./datas";
 import { MESES, deslocarMes, limitesDoMes, nomeMes } from "./periodo";
 import { normalizar } from "./texto";
 import { detetiveDeAssinaturas, type RecorrenciaSimples } from "./assinaturas";
@@ -30,7 +30,53 @@ export interface DadosAssistente {
   modo: ModoCartao;
 }
 
-/** "este mês" (padrão), "mês passado", "em novembro", "últimos 3 meses", "este ano", "esta semana", "hoje", "ontem". */
+const NUMEROS: Record<string, number> = {
+  um: 1,
+  uma: 1,
+  dois: 2,
+  duas: 2,
+  tres: 3,
+  quatro: 4,
+  cinco: 5,
+  seis: 6,
+  sete: 7,
+  oito: 8,
+  nove: 9,
+  dez: 10,
+  doze: 12,
+  quinze: 15,
+  vinte: 20,
+  trinta: 30,
+  sessenta: 60,
+  noventa: 90,
+};
+const NUM = `(\\d+|${Object.keys(NUMEROS).join("|")})`;
+const numero = (s: string) => NUMEROS[s] ?? Number(s);
+const RE_ULTIMOS = new RegExp(`\\b(?:ultim[oa]s?|nos|nas|ha|faz)?\\s*${NUM}\\s+(dias?|semanas?|mes|meses)\\b`);
+
+/** Trechos que dizem o período, para trocar o período de uma pergunta anterior pelo da nova. */
+const RE_PERIODO = new RegExp(
+  [
+    `\\b(?:n?[oa]s?\\s+)?(?:ultim[oa]s?\\s+)?${NUM}\\s+(?:dias?|semanas?|mes|meses)(?:\\s+atras)?\\b`,
+    "\\b(?:n?[oa]s?\\s+)?ultim[oa]s?\\s+(?:dias|semanas|meses)\\b",
+    "\\b(?:n?est[ae]|ness[ae]|ess[ae]|n?[oa])?\\s*(?:semana|mes|ano)(?:\\s+(?:passad[oa]|anterior|todo|atual))?\\b",
+    "\\b(?:no\\s+)?ultimo\\s+mes\\b",
+    "\\b(?:hoje|ontem)\\b",
+    `\\b(?:em|de|no mes de)?\\s*(?:${MESES.map(normalizar).join("|")})\\b`,
+  ].join("|"),
+  "g",
+);
+
+export function temPeriodo(p: string): boolean {
+  RE_PERIODO.lastIndex = 0;
+  return RE_PERIODO.test(p);
+}
+
+export function removerPeriodo(p: string): string {
+  return p.replace(RE_PERIODO, " ").replace(/\s+/g, " ").trim();
+}
+
+/** "este mês" (padrão), "mês passado", "em novembro", "últimos 3 meses", "últimos 5 dias", "semana passada", "este ano", "hoje", "ontem". */
 export function periodoDaPergunta(p: string, hoje: string): Periodo {
   const mesAtual = hoje.slice(0, 7);
   if (/\bhoje\b/.test(p)) return { inicio: hoje, fim: hoje, rotulo: "hoje" };
@@ -38,13 +84,22 @@ export function periodoDaPergunta(p: string, hoje: string): Periodo {
     const o = somarDias(hoje, -1);
     return { inicio: o, fim: o, rotulo: "ontem" };
   }
-  if (/\b(semana|7 dias|sete dias)\b/.test(p)) return { inicio: somarDias(hoje, -6), fim: hoje, rotulo: "nos últimos 7 dias" };
-  const ultimos = p.match(/\bultimos?\s+(\d+|dois|tres|quatro|cinco|seis|doze)\s+mes(es)?\b/);
+  const ultimos = p.match(RE_ULTIMOS);
   if (ultimos) {
-    const n = { dois: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, doze: 12 }[ultimos[1]] ?? Number(ultimos[1]);
-    const ini = deslocarMes(mesAtual, -(Math.max(1, Math.min(24, n)) - 1));
-    return { inicio: `${ini}-01`, fim: hoje, rotulo: `nos últimos ${n} meses` };
+    const n = Math.max(1, Math.min(730, numero(ultimos[1])));
+    const unidade = ultimos[2];
+    if (unidade.startsWith("dia")) return { inicio: somarDias(hoje, -(n - 1)), fim: hoje, rotulo: n === 1 ? "hoje" : `nos últimos ${n} dias` };
+    if (unidade.startsWith("semana"))
+      return { inicio: somarDias(hoje, -(7 * n - 1)), fim: hoje, rotulo: n === 1 ? "nos últimos 7 dias" : `nas últimas ${n} semanas` };
+    const ini = deslocarMes(mesAtual, -(Math.min(24, n) - 1));
+    return { inicio: `${ini}-01`, fim: hoje, rotulo: n === 1 ? "este mês" : `nos últimos ${n} meses` };
   }
+  if (/\bsemana (passada|anterior)\b/.test(p)) {
+    const domingo = somarDias(hoje, -diaDaSemana(hoje));
+    return { inicio: somarDias(domingo, -7), fim: somarDias(domingo, -1), rotulo: "na semana passada" };
+  }
+  if (/\b(esta|essa|nesta|nessa) semana\b/.test(p)) return { inicio: somarDias(hoje, -diaDaSemana(hoje)), fim: hoje, rotulo: "nesta semana" };
+  if (/\bsemana\b/.test(p)) return { inicio: somarDias(hoje, -6), fim: hoje, rotulo: "nos últimos 7 dias" };
   if (/\b(mes passado|ultimo mes|mes anterior)\b/.test(p)) {
     const m = deslocarMes(mesAtual, -1);
     return { ...limitesDoMes(m), rotulo: `em ${nomeMes(m).toLowerCase()}` };
@@ -65,15 +120,30 @@ export function periodoDaPergunta(p: string, hoje: string): Periodo {
 const brl = (c: number) => formatarBRL(c);
 
 /** Acha o assunto ("uber", "alimentação", "Zeca") entre categorias, pessoas e descrições conhecidas. */
-function assunto(p: string, movs: Movimento[]): { termo: string; filtro: (m: Movimento) => boolean } | null {
-  const candidatos = new Map<string, (m: Movimento) => boolean>();
+function assunto(p: string, movs: Movimento[]): { termo: string; nome: string; filtro: (m: Movimento) => boolean } | null {
+  // chave sem acento → nome como está nos lançamentos ("alimentacao" → "Alimentação")
+  const candidatos = new Map<string, { nome: string; filtro: (m: Movimento) => boolean }>();
   for (const m of movs) {
-    if (m.categoria) candidatos.set(normalizar(m.categoria), (x) => !!x.categoria && normalizar(x.categoria) === normalizar(m.categoria!));
-    if (m.pessoa) candidatos.set(normalizar(m.pessoa), (x) => !!x.pessoa && normalizar(x.pessoa) === normalizar(m.pessoa!));
+    if (m.categoria) {
+      const c = normalizar(m.categoria);
+      candidatos.set(c, { nome: m.categoria, filtro: (x) => !!x.categoria && normalizar(x.categoria) === c });
+    }
+    if (m.pessoa) {
+      const c = normalizar(m.pessoa);
+      candidatos.set(c, { nome: m.pessoa, filtro: (x) => !!x.pessoa && normalizar(x.pessoa) === c });
+    }
   }
   for (const m of movs) {
-    for (const palavra of normalizar(m.descricao).split(/\s+/)) {
-      if (palavra.length >= 3 && !candidatos.has(palavra)) candidatos.set(palavra, (x) => normalizar(x.descricao).split(/\s+/).includes(palavra));
+    for (const original of m.descricao.split(/\s+/)) {
+      const palavra = normalizar(original).replace(/[^a-z0-9]/g, "");
+      if (palavra.length >= 3 && !candidatos.has(palavra))
+        candidatos.set(palavra, {
+          nome: original.replace(/[^\p{L}\p{N}]/gu, ""),
+          filtro: (x) =>
+            normalizar(x.descricao)
+              .split(/[^a-z0-9]+/)
+              .includes(palavra),
+        });
     }
   }
   const IGNORAR = new Set([
@@ -95,13 +165,28 @@ function assunto(p: string, movs: Movimento[]): { termo: string; filtro: (m: Mov
     "meses",
     "hoje",
     "ontem",
+    "dias",
+    "semanas",
+    "ultimas",
+    "passada",
+    "quantos",
+    "mas",
   ]);
+  // Vale o assunto citado por último (numa continuação, "e com uber?" troca o assunto anterior); empate → o mais longo.
   let melhor: string | null = null;
+  let fimMelhor = -1;
   for (const c of candidatos.keys()) {
     if (IGNORAR.has(c) || c.length < 3) continue;
-    if (new RegExp(`(^|\\s)${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s|$|\\?)`).test(p) && (!melhor || c.length > melhor.length)) melhor = c;
+    const re = new RegExp(`(^|\\s)${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`, "g");
+    let fim = -1;
+    for (const m of p.matchAll(re)) fim = m.index + m[0].length;
+    if (fim < 0) continue;
+    if (fim > fimMelhor || (fim === fimMelhor && melhor && c.length > melhor.length)) {
+      melhor = c;
+      fimMelhor = fim;
+    }
   }
-  if (melhor) return { termo: melhor, filtro: candidatos.get(melhor)! };
+  if (melhor) return { termo: melhor, ...candidatos.get(melhor)! };
   return null;
 }
 
@@ -110,12 +195,30 @@ function termoPedido(p: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-export function responderLocal(pergunta: string, d: DadosAssistente): Resposta | null {
-  const p = normalizar(pergunta)
-    .replace(/[!?.,]+/g, " ")
+const limpar = (t: string) =>
+  normalizar(t)
+    .replace(/[!?.,;:]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+/**
+ * Responde com os próprios números. `anterior` é a pergunta já entendida antes: assim
+ * "e nos últimos 5 dias?" ou "e com uber?" continuam a conversa. `entendida` volta para
+ * ser a `anterior` da próxima pergunta.
+ */
+export function responderLocal(pergunta: string, d: DadosAssistente, anterior?: string): (Resposta & { entendida: string }) | null {
+  const p = limpar(pergunta);
   if (!p) return null;
+  const direta = responder(p, d);
+  if (direta) return { ...direta, entendida: p };
+  const ant = anterior ? limpar(anterior) : "";
+  if (!ant) return null;
+  const combinada = `${temPeriodo(p) ? removerPeriodo(ant) : ant} ${p}`.slice(-400);
+  const r = responder(combinada, d);
+  return r ? { ...r, entendida: combinada } : null;
+}
+
+function responder(p: string, d: DadosAssistente): Resposta | null {
   const per = periodoDaPergunta(p, d.hoje);
   const doPer = filtrarPeriodo(d.movs, per.inicio, per.fim);
   const r = calcularResumo(doPer, d.modo);
@@ -210,7 +313,7 @@ export function responderLocal(pergunta: string, d: DadosAssistente): Resposta |
     );
     if (alvo) {
       const total = doPer.filter((m) => m.tipo === "entrada" && alvo.filtro(m)).reduce((s, m) => s + m.valorCentavos, 0);
-      return { texto: `Você recebeu ${brl(total)} de ${alvo.termo} ${per.rotulo}.` };
+      return { texto: `Você recebeu ${brl(total)} de ${alvo.nome} ${per.rotulo}.` };
     }
     return { texto: `Entraram ${brl(r.entradas)} ${per.rotulo}.` };
   }
@@ -236,10 +339,10 @@ export function responderLocal(pergunta: string, d: DadosAssistente): Resposta |
     if (alvo) {
       const lista = saidas.filter(alvo.filtro);
       const total = lista.reduce((s, m) => s + m.valorCentavos, 0);
-      if (!lista.length) return { texto: `Não encontrei gastos com ${alvo.termo} ${per.rotulo}.` };
-      return { texto: `Você gastou ${brl(total)} com ${alvo.termo} ${per.rotulo}, em ${lista.length} ${lista.length === 1 ? "vez" : "vezes"}.` };
+      if (!lista.length) return { texto: `Não encontrei gastos com ${alvo.nome} ${per.rotulo}.` };
+      return { texto: `Você gastou ${brl(total)} com ${alvo.nome} ${per.rotulo}, em ${lista.length} ${lista.length === 1 ? "vez" : "vezes"}.` };
     }
-    const pedido = termoPedido(p);
+    const pedido = termoPedido(removerPeriodo(p));
     if (pedido && !/^(este|esse|mes|ano|semana)/.test(pedido))
       return { texto: `Não encontrei lançamentos com "${pedido}". Tente pelo nome da categoria ou como aparece na descrição.` };
     return { texto: `Você gastou ${brl(r.saidas)} ${per.rotulo}.`, itens: r.porCategoria.slice(0, 4).map((c) => `${c.categoria}: ${brl(c.total)}`) };

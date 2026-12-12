@@ -11,17 +11,20 @@ export interface RespostaAssistente {
   texto: string;
   itens?: string[];
   fonte: "local" | "ia" | "nenhuma";
+  /** A pergunta como foi entendida (já juntando a anterior); o app manda de volta na próxima. */
+  entendida?: string;
 }
 
 const SUGESTOES = [
   "Quanto posso gastar por dia?",
   "Quanto gastei com Uber este mês?",
+  "Quanto gastei nos últimos 5 dias?",
   "Em que posso cortar?",
   "Quem me deve?",
   "Quanto sobrou no mês passado?",
 ];
 
-export async function perguntar(pergunta: string): Promise<RespostaAssistente> {
+export async function perguntar(pergunta: string, anterior?: string): Promise<RespostaAssistente> {
   const p = pergunta.trim().slice(0, 300);
   if (!p) return { texto: "Escreva ou fale uma pergunta.", fonte: "nenhuma" };
   const { supabase, perfil } = await exigirUsuario();
@@ -41,11 +44,12 @@ export async function perguntar(pergunta: string): Promise<RespostaAssistente> {
     hoje,
     modo,
   };
-  const local = responderLocal(p, d);
+  const ant = anterior?.trim().slice(0, 400) || undefined;
+  const local = responderLocal(p, d, ant);
   if (local) return { ...local, fonte: "local" };
   if (iaDisponivel()) {
-    const ia = await responderComIA(p, contextoParaIA(d), hoje);
-    if (ia) return { texto: ia, fonte: "ia" };
+    const ia = await responderComIA(ant ? `(Pergunta anterior: ${ant})\n${p}` : p, contextoParaIA(d), hoje);
+    if (ia) return { texto: ia, fonte: "ia", entendida: p };
   }
   return {
     texto: iaDisponivel() ? "Não consegui responder agora. Tente perguntar de outro jeito." : "Ainda não sei responder essa. Perguntas que eu entendo:",
