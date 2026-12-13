@@ -108,6 +108,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           <Link href={`/retrospectiva${typeof sp.mes === "string" ? `?mes=${sp.mes}` : ""}`} className="btn btn-secundario">
             <Sparkles className="text-marca size-4" aria-hidden /> Retrospectiva
           </Link>
+          <Link href={`/retrospectiva?ano=${(typeof sp.mes === "string" ? sp.mes : hojeISO()).slice(0, 4)}`} className="btn btn-secundario">
+            <Sparkles className="text-invest size-4" aria-hidden /> Seu ano
+          </Link>
           <BotaoPerguntar />
           <BotaoImprimir />
         </div>

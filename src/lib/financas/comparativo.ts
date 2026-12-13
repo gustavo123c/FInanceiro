@@ -36,3 +36,15 @@ export function rotuloComparacao(c: Comparacao): { texto: string; tom: "acima" |
     };
   return { texto: `${p}% abaixo da média`, tom: "abaixo" };
 }
+
+/**
+ * Gasto bem acima do normal para a categoria? Precisa de histórico (5+ gastos) e de uma diferença que importe:
+ * 2,5× a mediana e pelo menos R$ 30 a mais. Devolve a mediana (o "costuma ser") ou null.
+ */
+export function foraDoNormal(valorCentavos: number, historico: number[]): number | null {
+  if (historico.length < 5) return null;
+  const ord = [...historico].sort((a, b) => a - b);
+  const meio = Math.floor(ord.length / 2);
+  const mediana = ord.length % 2 ? ord[meio] : Math.round((ord[meio - 1] + ord[meio]) / 2);
+  return mediana > 0 && valorCentavos >= mediana * 2.5 && valorCentavos - mediana >= 3000 ? mediana : null;
+}

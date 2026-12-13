@@ -5,6 +5,7 @@ import { exigirUsuario, transacoesDoPeriodo } from "@/lib/dados";
 import { hojeISO } from "@/lib/financas/datas";
 import { deslocarMes, limitesDoMes, nomeMes } from "@/lib/financas/periodo";
 import { montarRetrospectiva } from "@/lib/financas/retrospectiva";
+import { montarRetrospectivaAno } from "@/lib/financas/retrospectiva-ano";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { Stories } from "@/components/retrospectiva/Stories";
 
@@ -19,7 +20,31 @@ function mesDaRetrospectiva(param: unknown, hoje: string) {
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/retrospectiva">["searchParams"] }) {
   const { supabase, perfil } = await exigirUsuario();
   const hoje = hojeISO();
-  const mes = mesDaRetrospectiva((await searchParams).mes, hoje);
+  const sp = await searchParams;
+
+  // ?ano=2026: retrospectiva do ano inteiro (até o mês atual, se for o ano corrente).
+  const ano = typeof sp.ano === "string" && /^\d{4}$/.test(sp.ano) && Number(sp.ano) <= Number(hoje.slice(0, 4)) ? Number(sp.ano) : null;
+  if (ano) {
+    const movs = (await transacoesDoPeriodo(supabase, `${ano}-01-01`, `${ano}-12-31`)).filter((t) => t.status !== "cancelado");
+    const a = montarRetrospectivaAno(movs, ano, hoje.slice(0, 7), perfil.modo_cartao);
+    if (!a)
+      return (
+        <div className="card vazio">
+          <p className="font-medium">Ainda não há lançamentos em {ano}.</p>
+          <Link href="/resumo" className="btn btn-secundario mt-3">
+            Voltar aos relatórios
+          </Link>
+        </div>
+      );
+    return (
+      <>
+        <h1 className="sr-only">Retrospectiva de {ano}</h1>
+        <Stories ano={a} voltar="/resumo" />
+      </>
+    );
+  }
+
+  const mes = mesDaRetrospectiva(sp.mes, hoje);
   const anterior = deslocarMes(mes, -1);
   const todas = (await transacoesDoPeriodo(supabase, limitesDoMes(anterior).inicio, limitesDoMes(mes).fim)).filter((t) => t.status !== "cancelado");
   const r = montarRetrospectiva(

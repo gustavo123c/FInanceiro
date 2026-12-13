@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Pause, Play, Share2, X } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Retrospectiva } from "@/lib/financas/retrospectiva";
+import type { RetrospectivaAno } from "@/lib/financas/retrospectiva-ano";
+import { mesCurto, nomeMes as nomeDoMes } from "@/lib/financas/periodo";
 import { useApp } from "@/components/app/contexto";
 
 const DURACAO = 5500;
@@ -140,6 +142,158 @@ function montarTelas(r: Retrospectiva, nomeMes: string): Tela[] {
   return telas;
 }
 
+const MEDALHAS = ["🥇", "🥈", "🥉"];
+
+/** Retrospectiva do ano: mesmas telas animadas, com os destaques de janeiro a dezembro. */
+function montarTelasAno(a: RetrospectivaAno): Tela[] {
+  const maxGasto = Math.max(1, ...a.meses.map((m) => m.gastos));
+  const telas: Tela[] = [
+    {
+      fundo: "linear-gradient(160deg,#3654e0,#b18cff 55%,#140f2e)",
+      conteudo: (
+        <>
+          <Rotulo>Retrospectiva do ano</Rotulo>
+          <p className="story-item text-[56px] leading-none font-semibold sm:text-[72px]">Seu {a.ano}</p>
+          <Texto>
+            {a.lancamentos} {a.lancamentos === 1 ? "lançamento" : "lançamentos"} em {a.meses.filter((m) => m.temDados).length}{" "}
+            {a.meses.filter((m) => m.temDados).length === 1 ? "mês" : "meses"}. Vamos ver como foi?
+          </Texto>
+        </>
+      ),
+    },
+    {
+      fundo: "linear-gradient(160deg,#0f5132,#1f9d63 60%,#0b1f16)",
+      conteudo: (
+        <>
+          <Rotulo>Entrou no ano</Rotulo>
+          <Grande>{formatarBRL(a.entradas)}</Grande>
+          <Rotulo>Saiu</Rotulo>
+          <Grande>{formatarBRL(a.gastos)}</Grande>
+          <Texto>
+            {a.saldo >= 0 ? (
+              <>
+                Sobrou <b>{formatarBRL(a.saldo)}</b>
+                {a.taxaEconomia !== null ? `: ${pct(a.taxaEconomia)} de tudo o que entrou.` : "."}
+              </>
+            ) : (
+              <>
+                Faltou <b>{formatarBRL(-a.saldo)}</b> no ano: saiu mais do que entrou.
+              </>
+            )}
+          </Texto>
+        </>
+      ),
+    },
+    {
+      fundo: "linear-gradient(160deg,#0e7490,#22b8cf 60%,#06222a)",
+      conteudo: (
+        <>
+          <Rotulo>Mês a mês</Rotulo>
+          {/* Barras dos gastos de cada mês; o mais caro em destaque */}
+          <div
+            className="story-item flex h-40 items-end gap-1.5"
+            role="img"
+            aria-label={a.meses.map((m) => `${nomeDoMes(m.mes)} ${formatarBRL(m.gastos)}`).join(", ")}
+          >
+            {a.meses.map((m) => (
+              <div key={m.mes} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                <span
+                  className="barra-sobe w-full rounded-t-[4px]"
+                  style={{
+                    height: `${Math.max(3, (m.gastos / maxGasto) * 100)}%`,
+                    background: m.mes === a.mesMaisCaro?.mes ? "#fff" : "rgba(255,255,255,0.4)",
+                  }}
+                />
+                <span className="text-[10px] text-white/70">{mesCurto(m.mes).slice(0, 1).toUpperCase()}</span>
+              </div>
+            ))}
+          </div>
+          {a.mesMaisCaro && (
+            <Texto>
+              Mês mais caro: <b>{nomeDoMes(a.mesMaisCaro.mes).toLowerCase()}</b>, com {formatarBRL(a.mesMaisCaro.gastos)} em gastos.
+            </Texto>
+          )}
+          {a.mesQueMaisSobrou && a.mesQueMaisSobrou.saldo > 0 && (
+            <Texto>
+              Onde mais sobrou: <b>{nomeDoMes(a.mesQueMaisSobrou.mes).toLowerCase()}</b> ({formatarBRL(a.mesQueMaisSobrou.saldo)}).
+            </Texto>
+          )}
+        </>
+      ),
+    },
+  ];
+  if (a.categorias.length)
+    telas.push({
+      fundo: "linear-gradient(160deg,#7a2e8c,#c05fd6 60%,#1f0f26)",
+      conteudo: (
+        <>
+          <Rotulo>Pódio das categorias</Rotulo>
+          <ol className="space-y-4">
+            {a.categorias.map((c, k) => (
+              <li key={c.nome} className="story-item flex items-center gap-3">
+                <span className="text-[34px] leading-none" aria-hidden>
+                  {MEDALHAS[k]}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[24px] leading-tight font-semibold">{c.nome}</span>
+                  <span className="valor text-[15px] text-white/80">
+                    {formatarBRL(c.total)} · {pct(c.fracao)}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ),
+    });
+  if (a.maiorGasto || a.lugar)
+    telas.push({
+      fundo: "linear-gradient(160deg,#9a3412,#f97316 60%,#261007)",
+      conteudo: (
+        <>
+          {a.maiorGasto && (
+            <>
+              <Rotulo>Maior gasto do ano</Rotulo>
+              <Grande>{formatarBRL(a.maiorGasto.valor)}</Grande>
+              <Texto>
+                {a.maiorGasto.descricao}, em {Number(a.maiorGasto.data.slice(8))} de {nomeDoMes(a.maiorGasto.data.slice(0, 7)).toLowerCase()}.
+              </Texto>
+            </>
+          )}
+          {a.lugar && (
+            <>
+              <Rotulo>Seu lugar do ano</Rotulo>
+              <p className="story-item text-[34px] leading-tight font-semibold sm:text-[44px]">{a.lugar.nome}</p>
+              <Texto>
+                {a.lugar.vezes} vezes, {formatarBRL(a.lugar.total)} no total.
+              </Texto>
+            </>
+          )}
+        </>
+      ),
+    });
+  telas.push({
+    fundo: "linear-gradient(160deg,#334155,#64748b 60%,#0b1120)",
+    conteudo: (
+      <>
+        <Rotulo>Dias sem gastar nada</Rotulo>
+        <Grande tom="bom">{a.diasSemGastar}</Grande>
+        <Texto>de {a.diasContados} dias com o app em uso.</Texto>
+        {a.investido > 0 && <Texto>E você ainda investiu {formatarBRL(a.investido)} no ano.</Texto>}
+      </>
+    ),
+  });
+  return telas;
+}
+
+export function textoAnoParaCompartilhar(a: RetrospectivaAno) {
+  const linhas = [`Meu ${a.ano} no Saldo:`, `• Entrou ${formatarBRL(a.entradas)}, saiu ${formatarBRL(a.gastos)}`];
+  if (a.taxaEconomia !== null && a.saldo > 0) linhas.push(`• Guardei ${pct(a.taxaEconomia)} do que entrou`);
+  if (a.categorias[0]) linhas.push(`• Categoria campeã: ${a.categorias[0].nome} (${pct(a.categorias[0].fracao)})`);
+  linhas.push(`• ${a.diasSemGastar} dias sem gastar nada`);
+  return linhas.join("\n").replace(/ /g, " ");
+}
+
 export function textoParaCompartilhar(r: Retrospectiva, nomeMes: string) {
   const linhas = [`Meu ${nomeMes} no Saldo:`, `• Entrou ${formatarBRL(r.entradas)}, saiu ${formatarBRL(r.gastos)}`];
   if (r.taxaEconomia !== null && r.saldo > 0) linhas.push(`• Guardei ${pct(r.taxaEconomia)} do que entrou`);
@@ -148,10 +302,16 @@ export function textoParaCompartilhar(r: Retrospectiva, nomeMes: string) {
   return linhas.join("\n").replace(/ /g, " ");
 }
 
-export function Stories({ r, nomeMes, voltar }: { r: Retrospectiva; nomeMes: string; voltar: string }) {
+type PropsStories = { voltar: string } & ({ r: Retrospectiva; nomeMes: string } | { ano: RetrospectivaAno });
+
+export function Stories(props: PropsStories) {
+  const { voltar } = props;
   const router = useRouter();
   const { toast } = useApp();
-  const telas = montarTelas(r, nomeMes);
+  const ehAno = "ano" in props;
+  // No ano, "nomeMes" vira "2026": os textos ("Fechou 2026!", "Meu 2026") servem para os dois.
+  const nomeMes = ehAno ? String(props.ano.ano) : props.nomeMes;
+  const telas = ehAno ? montarTelasAno(props.ano) : montarTelas(props.r, props.nomeMes);
   const total = telas.length + 1; // + tela final
   const [i, setI] = useState(0);
   const [pausado, setPausado] = useState(false);
@@ -204,7 +364,7 @@ export function Stories({ r, nomeMes, voltar }: { r: Retrospectiva; nomeMes: str
   }, [i, ir, router, voltar]);
 
   async function compartilhar() {
-    const texto = textoParaCompartilhar(r, nomeMes);
+    const texto = ehAno ? textoAnoParaCompartilhar(props.ano) : textoParaCompartilhar(props.r, props.nomeMes);
     try {
       if (navigator.share) await navigator.share({ title: `Meu ${nomeMes}`, text: texto });
       else {

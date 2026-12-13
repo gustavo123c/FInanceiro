@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compararCategorias, rotuloComparacao } from "./comparativo";
+import { compararCategorias, foraDoNormal, rotuloComparacao } from "./comparativo";
 
 describe("comparativo de categorias", () => {
   it("compara com a média dos meses que tiveram gastos", () => {
@@ -33,5 +33,17 @@ describe("comparativo de categorias", () => {
     expect(rotuloComparacao({ tipo: "media", media: 100, variacao: -0.4 })).toEqual({ texto: "40% abaixo da média", tom: "abaixo" });
     expect(rotuloComparacao({ tipo: "media", media: 100, variacao: 1.5 })).toEqual({ texto: "2,5× a média", tom: "acima" });
     expect(rotuloComparacao({ tipo: "nova" }).texto).toBe("nova este mês");
+  });
+});
+
+describe("gasto fora do normal", () => {
+  const hist = [8000, 9000, 7500, 8500, 10000, 9500];
+  it("avisa quando é bem acima da mediana", () => {
+    expect(foraDoNormal(30000, hist)).toBe(8750);
+  });
+  it("não avisa perto do normal, com pouco histórico ou diferença pequena", () => {
+    expect(foraDoNormal(15000, hist)).toBeNull();
+    expect(foraDoNormal(30000, hist.slice(0, 4))).toBeNull();
+    expect(foraDoNormal(1000, [300, 300, 300, 300, 300])).toBeNull(); // 3,3× mas só R$ 7 a mais
   });
 });

@@ -9,6 +9,9 @@ import { chaveDuplicata, capitalizar, normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO, FUSO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { emailDoUsuario } from "@/lib/login";
+import { MAX_PARCELAS, parcelar } from "@/lib/financas/parcelas";
+import { foraDoNormal } from "@/lib/financas/comparativo";
+import { mesCurto } from "@/lib/financas/periodo";
 
 const uuid = z.uuid();
 const dataISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "data inválida");
@@ -120,8 +123,13 @@ async function montarLinha(supabase: Cliente, t: DadosLancamento) {
 
 // ---------------------------------------------------------------- criar
 export async function criarLancamento(
-  entrada: DadosLancamento & { confirmarDuplicata?: boolean; categoriaSugeridaId?: string | null },
-): Promise<Resultado<{ id: string; mensagem: string }>> {
+  entrada: DadosLancamento & {
+    confirmarDuplicata?: boolean;
+    categoriaSugeridaId?: string | null;
+    /** Compra parcelada: cria uma parcela por mês a partir da data (só gastos com data). */
+    parcelas?: number;
+  },
+): Promise<Resultado<{ id: string; mensagem: string; ids?: string[] }>> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
   const p = esquemaLancamento.safeParse(entrada);
@@ -130,13 +138,50 @@ export async function criarLancamento(
   const { supabase } = u;
   try {
     const { linha, descricao } = await montarLinha(supabase, t);
+    const n = t.tipo === "saida" && t.data && Number.isInteger(entrada.parcelas) && entrada.parcelas! > 1 ? Math.min(MAX_PARCELAS, entrada.parcelas!) : 1;
+    const chaveParcela = (i: number) => `${linha.chave_dedup}|parcela|${i}/${n}`;
     if (!entrada.confirmarDuplicata) {
-      const { data: igual } = await supabase.from("transacoes").select("id").eq("chave_dedup", linha.chave_dedup).limit(1);
+      const { data: igual } = await supabase
+        .from("transacoes")
+        .select("id")
+        .eq("chave_dedup", n > 1 ? chaveParcela(1) : linha.chave_dedup)
+        .limit(1);
       if (igual?.length) {
         return { ok: false, duplicata: `Já existe "${descricao}" de ${formatarBRL(t.valorCentavos)} em ${formatarData(t.data)}.` };
       }
     }
     const hora = t.data === hojeISO() ? horaAgora() : null;
+    if (n > 1) {
+      // Uma linha por mês: "Celular (1/10)", "Celular (2/10)"… A observação guarda o total da compra.
+      const partes = parcelar(t.valorCentavos, n, t.data!);
+      const nota = `Compra parcelada: ${formatarBRL(t.valorCentavos)} em ${n}×`;
+      const { data: criadas, error } = await supabase
+        .from("transacoes")
+        .insert(
+          partes.map((p) => ({
+            ...linha,
+            valor_centavos: p.valorCentavos,
+            data: p.data,
+            descricao: `${descricao} (${p.numero}/${n})`,
+            observacao: linha.observacao ? `${linha.observacao} · ${nota}` : nota,
+            chave_dedup: chaveParcela(p.numero),
+            hora: p.numero === 1 ? hora : null,
+            origem: "manual",
+          })),
+        )
+        .select("id, data")
+        .order("data");
+      if (error || !criadas?.length) return { ok: false, erro: "Não foi possível salvar as parcelas. Tente de novo." };
+      revalidar();
+      const ids = criadas.map((c) => c.id as string);
+      const iguais = partes.every((p) => p.valorCentavos === partes[0].valorCentavos);
+      return {
+        ok: true,
+        id: ids[0],
+        ids,
+        mensagem: `${descricao}: ${n}× de ${formatarBRL(partes.at(-1)!.valorCentavos)}${iguais ? "" : " (a 1ª com os centavos)"}, de ${mesCurto(partes[0].data.slice(0, 7))} ${partes[0].data.slice(0, 4)} a ${mesCurto(partes.at(-1)!.data.slice(0, 7))} ${partes.at(-1)!.data.slice(0, 4)}`,
+      };
+    }
     const { data, error } = await supabase
       .from("transacoes")
       .insert({ ...linha, hora, origem: "manual" })
@@ -155,7 +200,29 @@ export async function criarLancamento(
     }
     revalidar();
     const sinal = t.tipo === "entrada" ? "+" : t.tipo === "saida" ? "−" : "";
-    return { ok: true, id: data.id, mensagem: `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo` };
+    let mensagem = `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo`;
+    // Gasto bem acima do que costuma ser nessa categoria (últimos 4 meses): avisa junto, sem travar nada.
+    if (t.tipo === "saida" && t.categoriaId && t.data) {
+      const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+      const { data: hist } = await supabase
+        .from("transacoes")
+        .select("valor_centavos")
+        .eq("categoria_id", t.categoriaId)
+        .eq("tipo", "saida")
+        .neq("status", "cancelado")
+        .neq("id", data.id)
+        .gte("data", desde)
+        .limit(300);
+      const mediana = foraDoNormal(
+        t.valorCentavos,
+        (hist ?? []).map((h) => Number(h.valor_centavos)),
+      );
+      if (mediana) {
+        const cat = await nomeCategoria(supabase, t.categoriaId);
+        mensagem += `. Bem acima do normal em ${cat ?? "esta categoria"}: costuma ser ${formatarBRL(mediana)}`;
+      }
+    }
+    return { ok: true, id: data.id, mensagem };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Erro ao salvar" };
   }

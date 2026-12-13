@@ -16,7 +16,8 @@ export interface Preenchido {
 }
 import { Folha } from "@/components/ui/Folha";
 import { criarLancamento, excluirLancamentos } from "@/app/acoes";
-import { hojeISO } from "@/lib/financas/datas";
+import { formatarData, hojeISO } from "@/lib/financas/datas";
+import { parcelar } from "@/lib/financas/parcelas";
 import { sugerirCategoria } from "@/lib/financas/categorias";
 import { interpretarTexto } from "@/lib/financas/texto-livre";
 import { normalizar } from "@/lib/financas/texto";
@@ -47,6 +48,8 @@ export function ModalAdicionar({
   const [erro, setErro] = useState<string | null>(null);
   const [duplicata, setDuplicata] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
+  const [parcelas, setParcelas] = useState(1);
+  const podeParcelar = estado.tipo === "saida" && !!estado.data;
   const [chave, setChave] = useState(0); // remonta o campo de valor para focar de novo
   const outroRef = useRef(false);
   const [ouvido, setOuvido] = useState<string | null>(null);
@@ -172,8 +175,14 @@ export function ModalAdicionar({
       return;
     }
     const outro = outroRef.current;
-    const envio: DadosFila = { ...paraEnvio(estado, dados), confirmarDuplicata, categoriaSugeridaId: sugeridaId };
+    const envio: DadosFila = {
+      ...paraEnvio(estado, dados),
+      confirmarDuplicata,
+      categoriaSugeridaId: sugeridaId,
+      ...(podeParcelar && parcelas > 1 && { parcelas }),
+    };
     const proximo = () => {
+      setParcelas(1);
       if (outro) {
         setEstado((e) => ({ ...estadoVazio(dados, e.tipo, hoje), data: e.data, contaId: e.contaId }));
         setSugeridaId(null);
@@ -208,10 +217,12 @@ export function ModalAdicionar({
       destacar(r.id);
       toast({
         mensagem: r.mensagem,
+        // Mensagens longas (parcelas, gasto fora do normal) ficam mais tempo na tela.
+        duracao: r.mensagem.length > 60 ? 8000 : undefined,
         acao: {
           rotulo: "Desfazer",
           executar: async () => {
-            await excluirLancamentos([r.id]);
+            await excluirLancamentos(r.ids ?? [r.id]);
           },
         },
       });
@@ -270,6 +281,7 @@ export function ModalAdicionar({
           </div>
         )}
         <CampoValor key={chave} valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} autoFoco />
+        {podeParcelar && <EscolherParcelas parcelas={parcelas} onParcelas={setParcelas} total={estado.valorCentavos} data={estado.data!} />}
 
         <div className="bg-superficie-2 flex items-center gap-2 rounded-xl px-3">
           <Sparkles className="text-marca size-4 shrink-0" aria-hidden />
@@ -339,5 +351,45 @@ export function ModalAdicionar({
         </Link>
       </form>
     </Folha>
+  );
+}
+
+const OPCOES_PARCELAS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24];
+
+/** Compra parcelada: escolhe em quantas vezes; o valor digitado é o total da compra. */
+function EscolherParcelas({ parcelas, onParcelas, total, data }: { parcelas: number; onParcelas: (n: number) => void; total: number; data: string }) {
+  const lista = parcelar(Math.max(total, 0), parcelas, data);
+  return (
+    <div>
+      <div className="trilho -mx-5 flex gap-1.5 overflow-x-auto px-5 md:-mx-6 md:px-6" role="radiogroup" aria-label="Parcelas">
+        {OPCOES_PARCELAS.map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={parcelas === n}
+            data-ativo={parcelas === n}
+            onClick={() => onParcelas(n)}
+            className="chip min-h-11 shrink-0 md:min-h-8"
+          >
+            {n === 1 ? "À vista" : `${n}×`}
+          </button>
+        ))}
+      </div>
+      {parcelas > 1 && (
+        <p className="text-texto-2 mt-2 text-[13px]" aria-live="polite">
+          {total > 0 ? (
+            <>
+              <span className="valor text-texto">
+                {parcelas}× de {formatarBRL(lista.at(-1)!.valorCentavos)}
+              </span>
+              , uma por mês até {formatarData(lista.at(-1)!.data)}. Digite acima o valor total da compra.
+            </>
+          ) : (
+            "Digite acima o valor total da compra."
+          )}
+        </p>
+      )}
+    </div>
   );
 }
