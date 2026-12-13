@@ -10,7 +10,7 @@ import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { deslocarMes, diasNoMes, limitesDoMes, mesSelecionado, nomeMes, rotuloDiaLongo, rotuloMes } from "@/lib/financas/periodo";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import { ValorDestaque } from "@/components/ui/Valor";
+import { SaldoVivo } from "@/components/inicio/SaldoVivo";
 import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
@@ -111,6 +111,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
     { length: diaHoje },
     (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
   );
+  // Linha do cartão do saldo: até hoje no mês atual, o mês inteiro nos meses passados.
+  const diasDaLinha = diaHoje > 0 ? diaHoje : mes < hoje.slice(0, 7) ? diasNoMes(mes) : 0;
+  const serieSaldo =
+    diaHoje > 0
+      ? saldoAteDia
+      : Array.from({ length: diasDaLinha }, (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo);
   const detetive = diaHoje > 0 ? detetiveDeAssinaturas(todas, recorrencias, hoje) : null;
   const projecao =
     diaHoje > 0
@@ -252,21 +258,17 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
       <div className="min-w-0 space-y-4 max-lg:contents max-lg:space-y-0 lg:col-span-5">
         {/* Saldo */}
-        <section className="card p-5 max-lg:order-2 md:p-6" aria-labelledby="titulo-saldo">
-          <h2 id="titulo-saldo" className="text-texto-2 text-[13px] font-medium">
-            Saldo de {nomeMes(mes)}
-          </h2>
-          <p className="mt-1 text-[40px] leading-[1.1] font-semibold tracking-tight">
-            <ValorDestaque centavos={r.saldo} />
-          </p>
-          {comparacao && (
-            <p className={`mt-1 flex items-center gap-1 text-[13px] ${subiu ? "text-entrada" : "text-texto-2"}`}>
-              {subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
-              <span className="valor">{comparacao}</span>
-            </p>
-          )}
+        <section className="card cartao-saldo p-5 max-lg:order-2 md:p-6" data-tom={r.saldo < 0 ? "negativo" : "positivo"} aria-labelledby="titulo-saldo">
+          <SaldoVivo centavos={r.saldo} serie={serieSaldo} dias={diasNoMes(mes)} nomeMes={nomeMes(mes).toLowerCase()}>
+            {comparacao && (
+              <p className={`mt-1 flex items-center gap-1 text-[13px] ${subiu ? "text-entrada" : "text-texto-2"}`}>
+                {subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
+                <span className="valor">{comparacao}</span>
+              </p>
+            )}
+          </SaldoVivo>
 
-          <dl className="border-borda mt-5 grid grid-cols-3 gap-2 border-t pt-4 min-[400px]:gap-3">
+          <dl className="border-borda relative mt-5 grid grid-cols-3 gap-2 border-t pt-4 min-[400px]:gap-3">
             {(
               [
                 ["Entradas", r.entradas],

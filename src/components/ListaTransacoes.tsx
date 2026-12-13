@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Copy, Pencil, Trash2 } from "lucide-react";
+import { Check, Copy, Pencil, Repeat, Trash2 } from "lucide-react";
 import { desfazerRecebimento, receberDaEspera } from "@/app/acoes";
 import { Folha } from "@/components/ui/Folha";
 import { CampoValor } from "@/components/app/CamposLancamento";
@@ -155,6 +155,9 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
   );
 }
 
+/** Quanto arrastar a linha para excluir (esquerda) ou repetir hoje (direita). */
+const LIMIAR_DESLIZE = 88;
+
 function Linha({
   t,
   modo,
@@ -172,6 +175,9 @@ function Linha({
   const emAberto = t.status !== "pago" && t.status !== "cancelado";
   const vencido = emAberto && !!t.vencimento && t.vencimento < hojeISO();
   const [dx, setDx] = useState(0);
+  const [arrastando, setArrastando] = useState(false);
+  const [saindo, setSaindo] = useState(false);
+  const passouDoPonto = useRef(false);
   const inicio = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
   // Segurar a linha (toque longo) seleciona; o clique que vem logo depois é ignorado.
   const segurar = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -212,17 +218,36 @@ function Linha({
             if (Math.abs(mx) > 8 || Math.abs(my) > 8) pararSegurar();
             if (!deslizar || selecao?.ativa) return;
             if (s.horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s.horizontal = Math.abs(mx) > Math.abs(my);
-            if (s.horizontal) setDx(Math.max(-120, Math.min(120, mx)));
+            if (!s.horizontal) return;
+            // Passou do limite: segue o dedo com resistência, como um elástico.
+            const v = Math.abs(mx) <= 140 ? mx : Math.sign(mx) * (140 + (Math.abs(mx) - 140) * 0.25);
+            const passou = Math.abs(v) >= LIMIAR_DESLIZE;
+            if (passou !== passouDoPonto.current) {
+              passouDoPonto.current = passou;
+              if (passou) navigator.vibrate?.(8);
+            }
+            setArrastando(true);
+            setDx(v);
           },
           onTouchEnd: () => {
             pararSegurar();
-            if (dx <= -90) void excluir([t.id]);
-            else if (dx >= 90) abrirEdicao(t);
-            setDx(0);
+            setArrastando(false);
+            passouDoPonto.current = false;
             inicio.current = null;
+            if (dx <= -LIMIAR_DESLIZE) {
+              // A linha sai pela esquerda e some; o aviso traz "Desfazer".
+              setSaindo(true);
+              setDx(-window.innerWidth);
+              setTimeout(() => void excluir([t.id]), 220);
+              return;
+            }
+            if (dx >= LIMIAR_DESLIZE) void duplicar(t.id);
+            setDx(0);
           },
           onTouchCancel: () => {
             pararSegurar();
+            setArrastando(false);
+            passouDoPonto.current = false;
             setDx(0);
             inicio.current = null;
           },
@@ -244,20 +269,42 @@ function Linha({
   }
 
   return (
-    <li className="relative overflow-hidden rounded-lg">
+    <li className={`relative overflow-hidden rounded-lg ${saindo ? "linha-saindo" : ""}`}>
       {deslizar && dx !== 0 && (
-        <div aria-hidden className="absolute inset-0 flex items-center justify-between px-5 text-sm font-medium">
-          <span className="text-marca flex items-center gap-2">
-            <Pencil className="size-4" /> Editar
-          </span>
-          <span className="text-perigo flex items-center gap-2">
-            Excluir <Trash2 className="size-4" />
+        <div
+          aria-hidden
+          className={`absolute inset-0 flex items-center rounded-lg px-5 text-sm font-medium ${dx > 0 ? "text-marca justify-start" : "text-perigo justify-end"}`}
+          style={{
+            background: dx > 0 ? "var(--marca-suave)" : "var(--perigo-suave)",
+            opacity: Math.min(1, Math.abs(dx) / 40),
+          }}
+        >
+          <span
+            className="flex items-center gap-2 transition-transform duration-200"
+            style={{ transform: Math.abs(dx) >= LIMIAR_DESLIZE ? "scale(1.12)" : "scale(1)", transitionTimingFunction: "var(--ease-saida)" }}
+          >
+            {dx > 0 ? (
+              <>
+                <Repeat className="size-4" /> Repetir hoje
+              </>
+            ) : (
+              <>
+                Excluir <Trash2 className="size-4" />
+              </>
+            )}
           </span>
         </div>
       )}
       <div
         {...toque}
-        style={dx ? { transform: `translateX(${dx}px)` } : undefined}
+        style={
+          dx || !arrastando
+            ? {
+                transform: dx ? `translateX(${dx}px)` : undefined,
+                transition: arrastando ? "none" : "transform 380ms var(--ease-saida), background-color 150ms",
+              }
+            : undefined
+        }
         className={`linha bg-fundo hover:bg-superficie-2 toque relative flex items-center gap-3 rounded-lg px-2 transition-[background-color] duration-150 md:px-3 ${
           destacado === t.id ? "recem-criado" : ""
         } ${selecao?.marcada ? "bg-marca-suave hover:bg-marca-suave" : ""}`}

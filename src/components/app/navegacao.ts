@@ -29,6 +29,8 @@ export function useMes() {
     else p.set("mes", novo);
     const q = p.toString();
     const alvo = `${caminho}${q ? `?${q}` : ""}`;
+    // Para o nome do mês e a tela entrarem pelo lado certo (ver TransicaoMes e .mes-rotulo).
+    document.documentElement.dataset.direcao = novo > mes ? "frente" : "tras";
     window.dispatchEvent(new CustomEvent("navegar", { detail: alvo }));
     router.push(alvo, { scroll: false });
   }

@@ -606,6 +606,99 @@ body {
     animation: girar-entrar 700ms var(--ease-saida) 150ms backwards;
   }
 
+  /* Cartão do saldo: brilho suave na cor da marca, que "respira" devagar */
+  .cartao-saldo {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .cartao-saldo::before {
+    content: "";
+    position: absolute;
+    inset: -40% -20% auto auto;
+    z-index: -1;
+    width: 85%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--marca) 22%, transparent), transparent);
+    filter: blur(8px);
+    animation: respirar 7s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  .cartao-saldo[data-tom="negativo"]::before {
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--perigo) 16%, transparent), transparent);
+  }
+  @keyframes respirar {
+    from {
+      opacity: 0.65;
+      transform: translate(0, 0) scale(1);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-6%, 4%) scale(1.08);
+    }
+  }
+  .saldo-area {
+    animation: aparecer 900ms var(--ease-suave) 500ms backwards;
+  }
+  .saldo-ponto {
+    background: var(--marca);
+    box-shadow: 0 0 0 3px var(--superficie);
+  }
+  .saldo-ponto[data-pulsa="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--marca);
+    animation: onda 1.8s var(--ease-saida) 1.2s infinite;
+  }
+
+  /* Linha excluída deslizando: some e o espaço fecha */
+  .linha-saindo {
+    max-height: 96px;
+    animation: linha-fecha 260ms var(--ease-suave) 120ms forwards;
+  }
+  @keyframes linha-fecha {
+    to {
+      opacity: 0;
+      max-height: 0;
+      margin-block: 0;
+    }
+  }
+
+  /* Pílula/sublinhado que desliza até a aba ativa (ver Indicador.tsx) */
+  .indicador-deslizante {
+    transition:
+      transform 420ms var(--ease-saida),
+      width 420ms var(--ease-saida),
+      opacity 200ms linear;
+    will-change: transform;
+  }
+
+  /* Nome do mês no topo: entra pelo lado para onde você foi */
+  .mes-rotulo {
+    display: inline-block;
+  }
+  html[data-direcao="frente"] .mes-rotulo {
+    animation: mes-frente 320ms var(--ease-saida);
+  }
+  html[data-direcao="tras"] .mes-rotulo {
+    animation: mes-tras 320ms var(--ease-saida);
+  }
+  @keyframes mes-frente {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+  @keyframes mes-tras {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+  }
+
   /* Barra inferior: a pílula da aba ativa "abre" */
   .aba-pilula[data-ativa="true"] {
     animation: pilula 260ms var(--ease-saida);
@@ -681,6 +774,10 @@ body {
     dialog.folha[data-fechando] {
       animation-name: sumir !important;
     }
+    .indicador-deslizante,
+    .mes-rotulo,
+    .cartao-saldo::before,
+    .saldo-ponto::after,
     .barra-cresce,
     .barra-sobe,
     .linha-desenha,
@@ -690,6 +787,9 @@ body {
     }
     .toque:active {
       transform: none;
+    }
+    .indicador-deslizante {
+      transition: opacity 150ms linear !important;
     }
   }
 

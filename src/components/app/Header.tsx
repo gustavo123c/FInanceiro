@@ -12,6 +12,7 @@ import { PAGINAS, estaAtivo, useMes } from "./navegacao";
 import { useDestino } from "./NavegacaoFluida";
 import { useApp } from "./contexto";
 import { SimboloSaldo } from "@/components/ui/Marca";
+import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 
 const nadaAssinar = () => () => {};
 
@@ -55,8 +56,10 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
         aria-label={`Escolher mês: ${rotuloMes(mes)}`}
       >
         {/* Em telas estreitas o mês encurta ("Dez 2026") para o topo caber sem rolagem lateral. */}
-        <span className="max-[399px]:hidden">{rotuloMes(mes)}</span>
-        <span className="hidden capitalize max-[399px]:inline">{`${MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3)} ${mes.slice(0, 4)}`}</span>
+        <span key={mes} className="mes-rotulo">
+          <span className="max-[399px]:hidden">{rotuloMes(mes)}</span>
+          <span className="hidden capitalize max-[399px]:inline">{`${MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3)} ${mes.slice(0, 4)}`}</span>
+        </span>
       </button>
       <button type="button" onClick={proximo} className="btn btn-fantasma btn-icone alvo-44 size-9" aria-label="Próximo mês" data-dica="Próximo mês (→)">
         <ChevronRight className="size-4" />
@@ -221,13 +224,17 @@ export function BarraInferior() {
   const { link } = useMes();
   const { abrirAdicionar, podeEditar } = useApp();
   const [a, b, c, d] = PAGINAS;
+  const destino = useDestino();
+  const { caixa, indicador: pilula } = useIndicadorDeslizante<HTMLDivElement>(destino ?? caminho, true);
 
   return (
     <nav
       aria-label="Principal"
       className="nao-imprimir border-borda bg-superficie/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
-      <div className="flex items-center px-1">
+      <div ref={caixa} className="relative flex items-center px-1">
+        {/* Uma pílula só, que desliza até a aba tocada */}
+        <span ref={pilula} className="indicador-deslizante bg-marca-suave pointer-events-none absolute left-0 rounded-full opacity-0" aria-hidden />
         <Aba p={a} caminho={caminho} href={link(a.href)} />
         <Aba p={b} caminho={caminho} href={link(b.href)} />
         {podeEditar ? (
@@ -262,8 +269,9 @@ function Aba({ p, caminho, href }: { p: (typeof PAGINAS)[number]; caminho: strin
       className={`group flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
     >
       <span
-        className={`aba-pilula grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-active:scale-90 ${ativo ? "bg-marca-suave" : ""}`}
+        className="aba-pilula relative grid h-7 w-12 place-items-center rounded-full transition-transform duration-200 group-active:scale-90"
         data-ativa={ativo}
+        data-alvo-ativo={ativo}
       >
         <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
       </span>

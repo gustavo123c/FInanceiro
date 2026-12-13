@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import Link from "next/link";
 import { CheckCheck, CircleDot, Download, Inbox, Search, SearchX, Tag, Trash2, UserRound, X } from "lucide-react";
 import type { Prioridade, StatusLancamento } from "@/lib/tipos-app";
@@ -59,6 +60,8 @@ export function TelaTransacoes({
 }) {
   const { dados, toast, excluir, podeEditar } = useApp();
   const { link } = useMes();
+  const [toqueAba, setToqueAba] = useState(0);
+  const { caixa: abas, indicador: sublinhado } = useIndicadorDeslizante(`${fila}-${toqueAba}`);
   const [status, setStatus] = useState(new Set<string>());
   const [responsaveis, setResponsaveis] = useState(new Set<string>());
   const [prioridades, setPrioridades] = useState(new Set<string>());
@@ -209,7 +212,12 @@ export function TelaTransacoes({
         </button>
       </div>
 
-      <nav aria-label="Visões" className="border-borda trilho -mx-4 mb-3 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
+      <nav ref={abas} aria-label="Visões" className="border-borda trilho relative -mx-4 mb-3 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
+        <span
+          ref={sublinhado}
+          className="indicador-deslizante bg-texto pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full opacity-0"
+          aria-hidden
+        />
         {FILAS.map((f) => {
           const ativa = f.id === fila;
           const n = f.id === "revisao" ? dados.contagens.revisao : f.id === "meus" ? dados.contagens.meus : f.id === "espera" ? dados.contagens.espera : 0;
@@ -218,8 +226,15 @@ export function TelaTransacoes({
               key={f.rotulo}
               href={linkFila(f.id)}
               aria-current={ativa ? "page" : undefined}
-              className={`-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[14px] font-medium transition-colors md:h-9 md:px-2.5 md:text-[13px] ${
-                ativa ? "border-texto text-texto" : "text-texto-2 hover:text-texto border-transparent"
+              data-alvo-ativo={ativa}
+              onClick={(e) => {
+                // Desliza o sublinhado já no toque, sem esperar a lista chegar.
+                abas.current?.querySelector('[data-alvo-ativo="true"]')?.setAttribute("data-alvo-ativo", "false");
+                e.currentTarget.setAttribute("data-alvo-ativo", "true");
+                setToqueAba((n) => n + 1);
+              }}
+              className={`-mb-px flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14px] font-medium transition-colors md:h-9 md:px-2.5 md:text-[13px] ${
+                ativa ? "text-texto" : "text-texto-2 hover:text-texto"
               }`}
             >
               {f.rotulo}
