@@ -1,5 +1,6 @@
 "use client";
 
+import { limparPaginasOffline } from "@/lib/fila-offline";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -153,7 +154,7 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <Settings className="text-texto-2 size-4" /> Ajustes
           </Link>
           <div className="bg-borda my-1 h-px" />
-          <form action={sair}>
+          <form action={sair} onSubmit={() => void limparPaginasOffline()}>
             <button type="submit" role="menuitem" className="menu-item">
               <LogOut className="text-texto-2 size-4" /> Sair
             </button>

@@ -19,6 +19,8 @@ export interface ContextoApp {
   abrirCompartilhar: () => void;
   /** Assistente "Pergunte" */
   abrirAssistente: () => void;
+  /** Rachar um gasto entre pessoas */
+  abrirRacha: (t: TransacaoVista) => void;
   toast: (t: AvisoToast) => void;
   abrirAdicionar: (opcoes?: { tipo?: TipoMovimento; voz?: boolean }) => void;
   abrirEdicao: (t: TransacaoVista) => void;

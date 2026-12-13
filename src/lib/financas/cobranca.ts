@@ -50,3 +50,8 @@ export function mensagemCobranca(d: Devedor): string {
 export function linkWhatsApp(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }
+
+/** Lembrete com o Pix "copia e cola" no fim, pronto para a pessoa colar no banco. */
+export function mensagemComPix(d: Devedor, pixCopiaECola: string): string {
+  return `${mensagemCobranca(d)}\n\nSe preferir, é só pagar com este Pix copia e cola:\n${pixCopiaECola}`;
+}

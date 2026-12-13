@@ -31,6 +31,14 @@ const nextConfig: NextConfig = {
           dev: process.env.NODE_ENV !== "production",
         }),
       },
+      {
+        // O navegador sempre confere se há versão nova do modo offline.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
     ];
   },
 };

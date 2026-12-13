@@ -1,5 +1,6 @@
 "use client";
 
+import { limparPaginasOffline } from "@/lib/fila-offline";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Download, FileSpreadsheet, KeyRound, LogOut, Monitor, Moon, Sun } from "lucide-react";
@@ -55,7 +56,7 @@ export function SecaoConta() {
         <Link href="/nova-senha" className="btn btn-secundario">
           <KeyRound className="size-4" aria-hidden /> Alterar senha
         </Link>
-        <form action={sair}>
+        <form action={sair} onSubmit={() => void limparPaginasOffline()}>
           <button className="btn btn-secundario">
             <LogOut className="size-4" aria-hidden /> Sair
           </button>

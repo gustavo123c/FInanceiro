@@ -14,6 +14,7 @@ import type {
   Membro,
   Papel,
   Pessoa,
+  PixRecebedor,
   Perfil,
   Prioridade,
   StatusLancamento,
@@ -183,7 +184,7 @@ export async function listarCategorias(supabase: Cliente, incluirArquivadas = fa
 /** Tudo o que o "casco" do site precisa: header, modal de adicionar, ⌘K. */
 export async function carregarDadosApp(): Promise<DadosApp> {
   const { supabase, perfil, email, empresa, papel, id } = await exigirUsuario();
-  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, revisao, meus, espera] = await Promise.all([
+  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, revisao, meus, espera, pix] = await Promise.all([
     listarCategorias(supabase),
     supabase.from("pessoas").select("id, nome").order("nome"),
     supabase.from("contas").select("id, nome, tipo, arquivada").eq("arquivada", false).order("criado_em"),
@@ -200,6 +201,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     supabase.from("transacoes").select("id", { count: "exact", head: true }).in("status", ["pendente", "em_revisao"]),
     supabase.from("transacoes").select("id", { count: "exact", head: true }).eq("responsavel_id", id).in("status", ["pendente", "em_revisao", "aprovado"]),
     supabase.from("transacoes").select("id", { count: "exact", head: true }).is("data", null).neq("status", "cancelado"),
+    supabase.from("pix_recebedor").select("chave, nome, cidade").eq("usuario_id", id).maybeSingle(),
   ]);
   const contagem = new Map<string, number>();
   (usos.data ?? []).forEach((u) => u.categoria_id && contagem.set(u.categoria_id, (contagem.get(u.categoria_id) ?? 0) + 1));
@@ -220,6 +222,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     contas: (contas.data ?? []) as Conta[],
     regras,
     atalhos: atalhosFrequentes(usos.data ?? []),
+    pix: (pix.data as PixRecebedor | null) ?? null,
   };
 }
 

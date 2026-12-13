@@ -564,3 +564,55 @@ export async function desfazerRecebimento(id: string, novoId: string | null, val
   revalidar();
   return { ok: true };
 }
+
+// ---------------------------------------------------------------- rachar a conta
+const esquemaRacha = z.object({
+  transacaoId: uuid,
+  partes: z
+    .array(z.object({ pessoa: z.string().trim().min(1, "Falta o nome de alguém").max(60), valorCentavos: z.number().int().positive().max(100_000_000_00) }))
+    .min(1, "Escolha com quem rachar")
+    .max(20),
+});
+
+/**
+ * Rachar um gasto: cada parte vira "a receber" na espera (entrada sem data, com a pessoa),
+ * e aparece em "Quem te deve" com a cobrança pronta. O gasto original continua inteiro:
+ * você pagou tudo, e o dinheiro de cada um entra quando ele te pagar.
+ */
+export async function racharLancamento(entrada: z.infer<typeof esquemaRacha>): Promise<Resultado<{ mensagem: string; ids: string[] }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const p = esquemaRacha.safeParse(entrada);
+  if (!p.success) return { ok: false, erro: p.error.issues[0]?.message ?? "Dados inválidos" };
+  const { supabase } = u;
+  const { data: original } = await supabase.from("transacoes").select("id, descricao, valor_centavos, data, tipo").eq("id", p.data.transacaoId).maybeSingle();
+  if (!original || original.tipo !== "saida") return { ok: false, erro: "Só dá para rachar um gasto." };
+  const soma = p.data.partes.reduce((s, x) => s + x.valorCentavos, 0);
+  if (soma > Number(original.valor_centavos)) return { ok: false, erro: "As partes somam mais do que o gasto." };
+  try {
+    const linhas = [];
+    for (const parte of p.data.partes) {
+      const { linha } = await montarLinha(supabase, {
+        tipo: "entrada",
+        valorCentavos: parte.valorCentavos,
+        data: null,
+        descricao: `Parte de ${original.descricao}`.slice(0, 120),
+        categoriaId: null,
+        pessoa: parte.pessoa,
+        contaId: null,
+        contaDestinoId: null,
+        observacao: `Rachado de "${original.descricao}"${original.data ? ` (${formatarData(original.data)})` : ""}`,
+        ehPagamentoFatura: false,
+      });
+      linhas.push({ ...linha, origem: "manual" as const, chave_dedup: `${linha.chave_dedup}|racha|${original.id}|${normalizar(parte.pessoa)}` });
+    }
+    const { data, error } = await supabase.from("transacoes").insert(linhas).select("id");
+    if (error) return { ok: false, erro: "Não foi possível salvar a divisão. Tente de novo." };
+    revalidar();
+    const nomes = p.data.partes.map((x) => capitalizar(x.pessoa).split(/\s+/)[0]);
+    const quem = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
+    return { ok: true, ids: (data ?? []).map((d) => d.id), mensagem: `${quem} ${nomes.length === 1 ? "te deve" : "te devem"} ${formatarBRL(soma)}` };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao rachar" };
+  }
+}

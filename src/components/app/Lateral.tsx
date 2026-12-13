@@ -1,5 +1,6 @@
 "use client";
 
+import { limparPaginasOffline } from "@/lib/fila-offline";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -201,7 +202,7 @@ function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <Settings className="text-texto-2 size-4" /> Minha conta
           </Link>
           <div className="bg-borda my-1 h-px" />
-          <form action={sair}>
+          <form action={sair} onSubmit={() => void limparPaginasOffline()}>
             <button type="submit" role="menuitem" className="menu-item">
               <LogOut className="text-texto-2 size-4" /> Sair
             </button>

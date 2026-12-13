@@ -99,6 +99,45 @@ describe("migração para empresas", () => {
   });
 });
 
+describe("pix e notificações", () => {
+  it("a chave Pix só é vista pelo dono, nem pela equipe", async () => {
+    await como(A, () => db.query(`insert into public.pix_recebedor (chave, nome, cidade) values ('+5511999998888', 'A', 'Recife')`));
+    const dono = await como(A, () => db.query(`select chave from public.pix_recebedor`));
+    expect(dono.rows).toHaveLength(1);
+    const equipe = await como(C, () => db.query(`select * from public.pix_recebedor`));
+    expect(equipe.rows).toHaveLength(0);
+    const outro = await como(B, () => db.query(`select * from public.pix_recebedor`));
+    expect(outro.rows).toHaveLength(0);
+    await expect(como(B, () => db.query(`insert into public.pix_recebedor (usuario_id, chave, nome, cidade) values ('${A}', 'x', 'B', 'X')`))).rejects.toThrow(
+      /row-level security|duplicate/,
+    );
+  });
+
+  it("inscrição de notificação passa para quem está logado no aparelho", async () => {
+    const reg = (u: string) => como(u, () => db.query(`select public.registrar_inscricao_push('https://push.exemplo/1', 'chave-p256dh', 'auth1', 'teste')`));
+    await reg(A);
+    expect((await como(A, () => db.query(`select * from public.inscricoes_push`))).rows).toHaveLength(1);
+    await reg(B);
+    expect((await como(A, () => db.query(`select * from public.inscricoes_push`))).rows).toHaveLength(0);
+    expect((await como(B, () => db.query(`select * from public.inscricoes_push`))).rows).toHaveLength(1);
+    await expect(como(B, () => db.query(`insert into public.inscricoes_push (endpoint, p256dh, auth) values ('https://x', 'a', 'b')`))).rejects.toThrow();
+  });
+
+  it("dados dos avisos só saem com o segredo do cron", async () => {
+    await expect(como(B, () => db.query(`select public.dados_avisos('errado')`))).rejects.toThrow(/não autorizado/);
+    await expect(como(B, () => db.query(`select * from privado.avisos_enviados`))).rejects.toThrow(/permission denied/);
+  });
+
+  it("com o segredo certo, devolve quem tem notificação e não repete avisos", async () => {
+    await db.exec(`insert into privado.config values ('hash_cron', encode(sha256(convert_to('segredo-teste', 'UTF8')), 'hex'))`);
+    const r = await como(B, () => db.query<{ d: { usuario_id: string; inscricoes: unknown[] }[] }>(`select public.dados_avisos('segredo-teste') d`));
+    expect(r.rows[0].d.map((u) => u.usuario_id)).toEqual([B]);
+    const reg = () => como(B, () => db.query<{ r: string[] }>(`select public.registrar_avisos('segredo-teste', '${B}', array['semana:2026-12-13']) r`));
+    expect((await reg()).rows[0].r).toEqual(["semana:2026-12-13"]);
+    expect((await reg()).rows[0].r).toEqual([]);
+  });
+});
+
 describe("isolamento entre empresas", () => {
   it("B não vê nada da empresa de A", async () => {
     const t = await como(B, () => db.query(`select * from public.transacoes`));

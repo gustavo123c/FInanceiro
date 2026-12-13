@@ -9,6 +9,8 @@ import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoAparencia, SecaoCartao, SecaoConta, SecaoDados, SecaoPerigo } from "@/components/ajustes/Gerais";
 import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes/Listas";
 import { SecaoCentrosCusto, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
+import { SecaoPix } from "@/components/ajustes/Pix";
+import { SecaoNotificacoes } from "@/components/ajustes/Notificacoes";
 import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/ajustes/Planejamento";
 
 export const metadata: Metadata = { title: "Ajustes" };
@@ -18,6 +20,8 @@ const SECOES = [
   ["equipe", "Equipe e permissões"],
   ["centros", "Centros de custo"],
   ["conta", "Minha conta"],
+  ["pix", "Pix para cobrar"],
+  ["notificacoes", "Notificações"],
   ["cartao", "Cartão de crédito"],
   ["categorias", "Categorias"],
   ["contas", "Contas e cartões"],
@@ -107,6 +111,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
         <SecaoEquipe />
         <SecaoCentrosCusto />
         <SecaoConta />
+        <SecaoPix />
+        <SecaoNotificacoes />
         <SecaoCartao />
         <SecaoCategorias categorias={categorias.map((c) => ({ ...c, usos: nUsos.get(c.id) ?? 0 }))} />
         <SecaoContas contas={contasC} />

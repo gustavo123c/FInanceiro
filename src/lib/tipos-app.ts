@@ -98,4 +98,12 @@ export interface DadosApp {
   regras: RegraCategorizacao[];
   /** O que mais se repete nos lançamentos recentes (atalhos do "Novo lançamento"). */
   atalhos: Atalho[];
+  /** Chave Pix do usuário para cobrar (só ele vê). */
+  pix: PixRecebedor | null;
+}
+
+export interface PixRecebedor {
+  chave: string;
+  nome: string;
+  cidade: string;
 }

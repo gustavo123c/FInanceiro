@@ -24,6 +24,7 @@ import type { TipoMovimento } from "@/lib/financas/tipos";
 import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
 import { CamposFluxo } from "./Fluxo";
+import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
 
 export function ModalAdicionar({
   aberta,
@@ -171,8 +172,34 @@ export function ModalAdicionar({
       return;
     }
     const outro = outroRef.current;
+    const envio: DadosFila = { ...paraEnvio(estado, dados), confirmarDuplicata, categoriaSugeridaId: sugeridaId };
+    const proximo = () => {
+      if (outro) {
+        setEstado((e) => ({ ...estadoVazio(dados, e.tipo, hoje), data: e.data, contaId: e.contaId }));
+        setSugeridaId(null);
+        setChave((k) => k + 1);
+      } else {
+        onFechar();
+      }
+    };
+    // Sem internet: guarda no aparelho e envia sozinho quando a conexão voltar.
+    const guardar = (talvezEnviado: boolean) => {
+      const resumo = `${envio.descricao || envio.pessoa || "Lançamento"} ${formatarBRL(envio.valorCentavos)}`;
+      adicionarNaFila(dados.perfil.id, envio, resumo, talvezEnviado);
+      navigator.vibrate?.(10);
+      toast({ mensagem: `Sem internet: “${resumo}” ficou guardado e será enviado quando a conexão voltar.`, duracao: 6000 });
+      proximo();
+    };
+    if (semInternet()) return guardar(false);
     iniciar(async () => {
-      const r = await criarLancamento({ ...paraEnvio(estado, dados), confirmarDuplicata, categoriaSugeridaId: sugeridaId });
+      let r: Awaited<ReturnType<typeof criarLancamento>>;
+      try {
+        r = await criarLancamento(envio);
+      } catch (e) {
+        if (ehErroDeRede(e)) return guardar(true);
+        setErro("Não foi possível salvar. Tente de novo.");
+        return;
+      }
       if (!r.ok) {
         if ("duplicata" in r) setDuplicata(r.duplicata);
         else setErro(r.erro);
@@ -188,13 +215,7 @@ export function ModalAdicionar({
           },
         },
       });
-      if (outro) {
-        setEstado((e) => ({ ...estadoVazio(dados, e.tipo, hoje), data: e.data, contaId: e.contaId }));
-        setSugeridaId(null);
-        setChave((k) => k + 1);
-      } else {
-        onFechar();
-      }
+      proximo();
     });
   }
 

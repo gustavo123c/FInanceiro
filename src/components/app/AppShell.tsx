@@ -17,6 +17,8 @@ import { BarraTopo, Lateral } from "./Lateral";
 import { ModalCompartilhar } from "./ModalCompartilhar";
 import { NavegacaoFluida } from "./NavegacaoFluida";
 import { Assistente } from "./Assistente";
+import { Racha } from "./Racha";
+import { Conexao } from "./Conexao";
 
 const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
@@ -34,6 +36,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   const [ajuda, setAjuda] = useState(false);
   const [compartilhar, setCompartilhar] = useState(false);
   const [assistente, setAssistente] = useState(false);
+  const [racha, setRacha] = useState<TransacaoVista | null>(null);
   const [destacado, setDestacado] = useState<string | null>(null);
   const seq = useRef(0);
 
@@ -85,6 +88,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
       membro: (id) => (id ? (dados.equipe.find((m) => m.id === id) ?? null) : null),
       abrirCompartilhar: () => setCompartilhar(true),
       abrirAssistente: () => setAssistente(true),
+      abrirRacha: setRacha,
       toast,
       abrirAdicionar: (o) => setAdicionar({ aberta: true, tipo: o?.tipo ?? "saida", voz: o?.voz }),
       abrirEdicao: setEdicao,
@@ -169,12 +173,14 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
           <Header onBuscar={() => setPaleta(true)} onAtalhos={() => setAjuda(true)} />
           <BarraTopo onBuscar={() => setPaleta(true)} />
           <main id="conteudo" className="container-app pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:pt-8 lg:px-8 lg:pb-16">
+            <Conexao />
             {children}
           </main>
         </div>
         <BarraInferior />
         <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />
         <Assistente aberta={assistente} onFechar={() => setAssistente(false)} />
+        <Racha transacao={racha} onFechar={() => setRacha(null)} />
         <ModalAdicionar
           aberta={adicionar.aberta}
           tipoInicial={adicionar.tipo}

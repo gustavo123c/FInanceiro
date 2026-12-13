@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { MessageCircle } from "lucide-react";
+import { CobrarPix } from "@/components/app/CobrarPix";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { agruparPorPessoa, linkWhatsApp, mensagemCobranca, type Devedor } from "@/lib/financas/cobranca";
+import { agruparPorPessoa, type Devedor } from "@/lib/financas/cobranca";
 
-function Linha({ d, cobrar }: { d: Devedor; cobrar: boolean }) {
+function Linha({ d, cobrar }: { d: Devedor; cobrar?: (d: Devedor) => void }) {
   const inicial = d.nome.trim()[0]?.toUpperCase() ?? "?";
   return (
     <li className="flex items-center gap-3 py-2">
@@ -20,16 +22,17 @@ function Linha({ d, cobrar }: { d: Devedor; cobrar: boolean }) {
       </span>
       <span className={`valor shrink-0 text-[14px] ${cobrar ? "text-entrada" : "text-texto-2"}`}>{formatarBRL(d.total)}</span>
       {cobrar && (
-        <a
-          href={linkWhatsApp(mensagemCobranca(d))}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
           className="btn btn-secundario btn-sm toque min-h-11 shrink-0 md:min-h-9"
-          aria-label={`Cobrar ${d.nome} pelo WhatsApp`}
-          onClick={() => navigator.vibrate?.(10)}
+          aria-label={`Cobrar ${d.nome}`}
+          onClick={() => {
+            navigator.vibrate?.(10);
+            cobrar(d);
+          }}
         >
           <MessageCircle className="size-4" aria-hidden /> Cobrar
-        </a>
+        </button>
       )}
     </li>
   );
@@ -37,6 +40,7 @@ function Linha({ d, cobrar }: { d: Devedor; cobrar: boolean }) {
 
 /** Resumo da fila "Na espera": quanto cada pessoa te deve, com cobrança pronta no WhatsApp. */
 export function QuemDeve({ itens }: { itens: TransacaoVista[] }) {
+  const [cobrando, setCobrando] = useState<Devedor | null>(null);
   const receber = agruparPorPessoa(itens.filter((t) => t.tipo === "entrada"));
   const pagar = agruparPorPessoa(itens.filter((t) => t.tipo === "saida"));
   if (!receber.length && !pagar.length) return null;
@@ -51,10 +55,10 @@ export function QuemDeve({ itens }: { itens: TransacaoVista[] }) {
             </h2>
             <span className="valor text-entrada text-[14px]">{formatarBRL(total(receber))}</span>
           </div>
-          <p className="text-texto-3 mt-0.5 text-[12px]">“Cobrar” abre o WhatsApp com um lembrete pronto; você escolhe o contato.</p>
+          <p className="text-texto-3 mt-0.5 text-[12px]">“Cobrar” mostra o QR Code do Pix e manda um lembrete pronto no WhatsApp.</p>
           <ul className="divide-borda mt-1 divide-y">
             {receber.map((d) => (
-              <Linha key={d.nome} d={d} cobrar />
+              <Linha key={d.nome} d={d} cobrar={setCobrando} />
             ))}
           </ul>
         </section>
@@ -69,11 +73,12 @@ export function QuemDeve({ itens }: { itens: TransacaoVista[] }) {
           </div>
           <ul className="divide-borda mt-1 divide-y">
             {pagar.map((d) => (
-              <Linha key={d.nome} d={d} cobrar={false} />
+              <Linha key={d.nome} d={d} />
             ))}
           </ul>
         </section>
       )}
+      <CobrarPix devedor={cobrando} onFechar={() => setCobrando(null)} />
     </div>
   );
 }

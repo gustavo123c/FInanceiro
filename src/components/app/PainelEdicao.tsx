@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Split, Trash2 } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes";
 import { hojeISO } from "@/lib/financas/datas";
@@ -20,7 +20,7 @@ const ORIGEM: Record<string, string> = {
 };
 
 export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVista | null; onFechar: () => void }) {
-  const { dados, toast, excluir, duplicar, podeEditar } = useApp();
+  const { dados, toast, excluir, duplicar, podeEditar, abrirRacha } = useApp();
   const [aba, setAba] = useState<"detalhes" | "atividade">("detalhes");
   const [comentarios, setComentarios] = useState<number | null>(null);
   const contar = useCallback((n: number) => setComentarios(n), []);
@@ -115,6 +115,19 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             >
               <Copy className="size-[18px]" />
             </button>
+            {t?.tipo === "saida" && (
+              <button
+                type="button"
+                className="btn btn-fantasma gap-1.5 px-2.5"
+                data-dica="Dividir com outras pessoas"
+                onClick={() => {
+                  onFechar();
+                  abrirRacha(t);
+                }}
+              >
+                <Split className="size-[18px]" aria-hidden /> Rachar
+              </button>
+            )}
             <div className="flex-1" />
             <button type="button" className="btn btn-secundario" onClick={onFechar}>
               Cancelar
