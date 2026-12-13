@@ -11,6 +11,7 @@ import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes
 import { SecaoCentrosCusto, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
 import { SecaoPix } from "@/components/ajustes/Pix";
 import { SecaoNotificacoes } from "@/components/ajustes/Notificacoes";
+import { SecaoSeguranca } from "@/components/ajustes/Seguranca";
 import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/ajustes/Planejamento";
 
 export const metadata: Metadata = { title: "Ajustes" };
@@ -20,6 +21,7 @@ const SECOES = [
   ["equipe", "Equipe e permissões"],
   ["centros", "Centros de custo"],
   ["conta", "Minha conta"],
+  ["seguranca", "Segurança"],
   ["pix", "Pix para cobrar"],
   ["notificacoes", "Notificações"],
   ["cartao", "Cartão de crédito"],
@@ -39,7 +41,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
   const mes = mesSelecionado((await searchParams).mes, hoje);
   const { inicio, fim } = limitesDoMes(mes);
 
-  const [categorias, contas, pessoas, recorrencias, metas, historico, usos] = await Promise.all([
+  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, fatores] = await Promise.all([
     listarCategorias(supabase, true),
     supabase.from("contas").select("id, nome, tipo, dia_vencimento").eq("arquivada", false).order("criado_em"),
     supabase.from("pessoas").select("id, nome").order("nome"),
@@ -47,7 +49,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos, prazo").order("criado_em"),
     transacoesDoPeriodo(supabase, `${deslocarMes(mes, -5)}-01`, fim),
     supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(1000),
+    supabase.auth.mfa.listFactors(),
   ]);
+  const duasEtapas = (fatores.data?.all ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
 
   const contar = async (coluna: "conta_id" | "pessoa_id", id: string) =>
     (await supabase.from("transacoes").select("id", { count: "exact", head: true }).eq(coluna, id)).count ?? 0;
@@ -111,6 +115,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
         <SecaoEquipe />
         <SecaoCentrosCusto />
         <SecaoConta />
+        <SecaoSeguranca duasEtapas={duasEtapas} />
         <SecaoPix />
         <SecaoNotificacoes />
         <SecaoCartao />

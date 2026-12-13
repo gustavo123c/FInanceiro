@@ -39,6 +39,16 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+  // Duas etapas ativas e só a senha digitada: vai para a tela do código (o banco também bloqueia os dados).
+  if (logado && data?.claims?.aal !== "aal2" && !PUBLICAS.some((p) => pathname.startsWith(p))) {
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel?.nextLevel === "aal2" && nivel.currentLevel !== "aal2") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/entrar/codigo";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
   return response;
 }
 

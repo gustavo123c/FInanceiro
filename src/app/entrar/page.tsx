@@ -13,11 +13,17 @@ async function Avisos({ searchParams }: { searchParams: PageProps<"/entrar">["se
   const sp = await searchParams;
   const erro = typeof sp.erro === "string" ? ERROS[sp.erro] : null;
   const excluida = sp.excluida === "1";
+  const saiuDeTodos = sp.saiu === "todos";
   return (
     <>
       {excluida && (
         <p role="status" className="bg-superficie-2 rounded-xl p-3 text-sm">
           Sua conta e todos os seus dados foram excluídos.
+        </p>
+      )}
+      {saiuDeTodos && (
+        <p role="status" className="bg-superficie-2 rounded-xl p-3 text-sm">
+          Pronto: sua conta foi desconectada de todos os aparelhos. Se não reconhece algum acesso, troque a senha.
         </p>
       )}
       {erro && (

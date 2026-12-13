@@ -19,11 +19,12 @@ function autorizado(req: NextRequest, segredo: string) {
 export async function GET(req: NextRequest) {
   const segredo = process.env.CRON_SECRET;
   if (!segredo || !autorizado(req, segredo)) return NextResponse.json({ erro: "não autorizado" }, { status: 401 });
-  if (!pushDisponivel()) return NextResponse.json({ erro: "notificações não configuradas" }, { status: 503 });
-
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Backup semanal (o banco decide se já passou uma semana). Também mantém o projeto ativo todo dia.
+  const backup = await db.rpc("backup_semanal", { p_segredo: segredo });
+  if (!pushDisponivel()) return NextResponse.json({ erro: "notificações não configuradas", backup: backup.data ?? null }, { status: 503 });
   const { data, error } = await db.rpc("dados_avisos", { p_segredo: segredo });
   if (error) return NextResponse.json({ erro: "falha ao ler os dados" }, { status: 500 });
 
@@ -48,5 +49,5 @@ export async function GET(req: NextRequest) {
       }
     }
   }
-  return NextResponse.json({ ok: true, enviados, expiradas });
+  return NextResponse.json({ ok: true, enviados, expiradas, backup: backup.data ?? null });
 }

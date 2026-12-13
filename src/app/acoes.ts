@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { alertarNovoAcesso } from "@/lib/alerta-acesso";
 import { z } from "zod";
 import { criarClienteServidor, usuarioAtual } from "@/lib/supabase/server";
 import { chaveDuplicata, capitalizar, normalizar } from "@/lib/financas/texto";
@@ -512,7 +514,7 @@ export async function entrarComSenha(_: EstadoEntrar, form: FormData): Promise<E
   }
   const email = emailDoUsuario(usuario);
   const supabase = await criarClienteServidor();
-  const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+  const { data: entrou, error } = await supabase.auth.signInWithPassword({ email, password: senha });
   // Acerto zera o contador; só senha errada conta como tentativa (falha do Supabase não pune ninguém).
   if (!error) await anotarLogin(limite.chave, true);
   else if (error.code === "invalid_credentials") await anotarLogin(limite.chave, false);
@@ -524,7 +526,12 @@ export async function entrarComSenha(_: EstadoEntrar, form: FormData): Promise<E
     }
     return { ok: false, mensagem: "Não foi possível entrar agora. Tente em alguns minutos." };
   }
-  redirect("/");
+  // Duas etapas ativas: falta o código do app antes de ver qualquer dado.
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const precisaCodigo = nivel?.nextLevel === "aal2" && nivel.currentLevel !== "aal2";
+  const userAgent = (await headers()).get("user-agent");
+  if (entrou.user) after(() => alertarNovoAcesso(entrou.user.id, userAgent, precisaCodigo).catch(() => {}));
+  redirect(precisaCodigo ? "/entrar/codigo" : "/");
 }
 
 /** Define a senha de quem já está logado (vindo do e-mail de recuperação ou dos Ajustes). */
@@ -554,7 +561,8 @@ export async function entrarComGoogle() {
 
 export async function sair() {
   const supabase = await criarClienteServidor();
-  await supabase.auth.signOut();
+  // Só este aparelho; "Sair de todos os aparelhos" fica em Ajustes → Segurança.
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/entrar");
 }
 

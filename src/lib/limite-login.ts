@@ -13,15 +13,15 @@ function cliente() {
 }
 
 /** Na Vercel, x-real-ip / o 1º de x-forwarded-for vêm da própria plataforma (o visitante não consegue forjar). */
-async function chaveDoAparelho(): Promise<string> {
+async function chaveDoAparelho(escopo: string): Promise<string> {
   const h = await headers();
   const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "sem-ip";
-  return createHash("sha256").update(`login|${ip}`).digest("hex");
+  return createHash("sha256").update(`${escopo}|${ip}`).digest("hex");
 }
 
 /** Segundos de espera antes de poder tentar de novo (0 = liberado). Sem o segredo configurado, não limita. */
-export async function esperaLogin(): Promise<{ segundos: number; chave: string }> {
-  const chave = await chaveDoAparelho();
+export async function esperaLogin(escopo: "login" | "codigo" = "login"): Promise<{ segundos: number; chave: string }> {
+  const chave = await chaveDoAparelho(escopo);
   const segredo = process.env.CRON_SECRET;
   if (!segredo) return { segundos: 0, chave };
   const { data, error } = await cliente().rpc("login_espera", { p_segredo: segredo, p_chave: chave });

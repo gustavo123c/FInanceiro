@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Download, FileSpreadsheet, KeyRound, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { exportarTudo, salvarCartao, salvarNome } from "@/app/acoes-ajustes";
+import { copiaCompleta } from "@/app/acoes-seguranca";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import {
   aplicarDensidade,
@@ -165,6 +166,19 @@ export function SecaoAparencia() {
 export function SecaoDados() {
   const { toast } = useApp();
   const [ocupado, setOcupado] = useState<string | null>(null);
+  async function copia() {
+    setOcupado("json");
+    try {
+      const r = await copiaCompleta();
+      if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
+      baixar(`saldo-copia-completa-${hojeISO()}.json`, r.json, "application/json;charset=utf-8");
+      toast({ mensagem: `Cópia completa baixada (${r.linhas} registros)` });
+    } catch {
+      toast({ mensagem: "Não foi possível baixar a cópia.", tipo: "erro" });
+    } finally {
+      setOcupado(null);
+    }
+  }
   async function exportar(formato: "csv" | "xlsx") {
     setOcupado(formato);
     try {
@@ -188,10 +202,16 @@ export function SecaoDados() {
         <button type="button" className="btn btn-secundario" disabled={!!ocupado} onClick={() => exportar("xlsx")}>
           <Download className="size-4" aria-hidden /> {ocupado === "xlsx" ? "Exportando…" : "Exportar Excel"}
         </button>
+        <button type="button" className="btn btn-secundario" disabled={!!ocupado} onClick={copia}>
+          <Download className="size-4" aria-hidden /> {ocupado === "json" ? "Montando…" : "Cópia completa (backup)"}
+        </button>
         <Link href="/adicionar/planilha" className="btn btn-secundario">
           <FileSpreadsheet className="size-4" aria-hidden /> Importar CSV, Excel ou OFX
         </Link>
       </div>
+      <p className="text-texto-3 mt-3 text-[12.5px]">
+        Além disso, o Saldo guarda sozinho uma cópia de segurança de tudo toda semana (as 8 últimas ficam guardadas).
+      </p>
     </Secao>
   );
 }

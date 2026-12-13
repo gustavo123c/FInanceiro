@@ -49,8 +49,12 @@ beforeAll(async () => {
       raw_app_meta_data jsonb not null default '{}', raw_user_meta_data jsonb not null default '{}');
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+    create table auth.mfa_factors (user_id uuid, status text);
     grant usage on schema auth to authenticated;
     grant execute on function auth.uid() to authenticated;
+    grant execute on function auth.jwt() to authenticated;
     grant usage on schema public to authenticated;
     grant usage on schema public to anon;
     -- como no Supabase: tabelas novas já nascem com permissão; o RLS e os revokes da migração restringem
@@ -332,5 +336,54 @@ describe("segurança", () => {
     await db.query(`select public.login_resultado('segredo-teste', 'ip-x', true)`);
     expect(await espera()).toBe(0);
     await expect(db.query(`select public.login_espera('errado', 'ip-x')`)).rejects.toThrow(/não autorizado/);
+  });
+});
+
+describe("verificação em duas etapas", () => {
+  const perfisDeC = async (aal: string) => {
+    await db.exec(`select set_config('request.jwt.claims', '{"aal": "${aal}"}', false)`);
+    try {
+      return (await como(C, () => db.query(`select id from public.usuarios`))).rows.length;
+    } finally {
+      await db.exec(`select set_config('request.jwt.claims', '', false)`);
+    }
+  };
+
+  it("sem duas etapas ativadas, nada muda", async () => {
+    expect(await perfisDeC("aal1")).toBeGreaterThan(0);
+  });
+
+  it("com duas etapas, só senha (aal1) não vê nem altera nada; com o código (aal2) vê", async () => {
+    await db.exec(`insert into auth.mfa_factors values ('${C}', 'verified')`);
+    try {
+      expect(await perfisDeC("aal1")).toBe(0);
+      expect(await perfisDeC("aal2")).toBeGreaterThan(0);
+      await expect(como(C, () => db.query(`select public.excluir_minha_conta()`))).rejects.toThrow(/código de verificação/);
+    } finally {
+      await db.exec(`delete from auth.mfa_factors`);
+    }
+  });
+
+  it("fator ainda não confirmado não bloqueia", async () => {
+    await db.exec(`insert into auth.mfa_factors values ('${C}', 'unverified')`);
+    try {
+      expect(await perfisDeC("aal1")).toBeGreaterThan(0);
+    } finally {
+      await db.exec(`delete from auth.mfa_factors`);
+    }
+  });
+});
+
+describe("backup semanal", () => {
+  it("só com o segredo, guarda todas as tabelas e não repete na mesma semana", async () => {
+    await db.exec(`insert into privado.config values ('hash_cron', encode(sha256(convert_to('segredo-teste', 'UTF8')), 'hex')) on conflict do nothing`);
+    await expect(comoAnon(() => db.query(`select public.backup_semanal('errado')`))).rejects.toThrow(/não autorizado/);
+    const fez = async () => (await comoAnon(() => db.query<{ f: boolean }>(`select public.backup_semanal('segredo-teste') f`))).rows[0].f;
+    expect(await fez()).toBe(true);
+    expect(await fez()).toBe(false);
+    const b = await db.query<{ n: number; tem: boolean }>(`select jsonb_array_length(dados->'transacoes') n, dados ? 'categorias' tem from privado.backups`);
+    expect(b.rows[0].n).toBeGreaterThan(0);
+    expect(b.rows[0].tem).toBe(true);
+    await expect(como(C, () => db.query(`select * from privado.backups`))).rejects.toThrow(/permission denied/);
   });
 });
