@@ -91,7 +91,8 @@ export interface DadosApp {
   equipe: Membro[];
   centrosCusto: CentroCusto[];
   /** Contadores das filas da navegação lateral */
-  contagens: { revisao: number; meus: number; espera: number };
+  /** vencidos: contas com vencimento que já passou e ainda não pagas (contador no ícone do app). */
+  contagens: { revisao: number; meus: number; espera: number; vencidos: number };
   categorias: Categoria[];
   pessoas: Pessoa[];
   contas: Conta[];

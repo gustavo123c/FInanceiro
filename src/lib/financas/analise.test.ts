@@ -70,6 +70,9 @@ describe("Início", () => {
     expect(rt.mesesComparados).toBe(1);
     expect(rt.variacao).toBeCloseTo((56086 - 60000) / 60000, 10);
     expect(fraseRitmo(rt)).toBe("Você está 7% abaixo do seu ritmo normal.");
+    expect(fraseRitmo({ ...rt, variacao: 2 })).toBe("Você está gastando 3× o seu ritmo normal.");
+    expect(fraseRitmo({ ...rt, variacao: 1.5 })).toBe("Você está gastando 2,5× o seu ritmo normal.");
+    expect(fraseRitmo({ ...rt, variacao: 20.43 })).toBe("Você está gastando 21× o seu ritmo normal.");
   });
   it("frase de comparação do saldo", () => {
     expect(fraseComparacaoSaldo(57924, 45924, "2026-11")).toBe("R$ 120,00 a mais que novembro");

@@ -92,6 +92,11 @@ export function fraseRitmo(r: Ritmo): string {
   if (r.variacao === null) return "Sem gastos no período de comparação.";
   const pct = Math.round(Math.abs(r.variacao) * 100);
   if (pct < 3) return "Você está no seu ritmo normal de gastos.";
+  // O dobro ou mais: "3× o seu ritmo normal" lê melhor que "200% acima".
+  if (r.variacao >= 1) {
+    const vezes = r.variacao + 1;
+    return `Você está gastando ${vezes >= 10 ? Math.round(vezes) : vezes.toFixed(1).replace(".", ",").replace(/,0$/, "")}× o seu ritmo normal.`;
+  }
   return r.variacao < 0 ? `Você está ${pct}% abaixo do seu ritmo normal.` : `Você está ${pct}% acima do seu ritmo normal.`;
 }
 

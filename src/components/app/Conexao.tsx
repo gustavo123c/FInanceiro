@@ -77,6 +77,14 @@ export function Conexao() {
     };
   }, [enviar]);
 
+  // Contador no ícone do app instalado: contas vencidas e o que espera aprovação. Zerou, o número some.
+  const atencao = dados.contagens.vencidos + dados.contagens.revisao;
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (!nav.setAppBadge) return;
+    (atencao > 0 ? nav.setAppBadge(atencao) : nav.clearAppBadge?.())?.catch(() => {});
+  }, [atencao]);
+
   // Service worker: páginas abrem sem internet e as notificações chegam. Só no site publicado.
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;

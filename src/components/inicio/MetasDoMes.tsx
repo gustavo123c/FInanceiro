@@ -4,6 +4,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Previsao } from "@/lib/financas/analise";
 import type { Projecao } from "@/lib/financas/projecao";
 import { GraficoProjecao } from "@/components/graficos/GraficoProjecao";
+import { Comemorar } from "./Comemorar";
 
 export interface MetaDoMes {
   id: string;
@@ -14,7 +15,7 @@ export interface MetaDoMes {
   cor: string | null;
 }
 
-function Barra({ m }: { m: MetaDoMes }) {
+function Barra({ m, mes }: { m: MetaDoMes; mes: string }) {
   const limite = m.tipo === "limite_categoria";
   const f = m.valorCentavos > 0 ? Math.max(0, m.atual) / m.valorCentavos : 0;
   const estourou = limite && f > 1;
@@ -30,7 +31,10 @@ function Barra({ m }: { m: MetaDoMes }) {
         </span>
       </div>
       <div className="bg-superficie-2 mt-1.5 h-1.5 rounded-full">
-        <div className="barra-cresce h-full rounded-full" style={{ width: `${Math.max(2, Math.min(1, f) * 100)}%`, background: cor }} />
+        <div
+          className={`barra-cresce h-full rounded-full ${batida ? "meta-batida" : ""}`}
+          style={{ width: `${Math.max(2, Math.min(1, f) * 100)}%`, background: cor }}
+        />
       </div>
       {(estourou || perto || batida || !limite) && (
         <p
@@ -47,6 +51,7 @@ function Barra({ m }: { m: MetaDoMes }) {
           ) : batida ? (
             <>
               <CheckCircle2 className="size-3.5" aria-hidden /> Meta batida
+              <Comemorar chave={`${m.id}:${mes}`} />
             </>
           ) : (
             <>Faltam {formatarBRL(m.valorCentavos - Math.max(0, m.atual))}</>
@@ -65,6 +70,7 @@ export function MetasDoMes({
   nomeDoMes,
   diaHoje,
   podeEditar,
+  mes,
 }: {
   previsao: Previsao | null;
   projecao: Projecao | null;
@@ -72,6 +78,8 @@ export function MetasDoMes({
   nomeDoMes: string;
   diaHoje: number;
   podeEditar: boolean;
+  /** aaaa-mm: a comemoração de meta batida acontece uma vez por mês */
+  mes: string;
 }) {
   if (!projecao && !metas.length) return null;
   const negativo = projecao ? projecao.saldoFinal < 0 : false;
@@ -136,7 +144,7 @@ export function MetasDoMes({
       {metas.length > 0 ? (
         <ul className={`divide-borda divide-y ${projecao ? "border-borda mt-4 border-t pt-1" : "mt-2"}`}>
           {metas.map((m) => (
-            <Barra key={m.id} m={m} />
+            <Barra key={m.id} m={m} mes={mes} />
           ))}
         </ul>
       ) : (

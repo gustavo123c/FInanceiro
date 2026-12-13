@@ -20,6 +20,7 @@ import { Assistente } from "./Assistente";
 import { Racha } from "./Racha";
 import { Conexao } from "./Conexao";
 import { TransicaoMes } from "./TransicaoMes";
+import { PuxarAtualizar } from "./PuxarAtualizar";
 
 const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
@@ -180,6 +181,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         </div>
         <BarraInferior />
         <TransicaoMes />
+        <PuxarAtualizar />
         <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />
         <Assistente aberta={assistente} onFechar={() => setAssistente(false)} />
         <Racha transacao={racha} onFechar={() => setRacha(null)} />

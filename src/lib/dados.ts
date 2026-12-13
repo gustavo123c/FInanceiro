@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { atalhosFrequentes } from "@/lib/financas/atalhos";
+import { hojeISO } from "@/lib/financas/datas";
 import type { FormaPagamento, ModoCartao, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import type {
@@ -184,7 +185,7 @@ export async function listarCategorias(supabase: Cliente, incluirArquivadas = fa
 /** Tudo o que o "casco" do site precisa: header, modal de adicionar, ⌘K. */
 export async function carregarDadosApp(): Promise<DadosApp> {
   const { supabase, perfil, email, empresa, papel, id } = await exigirUsuario();
-  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, revisao, meus, espera, pix] = await Promise.all([
+  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, revisao, meus, espera, pix, vencidos] = await Promise.all([
     listarCategorias(supabase),
     supabase.from("pessoas").select("id, nome").order("nome"),
     supabase.from("contas").select("id, nome, tipo, arquivada").eq("arquivada", false).order("criado_em"),
@@ -202,6 +203,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     supabase.from("transacoes").select("id", { count: "exact", head: true }).eq("responsavel_id", id).in("status", ["pendente", "em_revisao", "aprovado"]),
     supabase.from("transacoes").select("id", { count: "exact", head: true }).is("data", null).neq("status", "cancelado"),
     supabase.from("pix_recebedor").select("chave, nome, cidade").eq("usuario_id", id).maybeSingle(),
+    supabase.from("transacoes").select("id", { count: "exact", head: true }).lt("vencimento", hojeISO()).in("status", ["pendente", "em_revisao", "aprovado"]),
   ]);
   const contagem = new Map<string, number>();
   (usos.data ?? []).forEach((u) => u.categoria_id && contagem.set(u.categoria_id, (contagem.get(u.categoria_id) ?? 0) + 1));
@@ -216,7 +218,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
       .map((m) => ({ id: m.empresa!.id, nome: m.empresa!.nome, papel: m.papel }))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     centrosCusto: (centros.data ?? []) as CentroCusto[],
-    contagens: { revisao: revisao.count ?? 0, meus: meus.count ?? 0, espera: espera.count ?? 0 },
+    contagens: { revisao: revisao.count ?? 0, meus: meus.count ?? 0, espera: espera.count ?? 0, vencidos: vencidos.count ?? 0 },
     categorias: cats.map((c) => ({ ...c, usos: contagem.get(c.id) ?? 0 })),
     pessoas: (pessoas.data ?? []) as Pessoa[],
     contas: (contas.data ?? []) as Conta[],

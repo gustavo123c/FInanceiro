@@ -15,6 +15,7 @@ import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
 import { projetarMes } from "@/lib/financas/projecao";
+import { compararCategorias, rotuloComparacao } from "@/lib/financas/comparativo";
 import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
 import { BotaoPerguntar } from "@/components/app/Assistente";
 import { AvisosDetetive } from "@/components/inicio/Detetive";
@@ -104,6 +105,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   });
   const ritmo = ritmoDoMes(doMes, mes, anteriores, hoje, modo);
   const top = r.porCategoria.slice(0, 5);
+  // Cada categoria contra a média dos 3 meses anteriores; no mês corrente, só até o mesmo dia (comparação justa).
+  const diaCorte = mes === hoje.slice(0, 7) ? Number(hoje.slice(8)) : null;
+  const comparacoes = compararCategorias(
+    top,
+    anteriores.map(({ mes: m, movs }) => {
+      const l = limitesDoMes(m);
+      const fimCorte = diaCorte ? `${m}-${String(Math.min(diaCorte, diasNoMes(m))).padStart(2, "0")}` : l.fim;
+      return calcularResumo(filtrarPeriodo(movs, l.inicio, fimCorte), modo).porCategoria;
+    }),
+  );
   const previsao = mes === hoje.slice(0, 7) ? previsaoDoMes(ritmo, mes, r.saldo) : null;
   // Saldo do mês acumulado dia a dia até hoje (para a projeção e o "pode gastar por dia").
   const diaHoje = mes === hoje.slice(0, 7) ? Number(hoje.slice(8)) : 0;
@@ -354,6 +365,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             metas={metas}
             nomeDoMes={nomeMes(mes).toLowerCase()}
             podeEditar={papel !== "visualizador"}
+            mes={mes}
           />
         </div>
 
@@ -395,6 +407,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
               {top.map((c) => {
                 const f = r.saidas > 0 ? c.total / r.saidas : 0;
                 const cor = cores.get(c.categoria) ?? "var(--texto-3)";
+                const comp = comparacoes.get(c.categoria);
+                const rotulo = comp ? rotuloComparacao(comp) : null;
                 return (
                   <li key={c.categoria}>
                     <Link
@@ -408,9 +422,30 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
                         <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(f)}</span>
                         <ChevronRight className="text-texto-3 size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                       </div>
-                      <div className="bg-superficie-2 mt-1.5 mr-14 ml-4 h-1.5 rounded-full">
+                      <div className="bg-superficie-2 relative mt-1.5 mr-14 ml-4 h-1.5 rounded-full">
                         <div className="barra-cresce h-full rounded-full" style={{ width: `${Math.max(2, f * 100)}%`, background: cor }} />
+                        {/* Risquinho: onde ficaria a média dos meses anteriores */}
+                        {comp?.tipo === "media" && r.saidas > 0 && (
+                          <span
+                            className="bg-texto-2 absolute -top-1 h-3.5 w-0.5 rounded-full"
+                            style={{ left: `${Math.min(100, (comp.media / r.saidas) * 100)}%` }}
+                            aria-hidden
+                          />
+                        )}
                       </div>
+                      {rotulo && (
+                        <p
+                          className={`mt-1 ml-4 flex items-center gap-1 text-[12px] ${rotulo.tom === "acima" ? "text-alerta" : rotulo.tom === "abaixo" ? "text-entrada" : "text-texto-3"}`}
+                        >
+                          {rotulo.tom === "acima" ? (
+                            <ArrowUp className="size-3" aria-hidden />
+                          ) : rotulo.tom === "abaixo" ? (
+                            <ArrowDown className="size-3" aria-hidden />
+                          ) : null}
+                          {rotulo.texto}
+                          {comp?.tipo === "media" && <span className="text-texto-3 valor">· média {formatarBRL(Math.round(comp.media))}</span>}
+                        </p>
+                      )}
                     </Link>
                   </li>
                 );
