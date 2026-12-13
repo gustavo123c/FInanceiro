@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { io } from "next/cache";
 import { cache } from "react";
+import { cookieSeguro } from "@/lib/seguranca";
 
 export async function criarClienteServidor() {
   const cookieStore = await cookies();
@@ -11,7 +12,7 @@ export async function criarClienteServidor() {
       getAll: () => cookieStore.getAll(),
       setAll(lista) {
         try {
-          lista.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+          lista.forEach(({ name, value, options }) => cookieStore.set(name, value, cookieSeguro(options)));
         } catch {
           // Chamado de um Server Component: o proxy renova a sessão, pode ignorar.
         }

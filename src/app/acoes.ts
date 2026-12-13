@@ -11,6 +11,8 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import { emailDoUsuario } from "@/lib/login";
 import { MAX_PARCELAS, parcelar } from "@/lib/financas/parcelas";
 import { foraDoNormal } from "@/lib/financas/comparativo";
+import { anotarLogin, esperaLogin, tempoDeEspera } from "@/lib/limite-login";
+import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
 
 const uuid = z.uuid();
@@ -64,7 +66,7 @@ async function resolverPessoa(supabase: Cliente, nome: string | null): Promise<s
     .insert({ nome: capitalizar(nome), nome_normalizado: norm })
     .select("id")
     .single();
-  if (error) throw new Error("Não foi possível salvar a pessoa.");
+  if (error) throw new ErroVisivel("Não foi possível salvar a pessoa.");
   return data.id;
 }
 
@@ -224,7 +226,7 @@ export async function criarLancamento(
     }
     return { ok: true, id: data.id, mensagem };
   } catch (e) {
-    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao salvar" };
+    return { ok: false, erro: mensagemSegura(e, "Não foi possível salvar. Tente de novo.") };
   }
 }
 
@@ -285,7 +287,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
       },
     };
   } catch (e) {
-    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao salvar" };
+    return { ok: false, erro: mensagemSegura(e, "Não foi possível salvar. Tente de novo.") };
   }
 }
 
@@ -503,11 +505,23 @@ export async function entrarComSenha(_: EstadoEntrar, form: FormData): Promise<E
     .toLowerCase();
   const senha = String(form.get("senha") ?? "");
   if (!usuario || !senha) return { ok: false, mensagem: "Digite usuário e senha." };
+  if (usuario.length > 120 || senha.length > 200) return { ok: false, mensagem: "Usuário ou senha incorretos." };
+  const limite = await esperaLogin();
+  if (limite.segundos > 0) {
+    return { ok: false, mensagem: `Muitas tentativas erradas. Por segurança, espere ${tempoDeEspera(limite.segundos)} e tente de novo.` };
+  }
   const email = emailDoUsuario(usuario);
   const supabase = await criarClienteServidor();
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+  // Acerto zera o contador; só senha errada conta como tentativa (falha do Supabase não pune ninguém).
+  if (!error) await anotarLogin(limite.chave, true);
+  else if (error.code === "invalid_credentials") await anotarLogin(limite.chave, false);
   if (error) {
-    if (error.code === "invalid_credentials") return { ok: false, mensagem: "Usuário ou senha incorretos." };
+    if (error.code === "invalid_credentials") {
+      // Um pouco de espera a cada erro deixa adivinhar senhas bem mais lento.
+      await new Promise((ok) => setTimeout(ok, 600));
+      return { ok: false, mensagem: "Usuário ou senha incorretos." };
+    }
     return { ok: false, mensagem: "Não foi possível entrar agora. Tente em alguns minutos." };
   }
   redirect("/");
@@ -548,7 +562,7 @@ export async function excluirMinhaConta() {
   const u = await usuarioAtual();
   if (!u) redirect("/entrar");
   const { error } = await u.supabase.rpc("excluir_minha_conta");
-  if (error) throw new Error("Não foi possível excluir a conta.");
+  if (error) throw new ErroVisivel("Não foi possível excluir a conta.");
   await u.supabase.auth.signOut();
   redirect("/entrar?excluida=1");
 }
@@ -680,6 +694,6 @@ export async function racharLancamento(entrada: z.infer<typeof esquemaRacha>): P
     const quem = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
     return { ok: true, ids: (data ?? []).map((d) => d.id), mensagem: `${quem} ${nomes.length === 1 ? "te deve" : "te devem"} ${formatarBRL(soma)}` };
   } catch (e) {
-    return { ok: false, erro: e instanceof Error ? e.message : "Erro ao rachar" };
+    return { ok: false, erro: mensagemSegura(e, "Não foi possível rachar agora. Tente de novo.") };
   }
 }

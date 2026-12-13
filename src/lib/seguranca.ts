@@ -22,7 +22,6 @@ export function destinoSeguro(proximo: string | null | undefined, padrao = "/"):
 /** Cabeçalhos HTTP de segurança aplicados a todas as respostas (next.config.ts). */
 export function cabecalhosSeguranca(opcoes: { supabaseUrl?: string; dev?: boolean }) {
   const supabase = opcoes.supabaseUrl ? new URL(opcoes.supabaseUrl).origin : "";
-  const supabaseWs = supabase.replace(/^http/, "ws");
   const csp = [
     "default-src 'self'",
     // 'unsafe-inline': script do tema no <head> e os scripts de hidratação do Next.
@@ -30,21 +29,48 @@ export function cabecalhosSeguranca(opcoes: { supabaseUrl?: string; dev?: boolea
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' ${supabase} ${supabaseWs}`.trim(),
+    // O navegador só conversa com o próprio site: o Supabase é chamado pelo servidor (a sessão fica em cookie httpOnly).
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "media-src 'self'",
+    "frame-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "object-src 'none'",
     // O login com Google sai do formulário para o Supabase e depois para o Google.
     `form-action 'self' ${supabase} https://accounts.google.com`.trim(),
+    ...(opcoes.dev ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
   const lista = [
     { key: "Content-Security-Policy", value: csp },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+    // Microfone só para o próprio site (lançar por voz); o resto, desligado.
+    { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()" },
     { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+    { key: "X-DNS-Prefetch-Control", value: "off" },
   ];
   if (!opcoes.dev) lista.push({ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" });
   return lista;
+}
+
+/**
+ * Opções do cookie de sessão: httpOnly (um script injetado não consegue ler a sessão), SameSite=Lax
+ * e Secure em produção. Nenhum código do navegador usa o Supabase direto, então nada precisa ler o cookie.
+ */
+export function cookieSeguro<T extends object>(opcoes: T | undefined, producao = process.env.NODE_ENV === "production") {
+  return { ...opcoes, httpOnly: true, sameSite: "lax" as const, secure: producao, path: "/" };
+}
+
+/** Erro com mensagem feita para a pessoa ler. Qualquer outro erro vira uma mensagem genérica. */
+export class ErroVisivel extends Error {}
+
+/** Mensagem que pode ir para o navegador: a do ErroVisivel ou a genérica (o detalhe fica só no log do servidor). */
+export function mensagemSegura(e: unknown, generica: string): string {
+  if (e instanceof ErroVisivel) return e.message;
+  console.error(e);
+  return generica;
 }

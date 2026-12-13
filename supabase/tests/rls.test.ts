@@ -24,6 +24,16 @@ async function como<T>(usuario: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Como o servidor chama as funções do cron: sem login (chave pública). */
+async function comoAnon<T>(fn: () => Promise<T>): Promise<T> {
+  await db.exec(`set role anon;`);
+  try {
+    return await fn();
+  } finally {
+    await db.exec(`reset role;`);
+  }
+}
+
 const inserirTransacao = (extra = "", valores = "") =>
   db.query(
     `insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup${extra})
@@ -42,6 +52,7 @@ beforeAll(async () => {
     grant usage on schema auth to authenticated;
     grant execute on function auth.uid() to authenticated;
     grant usage on schema public to authenticated;
+    grant usage on schema public to anon;
     -- como no Supabase: tabelas novas já nascem com permissão; o RLS e os revokes da migração restringem
     alter default privileges in schema public grant all on tables to authenticated;
     alter default privileges in schema public grant all on sequences to authenticated;
@@ -63,7 +74,10 @@ beforeAll(async () => {
   empresaA = (await db.query<{ id: string }>(`select empresa_atual_id id from public.usuarios where id = $1`, [A])).rows[0].id;
 
   await db.exec(`
+    -- B se cadastrou sozinho num período em que o cadastro estava aberto
+    insert into privado.config values ('cadastro_aberto', 'sim');
     insert into auth.users (id, email) values ('${B}', 'b@teste.test');
+    delete from privado.config where chave = 'cadastro_aberto';
     insert into auth.users (id, email, raw_app_meta_data) values
       ('${C}', 'c@teste.test', '{"empresa_id": "${empresaA}", "papel": "visualizador"}'),
       ('${D}', 'd@teste.test', '{"empresa_id": "${empresaA}", "papel": "editor", "cargo": "Analista"}');
@@ -124,15 +138,17 @@ describe("pix e notificações", () => {
   });
 
   it("dados dos avisos só saem com o segredo do cron", async () => {
-    await expect(como(B, () => db.query(`select public.dados_avisos('errado')`))).rejects.toThrow(/não autorizado/);
+    await expect(comoAnon(() => db.query(`select public.dados_avisos('errado')`))).rejects.toThrow(/não autorizado/);
+    // Quem está logado nem chega a chamar: as funções do cron são só do servidor.
+    await expect(como(B, () => db.query(`select public.dados_avisos('segredo-teste')`))).rejects.toThrow(/permission denied/);
     await expect(como(B, () => db.query(`select * from privado.avisos_enviados`))).rejects.toThrow(/permission denied/);
   });
 
   it("com o segredo certo, devolve quem tem notificação e não repete avisos", async () => {
     await db.exec(`insert into privado.config values ('hash_cron', encode(sha256(convert_to('segredo-teste', 'UTF8')), 'hex'))`);
-    const r = await como(B, () => db.query<{ d: { usuario_id: string; inscricoes: unknown[] }[] }>(`select public.dados_avisos('segredo-teste') d`));
+    const r = await comoAnon(() => db.query<{ d: { usuario_id: string; inscricoes: unknown[] }[] }>(`select public.dados_avisos('segredo-teste') d`));
     expect(r.rows[0].d.map((u) => u.usuario_id)).toEqual([B]);
-    const reg = () => como(B, () => db.query<{ r: string[] }>(`select public.registrar_avisos('segredo-teste', '${B}', array['semana:2026-12-13']) r`));
+    const reg = () => comoAnon(() => db.query<{ r: string[] }>(`select public.registrar_avisos('segredo-teste', '${B}', array['semana:2026-12-13']) r`));
     expect((await reg()).rows[0].r).toEqual(["semana:2026-12-13"]);
     expect((await reg()).rows[0].r).toEqual([]);
   });
@@ -290,5 +306,31 @@ describe("valores e exclusão", () => {
     }
     const a = await db.query<{ n: number }>(`select count(*)::int n from public.categorias where empresa_id = $1`, [empresaA]);
     expect(a.rows[0].n).toBe(12);
+  });
+});
+
+describe("segurança", () => {
+  it("cadastro público fechado; convite de admin passa", async () => {
+    await expect(db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e1', 'intruso@x.test')`)).rejects.toThrow(
+      /Cadastro fechado/,
+    );
+    await db.exec(
+      `insert into auth.users (id, email, raw_app_meta_data) values ('00000000-0000-0000-0000-0000000000e2', 'convidado@x.test', '{"empresa_id": "${empresaA}", "papel": "visualizador"}')`,
+    );
+    const n = await db.query<{ n: number }>(`select count(*)::int n from auth.users where email in ('intruso@x.test', 'convidado@x.test')`);
+    expect(n.rows[0].n).toBe(1);
+  });
+
+  it("limita tentativas de login por aparelho e só com o segredo", async () => {
+    await db.exec(`insert into privado.config values ('hash_cron', encode(sha256(convert_to('segredo-teste', 'UTF8')), 'hex')) on conflict do nothing`);
+    const espera = async () => (await comoAnon(() => db.query<{ s: number }>(`select public.login_espera('segredo-teste', 'ip-x') s`))).rows[0].s;
+    for (let i = 0; i < 7; i++) await db.query(`select public.login_resultado('segredo-teste', 'ip-x', false)`);
+    expect(await espera()).toBe(0);
+    await db.query(`select public.login_resultado('segredo-teste', 'ip-x', false)`);
+    expect(await espera()).toBeGreaterThan(800);
+    expect((await db.query<{ s: number }>(`select public.login_espera('segredo-teste', 'outro-ip') s`)).rows[0].s).toBe(0);
+    await db.query(`select public.login_resultado('segredo-teste', 'ip-x', true)`);
+    expect(await espera()).toBe(0);
+    await expect(db.query(`select public.login_espera('errado', 'ip-x')`)).rejects.toThrow(/não autorizado/);
   });
 });
