@@ -66,7 +66,7 @@ export function Dica({ x, y, largura, children }: { x: number; y: number; largur
   return (
     <div
       role="status"
-      className="bg-superficie pointer-events-none absolute z-10 rounded-lg px-3 py-2 text-[12px] whitespace-nowrap shadow-[var(--sombra-flutuante)]"
+      className="dica-grafico pointer-events-none absolute z-10 rounded-xl px-3 py-2 text-[12px] whitespace-nowrap shadow-[var(--sombra-flutuante)]"
       style={{ top: Math.max(0, y - 8), left: esquerda ? undefined : x + 12, right: esquerda ? largura - x + 12 : undefined }}
     >
       {children}

@@ -240,10 +240,12 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
   };
 
   return (
-    <aside className="border-borda bg-lateral fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r lg:flex">
+    <aside className="border-borda vidro-lateral fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r lg:flex">
       <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-        <SimboloSaldo className="text-texto size-[18px]" />
-        <span className="text-[15px] font-semibold tracking-tight">Saldo</span>
+        <span className="logo-marca size-7 rounded-lg">
+          <SimboloSaldo className="size-4" />
+        </span>
+        <span className="text-[15px] font-bold tracking-tight">Saldo</span>
       </div>
       <div className="px-2.5 pb-2">
         <SeletorEmpresa />
@@ -303,7 +305,7 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
   );
 
   return (
-    <div className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 backdrop-blur-md lg:flex">
+    <div className="nao-imprimir border-borda vidro-barra linha-brilho sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 lg:flex">
       <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
         <span className="text-texto-3 truncate">{dados.empresa.nome}</span>
         <span className="text-texto-3" aria-hidden>

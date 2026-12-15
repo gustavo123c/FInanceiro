@@ -215,7 +215,7 @@ export function TelaTransacoes({
       <nav ref={abas} aria-label="Visões" className="border-borda trilho relative -mx-4 mb-3 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
         <span
           ref={sublinhado}
-          className="indicador-deslizante bg-texto pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full opacity-0"
+          className="indicador-deslizante sublinhado-marca pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full opacity-0"
           aria-hidden
         />
         {FILAS.map((f) => {

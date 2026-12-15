@@ -57,7 +57,7 @@ export function SaldoVivo({
       <h2 id="titulo-saldo" className="text-texto-2 relative text-[13px] font-medium">
         {dia !== null ? `Saldo em ${dia + 1} de ${nomeMes}` : `Saldo de ${nomeMes}`}
       </h2>
-      <p className="relative mt-1 text-[40px] leading-[1.1] font-semibold tracking-tight">
+      <p className="numero-destaque relative mt-1 text-[44px] leading-[1.1] font-bold tracking-tight">
         <ValorDestaque centavos={valor} contar={dia === null} />
       </p>
       <div className="relative min-h-5">{dia === null ? children : <p className="text-texto-3 text-[13px]">Arraste para ver outros dias</p>}</div>

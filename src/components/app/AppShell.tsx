@@ -20,6 +20,7 @@ import { Assistente } from "./Assistente";
 import { Racha } from "./Racha";
 import { Conexao } from "./Conexao";
 import { TransicaoMes } from "./TransicaoMes";
+import { Ambiente } from "./Ambiente";
 import { PuxarAtualizar } from "./PuxarAtualizar";
 
 const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -164,6 +165,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   return (
     <Contexto.Provider value={ctx}>
       <NavegacaoFluida>
+        <Ambiente />
         <a
           href="#conteudo"
           className="focus:bg-superficie sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:px-3 focus:py-2"

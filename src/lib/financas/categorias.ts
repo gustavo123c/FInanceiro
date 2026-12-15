@@ -48,7 +48,7 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
   },
   {
     nome: "Lazer",
-    cor: "#e24d8b",
+    cor: "#d6409f",
     icone: "party-popper",
     palavras: ["bar", "cerveja", "chopp", "balada", "cinema", "show", "ingresso", "festa", "boteco", "role"],
   },
@@ -76,7 +76,7 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
   },
   {
     nome: "Moradia",
-    cor: "#00a888",
+    cor: "#12a5bd",
     icone: "home",
     palavras: ["aluguel", "condominio", "luz", "energia", "enel", "agua", "sabesp", "internet", "gas", "iptu", "vivo", "claro", "tim"],
   },
@@ -88,7 +88,7 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
   },
   {
     nome: "Educação",
-    cor: "#6aabf1",
+    cor: "#5b9cf0",
     icone: "graduation-cap",
     palavras: ["curso", "faculdade", "escola", "livro", "mensalidade", "udemy", "alura", "material escolar"],
   },

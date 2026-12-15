@@ -179,10 +179,10 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   );
 
   return (
-    <header className="nao-imprimir border-borda bg-fundo/85 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden">
+    <header className="nao-imprimir border-borda vidro-barra linha-brilho sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] lg:hidden">
       <div className="container-app flex h-16 items-center gap-1 md:gap-4">
         <Link href={link("/")} className="alvo-44 flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
-          <span className="bg-tinta text-tinta-texto grid size-8 place-items-center rounded-lg">
+          <span className="logo-marca size-8 rounded-lg">
             <SimboloSaldo className="size-[18px]" />
           </span>
           <span className="hidden md:inline">Saldo</span>
@@ -230,7 +230,7 @@ export function BarraInferior() {
   return (
     <nav
       aria-label="Principal"
-      className="nao-imprimir border-borda bg-superficie/95 fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="nao-imprimir border-borda vidro-barra fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div ref={caixa} className="relative flex items-center px-1">
         {/* Uma pílula só, que desliza até a aba tocada */}
@@ -243,7 +243,7 @@ export function BarraInferior() {
               type="button"
               onClick={() => abrirAdicionar()}
               aria-label="Adicionar lançamento"
-              className="bg-marca text-marca-texto grid size-12 place-items-center rounded-2xl shadow-md active:scale-95"
+              className="fab-marca grid size-12 place-items-center rounded-2xl active:scale-95"
             >
               <Plus className="size-6" strokeWidth={2.5} />
             </button>

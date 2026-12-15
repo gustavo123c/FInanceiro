@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Inbox, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, ChevronRight, Inbox, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
 import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
@@ -30,6 +30,8 @@ function Indicador({
   contexto,
   href,
   tom,
+  icone: Icone,
+  cor,
   className = "",
 }: {
   rotulo: string;
@@ -37,12 +39,18 @@ function Indicador({
   contexto: string;
   href: string;
   tom?: "alerta" | "perigo";
+  icone: LucideIcon;
+  cor: string;
   className?: string;
 }) {
   return (
-    <Link href={href} className={`card group hover:border-borda-forte toque block p-4 transition-colors ${className}`}>
-      <p className="text-texto-2 flex items-center justify-between text-[12.5px] font-medium">
-        {rotulo}
+    <Link href={href} className={`card group toque block overflow-hidden p-4 ${className}`} style={{ "--cor": cor } as React.CSSProperties}>
+      <span className="indicador-brilho" aria-hidden />
+      <p className="text-texto-2 flex items-center gap-2 text-[12.5px] font-medium">
+        <span className="indicador-icone grid size-7 shrink-0 place-items-center rounded-lg">
+          <Icone className="size-[15px]" aria-hidden />
+        </span>
+        <span className="flex-1 truncate">{rotulo}</span>
         <ChevronRight className="text-texto-3 size-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
       </p>
       <p className="valor mt-1.5 text-[22px] leading-tight font-semibold">{valor}</p>
@@ -240,6 +248,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           valor={formatarBRL(r.saldo)}
           contexto={comparacao ?? "Entradas menos gastos e investimentos"}
           href={comMes("/resumo")}
+          icone={Wallet}
+          cor="var(--marca)"
           className="max-lg:hidden"
         />
         <Indicador
@@ -248,6 +258,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           contexto={vencidos > 0 ? `${vencidos} vencido${vencidos === 1 ? "" : "s"}` : `${aPagar.length} em aberto`}
           tom={vencidos > 0 ? "perigo" : undefined}
           href={filaHref("abertos")}
+          icone={ArrowUpRight}
+          cor="var(--perigo)"
           className="max-lg:min-w-[160px] max-lg:flex-1"
         />
         <Indicador
@@ -255,6 +267,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           valor={formatarBRL(soma(aReceber))}
           contexto={`${aReceber.length} em aberto`}
           href={filaHref("abertos")}
+          icone={ArrowDownLeft}
+          cor="var(--entrada)"
           className="max-lg:min-w-[160px] max-lg:flex-1"
         />
         <Indicador
@@ -263,6 +277,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           contexto={aguardando ? "Pendentes ou em revisão" : "Nada parado na fila"}
           tom={aguardando ? "alerta" : undefined}
           href={filaHref("revisao")}
+          icone={Inbox}
+          cor="var(--alerta)"
           className="max-lg:min-w-[160px] max-lg:flex-1"
         />
       </section>
