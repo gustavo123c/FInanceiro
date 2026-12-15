@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, ChevronRight, Inbox, Sparkles, Wallet, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, ChevronRight, Inbox, Wallet, type LucideIcon } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
 import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
@@ -358,42 +358,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
               </Link>
             </p>
           </div>
-        )}
-
-        {diaHoje > 0 && diaHoje <= 7 && (
-          <Link
-            href="/retrospectiva"
-            className="toque card flex items-center gap-3 p-4 max-lg:order-4"
-            style={{ background: "linear-gradient(120deg, color-mix(in srgb, var(--marca) 22%, var(--superficie)), var(--superficie))" }}
-          >
-            <Sparkles className="text-marca size-5 shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-medium">Sua retrospectiva de {nomeMes(deslocarMes(mes, -1)).toLowerCase()} está pronta</span>
-              <span className="text-texto-2 block text-[12.5px]">Os destaques do mês, em telas animadas.</span>
-            </span>
-            <ChevronRight className="text-texto-3 size-4" aria-hidden />
-          </Link>
-        )}
-
-        {/* Dezembro e começo de janeiro: a retrospectiva do ano */}
-        {(hoje.slice(5, 7) === "12" || (hoje.slice(5, 7) === "01" && Number(hoje.slice(8)) <= 15)) && (
-          <Link
-            href={`/retrospectiva?ano=${hoje.slice(5, 7) === "12" ? hoje.slice(0, 4) : Number(hoje.slice(0, 4)) - 1}`}
-            className="toque card flex items-center gap-3 p-4 max-lg:order-4"
-            style={{
-              background:
-                "linear-gradient(120deg, color-mix(in srgb, var(--invest) 26%, var(--superficie)), color-mix(in srgb, var(--marca) 14%, var(--superficie)))",
-            }}
-          >
-            <Sparkles className="text-invest size-5 shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-medium">
-                Seu {hoje.slice(5, 7) === "12" ? hoje.slice(0, 4) : Number(hoje.slice(0, 4)) - 1} em retrospectiva
-              </span>
-              <span className="text-texto-2 block text-[12.5px]">O ano em telas: pódio das categorias, mês mais caro e mais.</span>
-            </span>
-            <ChevronRight className="text-texto-3 size-4" aria-hidden />
-          </Link>
         )}
 
         <div className="empty:hidden max-lg:order-4">

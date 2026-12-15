@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Movimento } from "./tipos";
 import { periodoDaPergunta, responderLocal, type DadosAssistente } from "./assistente";
+import { limpar, quantia } from "./assistente-assunto";
 
 const HOJE = "2026-12-12";
 let n = 0;
@@ -77,5 +78,164 @@ describe("assistente: dias, continuações e nomes", () => {
   });
   it("sem pergunta anterior, continuação não é respondida", () => {
     expect(responderLocal("e nos ultimos 5 dias?", d)).toBeNull();
+  });
+});
+
+describe("assistente: períodos novos", () => {
+  const per = (t: string) => periodoDaPergunta(limpar(t), HOJE); // 12/12/2026 é sábado
+  it.each([
+    ["dia 5", "2026-12-05", "2026-12-05"],
+    ["no dia 20", "2026-11-20", "2026-11-20"],
+    ["dia 3 de novembro", "2026-11-03", "2026-11-03"],
+    ["dia 05/11", "2026-11-05", "2026-11-05"],
+    ["de 1 a 10", "2026-12-01", "2026-12-10"],
+    ["do dia 5 ao dia 8 de novembro", "2026-11-05", "2026-11-08"],
+    ["desde outubro", "2026-10-01", HOJE],
+    ["em novembro de 2025", "2025-11-01", "2025-11-30"],
+    ["ano passado", "2025-01-01", "2025-12-31"],
+    ["em 2025", "2025-01-01", "2025-12-31"],
+    ["anteontem", "2026-12-10", "2026-12-10"],
+    ["no fim de semana", "2026-12-12", "2026-12-13"],
+    ["fim de semana passado", "2026-12-05", "2026-12-06"],
+    ["na segunda", "2026-12-07", "2026-12-07"],
+    ["mês retrasado", "2026-10-01", "2026-10-31"],
+    ["este mês até hoje", "2026-12-01", "2026-12-31"],
+  ])("%s", (t, inicio, fim) => {
+    expect(per(t)).toMatchObject({ inicio, fim });
+  });
+});
+
+describe("assistente: valores e assunto", () => {
+  it("lê valores em reais", () => {
+    expect(quantia(limpar("posso gastar R$ 1.500,50?"))).toBe(150050);
+    expect(quantia(limpar("posso comprar algo de 200 reais"))).toBe(20000);
+    expect(quantia(limpar("posso gastar 200?"))).toBe(20000);
+    expect(quantia(limpar("2 mil reais"))).toBe(200000);
+    expect(quantia(limpar("quanto posso gastar nos 5 dias"))).toBeNull();
+    expect(quantia(limpar("gastos de 1 a 10"))).toBeNull();
+  });
+  it("limpar duas vezes dá no mesmo (a pergunta anterior volta já limpa)", () => {
+    const t = limpar("Gastos acima de R$ 50,00 em Alimentação?");
+    expect(limpar(t)).toBe(t);
+  });
+  it("erro de digitação e sinônimo", () => {
+    expect(responderLocal("quanto gastei com ubre", d)?.texto).toContain("com Uber este mês");
+    expect(responderLocal("quanto gastei com comida", d)?.texto).toContain("com Alimentação");
+    expect(responderLocal("quanto gastei com mercdo", d)?.texto).toContain("com Mercado");
+  });
+  it("não inventa assunto", () => {
+    expect(responderLocal("quanto gastei com viagem", d)?.texto).toContain('Não encontrei lançamentos com "viagem"');
+    expect(responderLocal("quanto gastei no total este mês?", d)?.texto).toBe("Você gastou R$ 265,00 este mês.");
+  });
+  it("só o assunto", () => {
+    expect(responderLocal("uber", d)?.texto).toContain("R$ 65,00 com Uber");
+    expect(responderLocal("mercado mês passado", d)?.texto).toContain("R$ 100,00 com Mercado em novembro");
+    expect(responderLocal("salário", d)?.texto).toContain("Você recebeu R$ 3.000,00");
+  });
+});
+
+describe("assistente: perguntas novas", () => {
+  const pj = { livre: 100000, porDia: 5000, diasRestantes: 20, fixasAPagar: 0, fixasAReceber: 0, saldoFinal: 80000, primeiroNegativo: null, dias: [] };
+  const dp: DadosAssistente = { ...d, projecao: pj };
+  const t = (q: string, ant?: string) => responderLocal(q, dp, ant);
+
+  it("simula um gasto", () => {
+    expect(t("posso gastar 200?")?.texto).toBe("Dá, sim. Depois de gastar R$ 200,00, ainda sobram R$ 800,00 para os 20 dias que faltam.");
+    expect(t("dá pra comprar algo de R$ 1.500,00?")?.texto).toContain("faltariam R$ 500,00");
+    expect(t("Quanto posso gastar por dia?")?.texto).toContain("R$ 50,00 por dia");
+  });
+  it("compara os mesmos dias do mês passado", () => {
+    const r = t("gastei mais que no mês passado?")!;
+    expect(r.barras).toEqual([
+      { nome: "Dezembro até dia 12", valor: 26500 },
+      { nome: "Novembro até dia 12", valor: 3000 },
+    ]);
+    expect(r.texto).toContain("R$ 235,00 a mais");
+  });
+  it("compara dois meses fechados e um assunto", () => {
+    const comOutubro = { ...dp, movs: [...movs, mv("2026-10-04", "saida", "Farmácia", 5000, { categoria: "Saúde" })] };
+    const r = responderLocal("compare outubro com novembro", comOutubro)!;
+    expect(r.barras).toEqual([
+      { nome: "Novembro", valor: 13000 },
+      { nome: "Outubro", valor: 5000 },
+    ]);
+    expect(t("compare Uber com o mês passado")?.texto).toBe("Você gastou R$ 35,00 a mais com Uber (117%): R$ 65,00 contra R$ 30,00.");
+  });
+  it("média por mês e por dia", () => {
+    expect(t("qual minha média de gastos por mês?")?.texto).toBe("Em média, você gasta R$ 130,00 por mês (só novembro por enquanto).");
+    expect(t("quanto gasto em média por dia?")?.texto).toContain("por dia este mês");
+  });
+  it("onde gasto mais, dia e mês mais caros", () => {
+    const r = t("onde eu gasto mais?")!;
+    expect(r.texto).toContain("Alimentação: R$ 240,00, 91%");
+    expect(r.barras?.[0]).toMatchObject({ nome: "Alimentação", valor: 24000 });
+    expect(t("em que dia gastei mais?")?.texto).toContain("no dia 08/12, terça-feira: R$ 200,00");
+    expect(t("qual mês gastei mais?")?.texto).toContain("em dezembro: R$ 265,00");
+    expect(t("em qual dia da semana gasto mais?")?.texto).toContain("às terças");
+  });
+  it("lista, com filtro de valor", () => {
+    expect(t("mostre meus gastos com uber")?.lancamentos?.map((l) => l.descricao)).toEqual(["Uber Eats", "Uber"]);
+    expect(t("quais gastos acima de 100 reais?")?.lancamentos?.map((l) => l.descricao)).toEqual(["Mercado"]);
+    expect(t("meus últimos gastos")?.lancamentos).toHaveLength(5);
+    expect(t("o que comprei dia 5?")?.lancamentos?.map((l) => l.descricao)).toEqual(["Uber Eats"]);
+  });
+  it("última vez, quantas vezes e porcentagem", () => {
+    expect(t("quando foi a última vez que gastei com mercado?")?.texto).toContain("em 08/12, há 4 dias: R$ 200,00");
+    expect(t("quantas vezes andei de uber?")?.texto).toContain("Uber: 2 vezes este mês");
+    expect(t("quantos % gastei com alimentação?")?.texto).toContain("Alimentação foi 91%");
+    expect(t("quanto por cento da renda gastei?")?.texto).toBe("Você gastou 9% do que entrou este mês.");
+  });
+  it("resumo, previsão e contas a pagar", () => {
+    expect(t("como estou este mês?")?.texto).toContain("entraram R$ 3.000,00 e saíram R$ 265,00");
+    expect(t("como vou fechar o mês?")?.texto).toContain("sobra de R$ 800,00");
+    expect(t("gasto mais do que ganho?")?.texto).toContain("Sobraram");
+    expect(t("o que tenho para pagar?")?.texto).toContain("Nada a pagar");
+    const com = responderLocal("quanto devo?", { ...dp, aPagar: [{ id: "x", descricao: "Luz", valorCentavos: 12000, vencimento: "2026-12-10" }] });
+    expect(com?.texto).toBe("Você tem R$ 120,00 para pagar até o fim do mês. Uma conta já venceu.");
+    expect(com?.itens).toEqual(["Luz: R$ 120,00 (venceu 10/12)"]);
+  });
+  it("continua a conversa com média, lista e comparação", () => {
+    const r = t("quanto gastei com uber?")!;
+    expect(t("E a média por mês?", r.entendida)?.texto).toBe("Em média, você gasta com Uber R$ 30,00 por mês (só novembro por enquanto).");
+    expect(t("E comparado ao mês passado?", r.entendida)?.texto).toContain("com Uber (117%)");
+    expect(t("e quais foram os lançamentos?", r.entendida)?.lancamentos).toHaveLength(2);
+    expect(t("E no mês passado?", r.entendida)?.texto).toContain("R$ 30,00 com Uber em novembro");
+    expect(t("quem me deve?", r.entendida)?.texto).toContain("R$ 65,00");
+  });
+  it("não repete a resposta anterior quando a pergunta é outra coisa", () => {
+    const ant = t("quanto gastei com uber?")!.entendida;
+    expect(t("me conta uma piada", ant)).toBeNull();
+    expect(t("e com viagem?", ant)?.texto).toBe('Não encontrei lançamentos com "viagem".');
+    expect(t("e no total?", ant)?.texto).toBe("Você gastou R$ 265,00 este mês.");
+    expect(t("quanto gastei com ubr?")?.texto).toContain("com Uber");
+  });
+  it("não compara com um período sem lançamentos", () => {
+    expect(t("compare novembro com outubro")?.texto).toContain("Ainda não dá para comparar");
+  });
+  it("toda sugestão oferecida tem resposta", () => {
+    const perguntas = [
+      "oi",
+      "quanto gastei?",
+      "quanto gastei com uber?",
+      "quanto recebi?",
+      "quanto sobrou?",
+      "como estou?",
+      "onde gasto mais?",
+      "maior gasto",
+      "em que posso cortar?",
+      "gastei mais que mês passado?",
+      "compare uber com mês passado",
+      "média por mês",
+      "média por semana",
+      "posso gastar 200?",
+      "como vou fechar o mês?",
+      "o que tenho para pagar?",
+      "quanto gastei com uber em outubro",
+    ];
+    for (const q of perguntas) {
+      const r = t(q);
+      expect(r, q).not.toBeNull();
+      for (const s of r!.sugestoes ?? []) expect(t(s, r!.entendida)?.texto, `${q} → ${s}`).not.toMatch(/Não encontrei lançamentos com|^undefined/);
+    }
   });
 });

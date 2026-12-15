@@ -165,18 +165,3 @@ describe("previsão do mês", () => {
     expect(previsaoDoMes({ ...base, atual: Array(30).fill(1), media: null, diaReferencia: 30 }, "2026-11", 0)).toBeNull();
   });
 });
-
-describe("retrospectiva", () => {
-  it("monta os destaques do mês do exemplo", async () => {
-    const { montarRetrospectiva } = await import("./retrospectiva");
-    const r = montarRetrospectiva(SEED_DEZEMBRO, [], "2026-12", MODO_CARTAO_SEED)!;
-    const resumo = calcularResumo(DEZ, MODO_CARTAO_SEED);
-    expect(r.gastos).toBe(resumo.saidas);
-    expect(r.saldo).toBe(resumo.saldo);
-    expect(r.categoria?.nome).toBe(resumo.porCategoria[0].categoria);
-    expect(r.maiorGasto?.valor).toBeGreaterThan(0);
-    expect(r.dias).toBe(31);
-    expect(r.comparacao).toBeNull();
-    expect(montarRetrospectiva(SEED_DEZEMBRO, [], "2026-05", MODO_CARTAO_SEED)).toBeNull();
-  });
-});

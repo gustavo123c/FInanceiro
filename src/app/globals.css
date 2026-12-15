@@ -571,22 +571,6 @@ body {
       transform: rotate(-150deg) scale(0.85);
     }
   }
-  /* Retrospectiva: cada tela entra com os itens subindo em sequência */
-  .story-tela .story-item {
-    animation: subir 520ms var(--ease-saida) backwards;
-  }
-  .story-tela .story-item:nth-child(2) {
-    animation-delay: 140ms;
-  }
-  .story-tela .story-item:nth-child(3) {
-    animation-delay: 280ms;
-  }
-  .story-tela .story-item:nth-child(4) {
-    animation-delay: 420ms;
-  }
-  .story-tela .story-item:nth-child(n + 5) {
-    animation-delay: 560ms;
-  }
   @keyframes onda {
     from {
       transform: scale(1);
@@ -871,7 +855,6 @@ body {
     #conteudo > * > *,
     #conteudo > * > [class*="contents"] > *,
     .lista-entra > li,
-    .story-tela .story-item,
     .anim-baixo,
     .anim-direita,
     .rosca-gira,
@@ -928,7 +911,7 @@ body {
     margin: 0;
     padding: 0;
     border: 0;
-    background: color-mix(in srgb, var(--superficie) 92%, transparent);
+    background: color-mix(in srgb, var(--superficie) 98%, transparent);
     backdrop-filter: blur(22px) saturate(150%);
     -webkit-backdrop-filter: blur(22px) saturate(150%);
     color: var(--texto);
@@ -1753,7 +1736,7 @@ body {
     -webkit-backdrop-filter: blur(18px) saturate(160%);
   }
   .vidro-barra.fixed {
-    background: color-mix(in srgb, var(--superficie) 90%, transparent);
+    background: color-mix(in srgb, var(--superficie) 97%, transparent);
   }
   .linha-brilho {
     position: relative;
@@ -1915,6 +1898,65 @@ body {
   .sublinhado-marca {
     background: linear-gradient(90deg, var(--marca), var(--invest));
     box-shadow: 0 0 10px color-mix(in srgb, var(--marca) 70%, transparent);
+  }
+
+  /* "Pergunte": conversa sobre os próprios números */
+  .pergunta-topo {
+    background: linear-gradient(var(--superficie) 70%, transparent);
+  }
+  .pergunta-pronta {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    gap: 12px;
+    border-radius: 10px;
+    margin-inline: -10px;
+    width: calc(100% + 20px);
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 14.5px;
+    transition: background-color 160ms var(--ease-suave);
+  }
+  .pergunta-pronta:hover {
+    background: var(--marca-suave);
+  }
+  .pergunta-seta {
+    color: var(--texto-3);
+    transition: color 160ms var(--ease-suave);
+  }
+  .pergunta-pronta:hover .pergunta-seta {
+    color: var(--marca);
+  }
+  .pergunta-minha {
+    background: linear-gradient(100deg, var(--marca), color-mix(in srgb, var(--marca) 55%, var(--invest)));
+    color: var(--marca-texto);
+    font-weight: 500;
+  }
+  .pergunta-resposta {
+    background: color-mix(in srgb, var(--superficie-2) 80%, transparent);
+    border: 1px solid var(--borda);
+  }
+  .pergunta-pensando i {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--marca);
+    animation: pergunta-ponto 1s var(--ease-suave) infinite alternate;
+  }
+  .pergunta-pensando i:nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .pergunta-pensando i:nth-child(3) {
+    animation-delay: 320ms;
+  }
+  @keyframes pergunta-ponto {
+    from {
+      opacity: 0.25;
+    }
+    to {
+      opacity: 1;
+    }
   }
 
   /* Dica dos gráficos */

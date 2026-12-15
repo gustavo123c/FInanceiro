@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lightbulb, Sparkles } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, transacoesDoPeriodo } from "@/lib/dados";
 import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
 import { BotaoPerguntar } from "@/components/app/Assistente";
@@ -105,12 +105,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           </p>
         </div>
         <div className="nao-imprimir flex gap-2">
-          <Link href={`/retrospectiva${typeof sp.mes === "string" ? `?mes=${sp.mes}` : ""}`} className="btn btn-secundario">
-            <Sparkles className="text-marca size-4" aria-hidden /> Retrospectiva
-          </Link>
-          <Link href={`/retrospectiva?ano=${(typeof sp.mes === "string" ? sp.mes : hojeISO()).slice(0, 4)}`} className="btn btn-secundario">
-            <Sparkles className="text-invest size-4" aria-hidden /> Seu ano
-          </Link>
           <BotaoPerguntar />
           <BotaoImprimir />
         </div>
