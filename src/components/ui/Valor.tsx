@@ -57,7 +57,7 @@ export function ValorDestaque({ centavos, className = "", contar = true }: { cen
     <span className={`valor ${className}`} aria-label={formatarBRL(centavos)}>
       <span aria-hidden>
         {inteiro}
-        <span className="text-[0.55em] font-medium opacity-70">{cent}</span>
+        <span className="valor-centavos text-[0.55em] font-medium">{cent}</span>
       </span>
     </span>
   );

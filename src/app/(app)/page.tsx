@@ -295,20 +295,26 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             )}
           </SaldoVivo>
 
-          <dl className="border-borda relative mt-5 grid grid-cols-3 gap-2 border-t pt-4 min-[400px]:gap-3">
-            {(
-              [
-                ["Entradas", r.entradas],
-                ["Gastos", r.saidas],
-                ["Investido", r.investido],
-              ] as const
-            ).map(([rotulo, v]) => (
-              <div key={rotulo} className="min-w-0">
-                <dt className="text-texto-3 text-[12px]">{rotulo}</dt>
-                <dd className="valor mt-0.5 truncate text-[13.5px] font-semibold min-[400px]:text-[15px] sm:text-[16px]">{formatarBRL(v)}</dd>
-              </div>
-            ))}
-          </dl>
+          {/* A letra encolhe para os três caberem inteiros; se ainda assim não couber, quebra a linha (nunca corta o valor). */}
+          <div className="saldo-caixa border-borda relative mt-5 border-t pt-4">
+            <dl
+              className="saldo-trio flex flex-wrap justify-between gap-x-3 gap-y-2"
+              style={{ "--letras": [r.entradas, r.saidas, r.investido].reduce((n, v) => n + formatarBRL(v).length, 0) } as React.CSSProperties}
+            >
+              {(
+                [
+                  ["Entradas", r.entradas],
+                  ["Gastos", r.saidas],
+                  ["Investido", r.investido],
+                ] as const
+              ).map(([rotulo, v]) => (
+                <div key={rotulo} className="min-w-0">
+                  <dt className="text-texto-3 text-[12px]">{rotulo}</dt>
+                  <dd className="valor mt-0.5 font-semibold">{formatarBRL(v)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
 
           {segmentos.length > 0 && (
             <div className="mt-5">

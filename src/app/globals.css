@@ -1857,6 +1857,22 @@ body {
     color: var(--texto);
     background: none;
   }
+  /* Centavos com cor própria: semitransparentes dentro do degradê, eles somem em alguns navegadores */
+  .valor-centavos {
+    color: var(--texto-2);
+    -webkit-text-fill-color: var(--texto-2);
+  }
+  /* O saldo encolhe para caber inteiro no cartão (--letras = largura do texto em caracteres) */
+  .saldo-caixa {
+    container-type: inline-size;
+  }
+  .saldo-numero {
+    font-size: min(44px, calc(100cqi / (var(--letras) * 0.62)));
+  }
+
+  .saldo-trio dd {
+    font-size: clamp(12px, calc((100cqi - 26px) / (var(--letras) * 0.65)), 16px);
+  }
 
   /* Aviso (toast) de vidro */
   .toast-vidro {
