@@ -540,6 +540,7 @@ const ERROS_CADASTRO: Record<string, string> = {
   usuario_reservado: "Esse nome de usuário é reservado. Escolha outro.",
   usuario_invalido: "Use de 3 a 40 letras minúsculas, números, ponto, hífen ou sublinhado, sem espaços.",
   senha_invalida: "A senha precisa ter pelo menos 8 caracteres.",
+  muitos_cadastros: "Muitas contas novas foram criadas agora. Espere um pouco e tente de novo.",
 };
 
 /** Cria uma conta com usuário e senha (sem e-mail) e já entra nela. */
@@ -555,13 +556,11 @@ export async function criarConta(_: EstadoEntrar, form: FormData): Promise<Estad
   if (senha.length < 8 || senha.length > 72) return { ok: false, mensagem: ERROS_CADASTRO.senha_invalida };
   if (senha.toLowerCase().includes(usuario)) return { ok: false, mensagem: "A senha não pode conter o nome de usuário." };
   if (forcaSenha(senha, usuario).nivel < 2) return { ok: false, mensagem: "Essa senha é fácil de adivinhar. Misture palavras, números ou símbolos." };
-  const segredo = process.env.CRON_SECRET;
-  if (!segredo) return { ok: false, mensagem: "O cadastro não está disponível agora." };
   // No máximo 8 contas novas a cada 15 minutos por aparelho (contra robôs).
   const limite = await esperaLogin("cadastro");
   if (limite.segundos > 0) return { ok: false, mensagem: `Muitas contas criadas daqui. Espere ${tempoDeEspera(limite.segundos)} e tente de novo.` };
 
-  const { error } = await clienteSemLogin().rpc("criar_conta", { p_segredo: segredo, p_usuario: usuario, p_senha: senha, p_nome: nome });
+  const { error } = await clienteSemLogin().rpc("criar_conta", { p_segredo: process.env.CRON_SECRET ?? "", p_usuario: usuario, p_senha: senha, p_nome: nome });
   if (error) {
     const codigo = Object.keys(ERROS_CADASTRO).find((k) => error.message.includes(k));
     if (codigo) return { ok: false, mensagem: ERROS_CADASTRO[codigo] };

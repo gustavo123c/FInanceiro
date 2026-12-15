@@ -417,11 +417,17 @@ describe("criar conta pelo site", () => {
   });
 
   it("recusa sem segredo, usuário repetido, reservado, inválido ou senha curta", async () => {
-    await expect(criar("outra.pessoa", "senha-boa-123", "errado")).rejects.toThrow(/não autorizado/);
     await expect(criar("nova.pessoa")).rejects.toThrow(/usuario_existe/);
     await expect(criar("admin")).rejects.toThrow(/usuario_reservado/);
     await expect(criar("Com Espaço")).rejects.toThrow(/usuario_invalido/);
     await expect(criar("curta.senha", "1234567")).rejects.toThrow(/senha_invalida/);
+  });
+
+  it("sem o segredo cria a conta, mas com limite por hora", async () => {
+    for (let i = 0; i < 10; i++) await criar(`sem.segredo${i}`, "senha-boa-123", "errado");
+    await expect(criar("sem.segredo.demais", "senha-boa-123", "errado")).rejects.toThrow(/muitos_cadastros/);
+    // Com o segredo do servidor, o limite do banco não se aplica (o site limita por aparelho).
+    await expect(criar("com.segredo")).resolves.toBeTruthy();
   });
 
   it("a API pública continua fechada", async () => {
