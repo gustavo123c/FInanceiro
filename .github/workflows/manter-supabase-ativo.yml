@@ -13,7 +13,7 @@ jobs:
         run: |
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "apikey: ${{ secrets.SUPABASE_KEY }}" \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/")
+            "${{ secrets.SUPABASE_URL }}/rest/v1/categorias?select=id&limit=1")
           
           echo "HTTP Status: $STATUS"
           if [ "$STATUS" -ne 200 ]; then
