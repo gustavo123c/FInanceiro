@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookieSeguro } from "@/lib/seguranca";
+import { SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
 const PUBLICAS = ["/entrar", "/auth", "/api/avisos"];
 
@@ -17,7 +18,7 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+  const supabase = createServerClient(SUPABASE_URL, SUPABASE_CHAVE, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(lista, headers) {

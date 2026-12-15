@@ -1,55 +1,77 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
+import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, UserRound } from "lucide-react";
 import { entrarComSenha } from "../acoes";
+import { Campo } from "./Campo";
 
-export function FormEntrar() {
+export function FormEntrar({ aoErrar }: { aoErrar: () => void }) {
   const [verSenha, setVerSenha] = useState(false);
   const [estado, acao, enviando] = useActionState(entrarComSenha, null);
   const [usuario, setUsuario] = useState("");
 
+  useEffect(() => {
+    if (estado && !estado.ok) aoErrar();
+  }, [estado, aoErrar]);
+
   return (
-    <form action={acao} className="space-y-3">
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Usuário</span>
+    <form action={acao} className="login-form space-y-4">
+      <Campo rotulo="Usuário" icone={UserRound}>
         <input
-          className="campo"
+          className="campo login-input"
           type="text"
           name="usuario"
           autoComplete="username"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
+          placeholder="seu.usuario"
           value={usuario}
           onChange={(e) => setUsuario(e.target.value)}
           required
         />
-      </label>
+      </Campo>
 
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Senha</span>
-        <span className="relative block">
-          <input className="campo pr-11" type={verSenha ? "text" : "password"} name="senha" autoComplete="current-password" required />
+      <Campo
+        rotulo="Senha"
+        icone={KeyRound}
+        direita={
           <button
             type="button"
             onClick={() => setVerSenha((v) => !v)}
             aria-label={verSenha ? "Esconder senha" : "Mostrar senha"}
-            className="text-texto-3 hover:text-texto absolute inset-y-0 right-0 grid w-11 place-items-center"
+            className="text-texto-3 hover:text-texto grid h-full w-11 place-items-center"
           >
             {verSenha ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
-        </span>
-      </label>
+        }
+      >
+        <input
+          className="campo login-input pr-11"
+          type={verSenha ? "text" : "password"}
+          name="senha"
+          autoComplete="current-password"
+          placeholder="••••••••"
+          required
+        />
+      </Campo>
 
       {estado && !estado.ok && (
-        <p role="alert" className="text-perigo text-sm">
+        <p role="alert" className="bg-perigo-suave text-perigo rounded-xl px-3 py-2.5 text-sm">
           {estado.mensagem}
         </p>
       )}
 
-      <button className="btn btn-primario w-full" disabled={enviando}>
-        {enviando ? "Entrando…" : "Entrar"}
+      <button className="login-botao" disabled={enviando}>
+        {enviando ? (
+          <>
+            <Loader2 className="size-4 animate-spin" /> Entrando…
+          </>
+        ) : (
+          <>
+            Entrar <ArrowRight className="size-4" />
+          </>
+        )}
       </button>
     </form>
   );

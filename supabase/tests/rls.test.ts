@@ -52,6 +52,14 @@ beforeAll(async () => {
     create function auth.jwt() returns jsonb language sql stable as
       $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
     create table auth.mfa_factors (user_id uuid, status text);
+    alter table auth.users add column instance_id uuid, add column aud text, add column role text, add column encrypted_password text,
+      add column email_confirmed_at timestamptz, add column created_at timestamptz, add column updated_at timestamptz,
+      add column confirmation_token text, add column recovery_token text, add column email_change text, add column email_change_token_new text;
+    create table auth.identities (id uuid, user_id uuid, provider_id text, identity_data jsonb, provider text,
+      last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz);
+    create schema extensions;
+    create function extensions.gen_salt(text, int) returns text language sql as $$ select 'sal' $$;
+    create function extensions.crypt(text, text) returns text language sql as $$ select 'hash:' || md5($1) $$;
     grant usage on schema auth to authenticated;
     grant execute on function auth.uid() to authenticated;
     grant execute on function auth.jwt() to authenticated;
@@ -385,5 +393,40 @@ describe("backup semanal", () => {
     expect(b.rows[0].n).toBeGreaterThan(0);
     expect(b.rows[0].tem).toBe(true);
     await expect(como(C, () => db.query(`select * from privado.backups`))).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("criar conta pelo site", () => {
+  const criar = (usuario: string, senha = "senha-boa-123", segredo = "segredo-teste") =>
+    comoAnon(() => db.query<{ id: string }>(`select public.criar_conta($1, $2, $3, 'Fulano') id`, [segredo, usuario, senha]));
+
+  it("cria a conta confirmada, com empresa e categorias, e não guarda a senha em texto", async () => {
+    await db.exec(`insert into privado.config values ('hash_cron', encode(sha256(convert_to('segredo-teste', 'UTF8')), 'hex')) on conflict do nothing`);
+    const id = (await criar("nova.pessoa")).rows[0].id;
+    const u = await db.query<{ email: string; confirmado: boolean; senha: string }>(
+      `select email, email_confirmed_at is not null confirmado, encrypted_password senha from auth.users where id = $1`,
+      [id],
+    );
+    expect(u.rows[0]).toMatchObject({ email: "nova.pessoa@meusgastos.local", confirmado: true });
+    expect(u.rows[0].senha).not.toContain("senha-boa-123");
+    expect((await db.query(`select 1 from auth.identities where user_id = $1`, [id])).rows).toHaveLength(1);
+    const p = await db.query<{ nome: string; empresa: string | null }>(`select nome, empresa_atual_id empresa from public.usuarios where id = $1`, [id]);
+    expect(p.rows[0].nome).toBe("Fulano");
+    expect(p.rows[0].empresa).not.toBeNull();
+    expect((await db.query(`select 1 from public.categorias where empresa_id = $1`, [p.rows[0].empresa])).rows.length).toBeGreaterThan(5);
+  });
+
+  it("recusa sem segredo, usuário repetido, reservado, inválido ou senha curta", async () => {
+    await expect(criar("outra.pessoa", "senha-boa-123", "errado")).rejects.toThrow(/não autorizado/);
+    await expect(criar("nova.pessoa")).rejects.toThrow(/usuario_existe/);
+    await expect(criar("admin")).rejects.toThrow(/usuario_reservado/);
+    await expect(criar("Com Espaço")).rejects.toThrow(/usuario_invalido/);
+    await expect(criar("curta.senha", "1234567")).rejects.toThrow(/senha_invalida/);
+  });
+
+  it("a API pública continua fechada", async () => {
+    await expect(db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e9', 'direto@x.test')`)).rejects.toThrow(
+      /Cadastro fechado/,
+    );
   });
 });

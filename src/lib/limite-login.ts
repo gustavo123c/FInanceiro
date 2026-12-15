@@ -2,12 +2,13 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
 // Limite de tentativas de login por aparelho (8 erros em 15 min → espera). Guardado no banco porque
 // o servidor da Vercel não tem memória entre requisições. Só o hash do IP é gravado.
 
-function cliente() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+export function cliente() {
+  return createClient(SUPABASE_URL, SUPABASE_CHAVE, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -20,7 +21,7 @@ async function chaveDoAparelho(escopo: string): Promise<string> {
 }
 
 /** Segundos de espera antes de poder tentar de novo (0 = liberado). Sem o segredo configurado, não limita. */
-export async function esperaLogin(escopo: "login" | "codigo" = "login"): Promise<{ segundos: number; chave: string }> {
+export async function esperaLogin(escopo: "login" | "codigo" | "cadastro" = "login"): Promise<{ segundos: number; chave: string }> {
   const chave = await chaveDoAparelho(escopo);
   const segredo = process.env.CRON_SECRET;
   if (!segredo) return { segundos: 0, chave };

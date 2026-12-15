@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { Wallet } from "lucide-react";
-import { FormEntrar } from "./FormEntrar";
-import { entrarComGoogle } from "../acoes";
+import { BellRing, Camera, Lock, Mic, Wallet } from "lucide-react";
+import { PainelAcesso } from "./PainelAcesso";
+import { Vitrine } from "./Vitrine";
 
 const ERROS: Record<string, string> = {
   empresa: "Sua conta não está ligada a nenhuma empresa. Peça a um administrador para adicionar você.",
@@ -35,44 +35,105 @@ async function Avisos({ searchParams }: { searchParams: PageProps<"/entrar">["se
   );
 }
 
-export default function Entrar({ searchParams }: PageProps<"/entrar">) {
+const CORES = ["var(--marca)", "var(--invest)", "var(--entrada)"];
+// Posições fixas (iguais no servidor e no navegador).
+const PARTICULAS = Array.from({ length: 22 }, (_, i) => ({
+  "--x": `${(i * 37 + 11) % 100}%`,
+  "--s": `${2 + (i % 3)}px`,
+  "--d": `${13 + ((i * 7) % 11)}s`,
+  "--t": `-${(i * 13) % 22}s`,
+  "--c": CORES[i % 3],
+}));
+
+function Fundo() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-8 px-6 py-10">
-      <div className="space-y-3">
-        <span className="bg-marca text-superficie grid size-12 place-items-center rounded-2xl">
-          <Wallet className="size-6" />
-        </span>
-        <h1 className="text-3xl font-bold tracking-tight">Seus gastos, sem planilha.</h1>
-        <p className="text-texto-2">Mande o print do Pix, o extrato ou digite “uber 20,93”. O site organiza o resto.</p>
-      </div>
+    <div aria-hidden className="login-fundo">
+      <span className="login-aurora a1" />
+      <span className="login-aurora a2" />
+      <span className="login-aurora a3" />
+      <div className="login-grade" />
+      {PARTICULAS.map((p, i) => (
+        <span key={i} className="login-particula" style={p as React.CSSProperties} />
+      ))}
+    </div>
+  );
+}
 
-      <Suspense>
-        <Avisos searchParams={searchParams} />
-      </Suspense>
+const RECURSOS = [
+  { icone: Camera, texto: "Print do Pix vira lançamento" },
+  { icone: Mic, texto: "Fale ou digite o gasto" },
+  { icone: BellRing, texto: "Aviso antes de estourar" },
+];
 
-      <div className="space-y-4">
-        <FormEntrar />
-        {process.env.NEXT_PUBLIC_GOOGLE_ATIVO === "1" && (
-          <>
-            <div className="text-texto-3 flex items-center gap-3 text-sm">
-              <span className="bg-borda h-px flex-1" /> ou <span className="bg-borda h-px flex-1" />
+const EXEMPLOS = ["🚗 uber 20,93", "🛒 mercado 187,40", "💸 pix da Ana 50", "☕ café 8,50", "⛽ gasolina 150", "🍕 ifood 54,90", "📱 celular 3× 400"];
+
+export default function Entrar({ searchParams }: PageProps<"/entrar">) {
+  const google = process.env.NEXT_PUBLIC_GOOGLE_ATIVO === "1";
+  return (
+    <main className="relative min-h-dvh overflow-hidden">
+      <Fundo />
+      <div className="relative mx-auto grid min-h-dvh max-w-6xl items-center gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:px-10">
+        <section className="min-w-0 space-y-6 lg:space-y-8">
+          <div className="login-surge flex items-center gap-3">
+            <span className="login-logo bg-marca text-superficie grid size-11 place-items-center rounded-2xl">
+              <Wallet className="size-6" />
+            </span>
+            <span className="text-xl font-bold tracking-tight">Saldo</span>
+          </div>
+
+          <div className="space-y-4">
+            <h1
+              className="login-surge text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl lg:text-6xl"
+              style={{ "--atraso": "80ms" } as React.CSSProperties}
+            >
+              Seus gastos,
+              <br />
+              <span className="texto-gradiente">sem planilha.</span>
+            </h1>
+            <p className="login-surge text-texto-2 max-w-md sm:text-lg" style={{ "--atraso": "160ms" } as React.CSSProperties}>
+              Mande o print do Pix, o extrato ou digite “uber 20,93”. O site organiza o resto.
+            </p>
+          </div>
+
+          <ul className="login-surge hidden flex-wrap gap-2 lg:flex" style={{ "--atraso": "240ms" } as React.CSSProperties}>
+            {RECURSOS.map(({ icone: Icone, texto }) => (
+              <li
+                key={texto}
+                className="border-borda-forte bg-superficie/60 text-texto-2 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm backdrop-blur"
+              >
+                <Icone className="text-marca size-4" /> {texto}
+              </li>
+            ))}
+          </ul>
+
+          <div className="login-letreiro login-surge lg:hidden" style={{ "--atraso": "240ms" } as React.CSSProperties} aria-hidden>
+            <div className="login-letreiro-trilho">
+              {[...EXEMPLOS, ...EXEMPLOS].map((e, i) => (
+                <span
+                  key={i}
+                  className={`border-borda-forte bg-superficie/60 shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs backdrop-blur ${i >= EXEMPLOS.length ? "login-letreiro-dup" : ""}`}
+                >
+                  {e}
+                </span>
+              ))}
             </div>
-            <form action={entrarComGoogle}>
-              <button className="btn btn-secundario border-borda w-full border">
-                <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-                  <path
-                    fill="#EA4335"
-                    d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z"
-                  />
-                </svg>
-                Entrar com Google
-              </button>
-            </form>
-          </>
-        )}
-      </div>
+          </div>
 
-      <p className="text-texto-3 text-center text-xs">Seus dados ficam só com você.</p>
+          <div className="hidden lg:block">
+            <Vitrine />
+          </div>
+        </section>
+
+        <section className="mx-auto w-full max-w-md space-y-4">
+          <Suspense>
+            <Avisos searchParams={searchParams} />
+          </Suspense>
+          <PainelAcesso google={google} />
+          <p className="text-texto-3 flex items-center justify-center gap-1.5 text-xs">
+            <Lock className="size-3.5" /> Seus dados ficam só com você.
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

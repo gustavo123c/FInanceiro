@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_URL } from "@/lib/supabase/config";
 
 /**
  * Cliente com a chave secreta (service role): ignora o RLS.
@@ -7,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
  * Nunca importe isto em componente de navegador.
  */
 export function clienteAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = SUPABASE_URL;
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !chave) return null;
   return createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } });

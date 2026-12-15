@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { montarAvisos, type DadosAvisoUsuario } from "@/lib/financas/avisos";
 import { enviarPush, pushDisponivel } from "@/lib/push";
+import { SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
 export const maxDuration = 60;
 
@@ -19,7 +20,7 @@ function autorizado(req: NextRequest, segredo: string) {
 export async function GET(req: NextRequest) {
   const segredo = process.env.CRON_SECRET;
   if (!segredo || !autorizado(req, segredo)) return NextResponse.json({ erro: "não autorizado" }, { status: 401 });
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+  const db = createClient(SUPABASE_URL, SUPABASE_CHAVE, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   // Backup semanal (o banco decide se já passou uma semana). Também mantém o projeto ativo todo dia.

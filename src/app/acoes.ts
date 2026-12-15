@@ -10,10 +10,11 @@ import { criarClienteServidor, usuarioAtual } from "@/lib/supabase/server";
 import { chaveDuplicata, capitalizar, normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO, FUSO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { emailDoUsuario } from "@/lib/login";
+import { emailDoUsuario, PADRAO_USUARIO } from "@/lib/login";
+import { forcaSenha } from "@/lib/senha";
 import { MAX_PARCELAS, parcelar } from "@/lib/financas/parcelas";
 import { foraDoNormal } from "@/lib/financas/comparativo";
-import { anotarLogin, esperaLogin, tempoDeEspera } from "@/lib/limite-login";
+import { anotarLogin, cliente as clienteSemLogin, esperaLogin, tempoDeEspera } from "@/lib/limite-login";
 import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
 
@@ -532,6 +533,47 @@ export async function entrarComSenha(_: EstadoEntrar, form: FormData): Promise<E
   const userAgent = (await headers()).get("user-agent");
   if (entrou.user) after(() => alertarNovoAcesso(entrou.user.id, userAgent, precisaCodigo).catch(() => {}));
   redirect(precisaCodigo ? "/entrar/codigo" : "/");
+}
+
+const ERROS_CADASTRO: Record<string, string> = {
+  usuario_existe: "Esse usuário já existe. Escolha outro (ou entre com ele).",
+  usuario_reservado: "Esse nome de usuário é reservado. Escolha outro.",
+  usuario_invalido: "Use de 3 a 40 letras minúsculas, números, ponto, hífen ou sublinhado, sem espaços.",
+  senha_invalida: "A senha precisa ter pelo menos 8 caracteres.",
+};
+
+/** Cria uma conta com usuário e senha (sem e-mail) e já entra nela. */
+export async function criarConta(_: EstadoEntrar, form: FormData): Promise<EstadoEntrar> {
+  const usuario = String(form.get("usuario") ?? "")
+    .trim()
+    .toLowerCase();
+  const senha = String(form.get("senha") ?? "");
+  const nome = String(form.get("nome") ?? "")
+    .trim()
+    .slice(0, 60);
+  if (!PADRAO_USUARIO.test(usuario)) return { ok: false, mensagem: ERROS_CADASTRO.usuario_invalido };
+  if (senha.length < 8 || senha.length > 72) return { ok: false, mensagem: ERROS_CADASTRO.senha_invalida };
+  if (senha.toLowerCase().includes(usuario)) return { ok: false, mensagem: "A senha não pode conter o nome de usuário." };
+  if (forcaSenha(senha, usuario).nivel < 2) return { ok: false, mensagem: "Essa senha é fácil de adivinhar. Misture palavras, números ou símbolos." };
+  const segredo = process.env.CRON_SECRET;
+  if (!segredo) return { ok: false, mensagem: "O cadastro não está disponível agora." };
+  // No máximo 8 contas novas a cada 15 minutos por aparelho (contra robôs).
+  const limite = await esperaLogin("cadastro");
+  if (limite.segundos > 0) return { ok: false, mensagem: `Muitas contas criadas daqui. Espere ${tempoDeEspera(limite.segundos)} e tente de novo.` };
+
+  const { error } = await clienteSemLogin().rpc("criar_conta", { p_segredo: segredo, p_usuario: usuario, p_senha: senha, p_nome: nome });
+  if (error) {
+    const codigo = Object.keys(ERROS_CADASTRO).find((k) => error.message.includes(k));
+    if (codigo) return { ok: false, mensagem: ERROS_CADASTRO[codigo] };
+    console.error(error);
+    return { ok: false, mensagem: "Não foi possível criar a conta agora. Tente de novo." };
+  }
+  await anotarLogin(limite.chave, false);
+
+  const supabase = await criarClienteServidor();
+  const { error: erroEntrar } = await supabase.auth.signInWithPassword({ email: emailDoUsuario(usuario), password: senha });
+  if (erroEntrar) return { ok: false, mensagem: "Conta criada! Agora é só entrar com seu usuário e senha." };
+  redirect("/boas-vindas");
 }
 
 /** Define a senha de quem já está logado (vindo do e-mail de recuperação ou dos Ajustes). */

@@ -4,10 +4,11 @@ import { cookies } from "next/headers";
 import { io } from "next/cache";
 import { cache } from "react";
 import { cookieSeguro } from "@/lib/seguranca";
+import { SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
 export async function criarClienteServidor() {
   const cookieStore = await cookies();
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+  return createServerClient(SUPABASE_URL, SUPABASE_CHAVE, {
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(lista) {
