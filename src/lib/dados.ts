@@ -157,6 +157,19 @@ export async function transacoesDoPeriodo(supabase: Cliente, inicio: string, fim
   return todas;
 }
 
+const selecionarTransacoes = (supabase: Cliente) => supabase.from("transacoes").select(SELECT_TRANSACAO);
+
+/** Todos os lançamentos que passam por um filtro livre, em páginas. */
+export async function lerTransacoes(
+  supabase: Cliente,
+  filtro: (q: ReturnType<typeof selecionarTransacoes>) => ReturnType<typeof selecionarTransacoes>,
+): Promise<TransacaoVista[]> {
+  const linhas = await lerPaginado<LinhaTransacao>((de, ate) =>
+    filtro(selecionarTransacoes(supabase)).order("data", { ascending: false, nullsFirst: true }).order("id").range(de, ate).returns<LinhaTransacao[]>(),
+  );
+  return linhas.map(paraVista);
+}
+
 /** Fila de trabalho: lançamentos em aberto de qualquer data (até 1000), agrupados por dia na lista. */
 export async function transacoesDaFila(supabase: Cliente, fila: "revisao" | "meus" | "abertos" | "espera", eu: string): Promise<TransacaoVista[]> {
   let q = supabase.from("transacoes").select(SELECT_TRANSACAO);
@@ -225,12 +238,12 @@ type LinhaSaldo = {
   a_conferir: number;
 };
 
-/** Contas ativas com o saldo de hoje. Com contaId, só ela (mesmo arquivada). */
-export async function saldosDasContas(supabase: Cliente, contaId?: string): Promise<ContaComSaldo[]> {
+/** Contas ativas com o saldo de hoje (ou de outra data). Com contaId, só ela (mesmo arquivada). */
+export async function saldosDasContas(supabase: Cliente, contaId?: string, opcoes: { arquivadas?: boolean; data?: string } = {}): Promise<ContaComSaldo[]> {
   const q = supabase.from("contas").select("id, nome, tipo, titular_id, saldo_inicial_centavos, saldo_inicial_data").order("criado_em");
   const [contas, saldos] = await Promise.all([
-    contaId ? q.eq("id", contaId) : q.eq("arquivada", false),
-    supabase.rpc("saldos_das_contas", { p_hoje: hojeISO() }).returns<LinhaSaldo[]>(),
+    contaId ? q.eq("id", contaId) : opcoes.arquivadas ? q : q.eq("arquivada", false),
+    supabase.rpc("saldos_das_contas", { p_hoje: opcoes.data ?? hojeISO() }).returns<LinhaSaldo[]>(),
   ]);
   if (contas.error || saldos.error) throw new Error("Não foi possível calcular o saldo das contas.");
   const porConta = new Map((saldos.data as LinhaSaldo[]).map((s) => [s.conta_id, s]));
@@ -261,7 +274,7 @@ const paraItem = (l: LinhaItem): ItemExtrato => ({
 });
 
 /** Lê tudo em páginas de 1000 (o máximo que o PostgREST devolve por vez). */
-async function emPaginas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+export async function lerPaginado<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const todas: T[] = [];
   for (let de = 0; ; de += 1000) {
     const { data, error } = await pagina(de, de + 999);
@@ -327,7 +340,7 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
       .order("fim", { ascending: false })
       .order("criado_em", { ascending: false })
       .limit(200),
-    emPaginas<LinhaItem>((de, ate) =>
+    lerPaginado<LinhaItem>((de, ate) =>
       supabase
         .from("extrato_itens")
         .select("id, data, valor_centavos, descricao, ignorado")
@@ -349,7 +362,7 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
       .order("id")
       .limit(MAX_CONFERIDOS)
       .returns<LinhaItem[]>(),
-    emPaginas<{ item_id: string; transacao_id: string }>((de, ate) =>
+    lerPaginado<{ item_id: string; transacao_id: string }>((de, ate) =>
       supabase
         .from("conciliacao_rejeicoes")
         .select("item_id, transacao_id, item:extrato_itens!inner(conta_id)")
@@ -382,7 +395,7 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
   const base = () => supabase.from("transacoes").select(`${SELECT_TRANSACAO}, itens:extrato_itens(conta_id)`).or(daConta).neq("status", "cancelado");
   const primeiro = extratos.filter((e) => e.saldo).at(-1);
   const [doPeriodo, soltos, doPrimeiro] = await Promise.all([
-    emPaginas<ComItens>((de, ate) =>
+    lerPaginado<ComItens>((de, ate) =>
       base()
         .gte("data", somarDias(dias[0], -10))
         .lte("data", somarDias(dias.at(-1)!, 10))
@@ -394,7 +407,7 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
     base().or("status.in.(pendente,em_revisao,aprovado),data.is.null").order("criado_em", { ascending: false }).limit(1000).returns<ComItens[]>(),
     // Sem saldo inicial, dá para descobrir pelo extrato mais antigo: saldo do banco menos o que andou no período.
     !conta.saldoInicial.data && primeiro
-      ? emPaginas<{ valor_centavos: number }>((de, ate) =>
+      ? lerPaginado<{ valor_centavos: number }>((de, ate) =>
           supabase
             .from("extrato_itens")
             .select("valor_centavos")

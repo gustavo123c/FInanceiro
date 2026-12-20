@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assunto, limpar } from "./assistente-assunto";
 import { calcularResumo, resultadoPorGrupo } from "./calculos";
-import { NENHUM, lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "./recorte";
+import { CAMPOS_GERENCIAIS, NENHUM, lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "./recorte";
 import type { Movimento } from "./tipos";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -10,7 +10,10 @@ const B = "22222222-2222-4222-8222-222222222222";
 describe("recorte", () => {
   it("lê só ids válidos do endereço e volta igual", () => {
     const r = lerRecorte({ empreendimento: A, centro: NENHUM, conta: "1 or 1=1", mes: "2026-12" });
-    expect(r).toEqual({ empreendimento: A, centro: NENHUM, conta: null });
+    expect(r).toEqual({ titular: null, empreendimento: A, centro: NENHUM, conta: null, categoria: null });
+    // Titular e categoria só valem onde a tela pede.
+    expect(lerRecorte({ titular: A, categoria: B }).titular).toBeNull();
+    expect(lerRecorte({ titular: A, categoria: B }, CAMPOS_GERENCIAIS)).toMatchObject({ titular: A, categoria: B });
     expect(paramsDoRecorte(r)).toBe(`empreendimento=${A}&centro=${NENHUM}`);
     expect(recorteAtivo(lerRecorte({ empreendimento: [A, B] }))).toBe(false);
   });

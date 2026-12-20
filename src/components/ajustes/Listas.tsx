@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Archive, ArchiveRestore, Check, Merge, Pencil, Plus } from "lucide-react";
 import { arquivarCategoria, arquivarConta, juntarCategorias, juntarPessoas, renomearPessoa, salvarCategoria, salvarConta } from "@/app/acoes-ajustes";
 import type { Categoria } from "@/lib/tipos-app";
+import { useApp } from "@/components/app/contexto";
 import { Folha } from "@/components/ui/Folha";
 import { CORES_CATEGORIA, ICONES_DISPONIVEIS, IconeCategoria } from "@/components/Icone";
 import { OPCOES_DIA, Secao, useAcao } from "./comum";
@@ -238,19 +239,26 @@ export interface ContaAjustes {
   nome: string;
   tipo: string;
   diaVencimento: number | null;
+  titularId: string | null;
+  final: string;
   lancamentos: number;
 }
 
 export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
-  const [ed, setEd] = useState<{ id?: string; nome: string; tipo: string; diaVencimento: number | null } | null>(null);
+  const [ed, setEd] = useState<{ id?: string; nome: string; tipo: string; diaVencimento: number | null; titularId: string | null; final: string } | null>(null);
   const { pendente, rodar } = useAcao();
+  const { dados } = useApp();
   return (
     <Secao
       id="contas"
       titulo="Contas e cartões"
       descricao="Onde o dinheiro está. Transferências entre elas não contam como gasto."
       acao={
-        <button type="button" className="btn btn-secundario btn-sm" onClick={() => setEd({ nome: "", tipo: "corrente", diaVencimento: null })}>
+        <button
+          type="button"
+          className="btn btn-secundario btn-sm"
+          onClick={() => setEd({ nome: "", tipo: "corrente", diaVencimento: null, titularId: null, final: "" })}
+        >
           <Plus className="size-4" aria-hidden /> Nova conta
         </button>
       }
@@ -264,6 +272,8 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
               </Link>
               <span className="text-texto-3 block text-[12px]">
                 {TIPOS_CONTA.find((t) => t.v === c.tipo)?.r}
+                {c.final ? ` · final ${c.final}` : ""}
+                {c.titularId ? ` · ${dados.titulares.find((t) => t.id === c.titularId)?.nome ?? "titular arquivado"}` : ""}
                 {c.diaVencimento ? ` · vence dia ${c.diaVencimento}` : ""} · {c.lancamentos} {c.lancamentos === 1 ? "lançamento" : "lançamentos"}
               </span>
             </span>
@@ -333,6 +343,37 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
                   </option>
                 ))}
               </select>
+            </label>
+            {dados.titulares.length > 0 && (
+              <label className="block">
+                <span className="rotulo">
+                  Titular <span className="text-texto-3 font-normal">(opcional)</span>
+                </span>
+                <select className="campo mt-1" value={ed.titularId ?? ""} onChange={(e) => setEd({ ...ed, titularId: e.target.value || null })}>
+                  <option value="">Nenhum</option>
+                  {dados.titulares
+                    .filter((t) => !t.arquivado || t.id === ed.titularId)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nome}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            <label className="block">
+              <span className="rotulo">
+                Final da conta <span className="text-texto-3 font-normal">(opcional, até 6 números)</span>
+              </span>
+              <input
+                className="campo mt-1"
+                value={ed.final}
+                maxLength={6}
+                autoComplete="off"
+                inputMode="numeric"
+                placeholder="Ex.: 4321"
+                onChange={(e) => setEd({ ...ed, final: e.target.value })}
+              />
             </label>
             {ed.tipo === "cartao" && (
               <label className="block">

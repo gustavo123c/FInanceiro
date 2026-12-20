@@ -44,7 +44,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
 
   const [categorias, contas, pessoas, recorrencias, metas, historico, usos, fatores] = await Promise.all([
     listarCategorias(supabase, true),
-    supabase.from("contas").select("id, nome, tipo, dia_vencimento").eq("arquivada", false).order("criado_em"),
+    supabase.from("contas").select("id, nome, tipo, dia_vencimento, titular_id, final_conta").eq("arquivada", false).order("criado_em"),
     supabase.from("pessoas").select("id, nome").order("nome"),
     listarRecorrencias(supabase),
     supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos, prazo").order("criado_em"),
@@ -63,6 +63,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
         nome: c.nome,
         tipo: c.tipo,
         diaVencimento: c.dia_vencimento,
+        titularId: c.titular_id,
+        final: c.final_conta ?? "",
         lancamentos: await contar("conta_id", c.id),
       })),
     ),

@@ -7,6 +7,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   BarChart3,
+  BookUser,
+  CalendarClock,
   Check,
   ChevronsUpDown,
   CircleDashed,
@@ -257,9 +259,21 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
         <div className="space-y-0.5">
           <ItemNav href={link("/")} rotulo="Visão geral" Icone={Home} ativo={caminho === "/"} />
           <ItemNav href={link("/transacoes")} rotulo="Lançamentos" Icone={List} ativo={caminho.startsWith("/transacoes") && !fila} />
-          <ItemNav href={link("/resumo")} rotulo="Relatórios" Icone={BarChart3} ativo={caminho.startsWith("/resumo")} />
+          <ItemNav href={link("/resumo")} rotulo="Resumo do mês" Icone={BarChart3} ativo={caminho.startsWith("/resumo")} />
+        </div>
+
+        <div className="space-y-0.5">
+          <p className="sobrelinha px-2.5 pb-1">Financeiro</p>
+          <ItemNav
+            href={link("/vencimentos")}
+            rotulo="A pagar e a receber"
+            Icone={CalendarClock}
+            ativo={caminho.startsWith("/vencimentos")}
+            contagem={dados.contagens.vencidos}
+          />
           <ItemNav href={link("/contas")} rotulo="Contas" Icone={Landmark} ativo={caminho.startsWith("/contas")} />
           <ItemNav href={link("/documentos")} rotulo="Documentos" Icone={FileText} ativo={caminho.startsWith("/documentos")} />
+          <ItemNav href="/cadastros" rotulo="Cadastros" Icone={BookUser} ativo={caminho.startsWith("/cadastros")} />
         </div>
 
         <div className="space-y-0.5">
@@ -267,7 +281,7 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
           <ItemNav href={comFila("espera")} rotulo="Na espera" Icone={Hourglass} ativo={fila === "espera"} contagem={contagens.espera} />
           <ItemNav href={comFila("revisao")} rotulo="Aguardando aprovação" Icone={Inbox} ativo={fila === "revisao"} contagem={contagens.revisao} />
           <ItemNav href={comFila("meus")} rotulo="Atribuídos a mim" Icone={UserRoundCheck} ativo={fila === "meus"} contagem={contagens.meus} />
-          <ItemNav href={comFila("abertos")} rotulo="A pagar e receber" Icone={CircleDashed} ativo={fila === "abertos"} />
+          <ItemNav href={comFila("abertos")} rotulo="Todos em aberto" Icone={CircleDashed} ativo={fila === "abertos"} />
         </div>
 
         <div className="space-y-0.5">
@@ -291,7 +305,9 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
 
 const TITULOS: [string, string][] = [
   ["/transacoes", "Lançamentos"],
-  ["/resumo", "Relatórios"],
+  ["/resumo", "Resumo do mês"],
+  ["/vencimentos", "A pagar e a receber"],
+  ["/cadastros", "Cadastros"],
   ["/contas", "Contas"],
   ["/documentos", "Documentos"],
   ["/ajustes", "Ajustes"],

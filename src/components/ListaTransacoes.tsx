@@ -189,7 +189,13 @@ function Linha({
   const cor = t.tipo === "saida" ? (t.categoriaCor ?? "var(--texto-3)") : COR_TIPO[t.tipo];
   const faturaIgnorada = t.tipo === "saida" && !contaComoSaida(t, modo);
   const meta = [
-    t.tipo === "saida" ? (t.categoria ?? "Sem categoria") : t.tipo === "entrada" ? "Entrada" : t.tipo === "investimento" ? "Investimento" : "Transferência",
+    t.tipo === "saida"
+      ? (t.categoria ?? "Sem categoria")
+      : t.tipo === "entrada"
+        ? (t.categoria ?? "Entrada")
+        : t.tipo === "investimento"
+          ? "Investimento"
+          : "Transferência",
     t.pessoa,
     t.empreendimento,
     t.centroCusto,

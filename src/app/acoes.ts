@@ -17,6 +17,7 @@ import { foraDoNormal } from "@/lib/financas/comparativo";
 import { anotarLogin, cliente as clienteSemLogin, esperaLogin, tempoDeEspera } from "@/lib/limite-login";
 import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
+import type { StatusLancamento, TipoPessoa } from "@/lib/tipos-app";
 
 const uuid = z.uuid();
 const dataISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "data inválida");
@@ -60,7 +61,7 @@ function revalidar() {
   revalidatePath("/", "layout");
 }
 
-async function resolverPessoa(supabase: Cliente, nome: string | null): Promise<string | null> {
+async function resolverPessoa(supabase: Cliente, nome: string | null, tipo: TipoPessoa = "outro"): Promise<string | null> {
   if (!nome) return null;
   const norm = normalizar(nome);
   if (!norm) return null;
@@ -68,7 +69,7 @@ async function resolverPessoa(supabase: Cliente, nome: string | null): Promise<s
   if (existe) return existe.id;
   const { data, error } = await supabase
     .from("pessoas")
-    .insert({ nome: capitalizar(nome), nome_normalizado: norm })
+    .insert({ nome: capitalizar(nome), nome_normalizado: norm, tipo })
     .select("id")
     .single();
   if (error) throw new ErroVisivel("Não foi possível salvar a pessoa.");
@@ -100,10 +101,16 @@ function descricaoFinal(t: DadosLancamento, categoria: string | null): string {
 }
 
 async function montarLinha(supabase: Cliente, t: DadosLancamento) {
-  const categoria = t.tipo === "saida" ? await nomeCategoria(supabase, t.categoriaId) : null;
+  const comCategoria = t.tipo === "saida" || t.tipo === "entrada";
+  const categoria = comCategoria ? await nomeCategoria(supabase, t.categoriaId) : null;
   const descricao = descricaoFinal(t, categoria);
   const contaId = t.contaId ?? (await contaPadrao(supabase));
-  const pessoaId = await resolverPessoa(supabase, t.tipo === "transferencia" ? null : t.pessoa);
+  const pessoaId = await resolverPessoa(
+    supabase,
+    t.tipo === "transferencia" ? null : t.pessoa,
+    // Quem aparece numa conta com vencimento é fornecedor ou cliente; nos outros lançamentos, não dá para saber.
+    t.vencimento && t.tipo === "saida" ? "fornecedor" : t.vencimento && t.tipo === "entrada" ? "cliente" : "outro",
+  );
   return {
     linha: {
       tipo: t.tipo,
@@ -113,7 +120,7 @@ async function montarLinha(supabase: Cliente, t: DadosLancamento) {
       descricao_normalizada: normalizar(descricao),
       conta_id: contaId,
       conta_destino_id: t.tipo === "transferencia" ? t.contaDestinoId : null,
-      categoria_id: t.tipo === "saida" ? t.categoriaId : null,
+      categoria_id: comCategoria ? t.categoriaId : null,
       pessoa_id: pessoaId,
       observacao: t.observacao || null,
       eh_pagamento_fatura: t.tipo === "saida" && t.ehPagamentoFatura,
@@ -172,6 +179,8 @@ export async function criarLancamento(
             ...linha,
             valor_centavos: p.valorCentavos,
             data: p.data,
+            // Cada parcela vence no seu mês.
+            vencimento: linha.vencimento ? p.data : null,
             descricao: `${descricao} (${p.numero}/${n})`,
             observacao: linha.observacao ? `${linha.observacao} · ${nota}` : nota,
             chave_dedup: chaveParcela(p.numero),
@@ -708,6 +717,40 @@ export async function receberDaEspera(
 }
 
 /** Desfaz receberDaEspera: tudo volta para a espera como estava. */
+/** Marca uma conta como paga (ou recebida) na data informada. Devolve como estava, para "Desfazer". */
+export async function darBaixa(id: string, data: string): Promise<Resultado<{ antes: { status: StatusLancamento; data: string | null } }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const e = z.object({ id: uuid, data: z.iso.date() }).safeParse({ id, data });
+  if (!e.success || data > hojeISO()) return { ok: false, erro: "Escolha uma data até hoje." };
+  const { data: antes } = await u.supabase
+    .from("transacoes")
+    .select("status, data")
+    .eq("id", id)
+    .in("status", ["pendente", "em_revisao", "aprovado"])
+    .maybeSingle<{ status: StatusLancamento; data: string | null }>();
+  if (!antes) return { ok: false, erro: "Essa conta já foi paga ou cancelada. Atualize a página." };
+  const { data: mudou, error } = await u.supabase.from("transacoes").update({ status: "pago", data }).eq("id", id).eq("status", antes.status).select("id");
+  if (error || !mudou.length) return { ok: false, erro: "Não foi possível salvar. Seu acesso pode ser só de consulta." };
+  revalidar();
+  return { ok: true, antes };
+}
+
+/** Desfaz a baixa: volta à situação e à data de antes. */
+export async function desfazerBaixa(id: string, antes: { status: StatusLancamento; data: string | null }): Promise<{ ok: boolean }> {
+  const u = await usuarioAtual();
+  const e = z.object({ id: uuid, status: z.enum(["pendente", "em_revisao", "aprovado"]), data: z.iso.date().nullable() }).safeParse({ id, ...antes });
+  if (!u || !e.success) return { ok: false };
+  const { data, error } = await u.supabase
+    .from("transacoes")
+    .update({ status: e.data.status, data: e.data.data })
+    .eq("id", id)
+    .eq("status", "pago")
+    .select("id");
+  revalidar();
+  return { ok: !error && data.length > 0 };
+}
+
 export async function desfazerRecebimento(id: string, novoId: string | null, valorAntes: number) {
   const u = await usuarioAtual();
   if (!u) return { ok: false };

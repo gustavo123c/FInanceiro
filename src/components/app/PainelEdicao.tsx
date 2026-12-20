@@ -6,7 +6,7 @@ import { Folha } from "@/components/ui/Folha";
 import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes";
 import { hojeISO } from "@/lib/financas/datas";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import { AbasTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
+import { AbasTipo, aoTrocarTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { AnexosDoLancamento } from "./Anexos";
 import { useApp } from "./contexto";
 import { Atividade, CamposAgrupadores, CamposFluxo } from "./Fluxo";
@@ -195,7 +195,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
           }}
         >
           <fieldset disabled={!podeEditar} className="min-w-0 space-y-5 disabled:opacity-80">
-            <AbasTipo tipo={estado.tipo} onTipo={(tipo) => setEstado({ ...estado, tipo })} />
+            <AbasTipo tipo={estado.tipo} onTipo={(tipo) => setEstado({ ...estado, ...aoTrocarTipo(estado.tipo, tipo) })} />
             <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => setEstado({ ...estado, valorCentavos })} />
             <CamposFluxo estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
             <CamposLancamento estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} hoje={hojeISO()} comNota />

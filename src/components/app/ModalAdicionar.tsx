@@ -22,7 +22,7 @@ import { sugerirCategoria } from "@/lib/financas/categorias";
 import { interpretarTexto } from "@/lib/financas/texto-livre";
 import { normalizar } from "@/lib/financas/texto";
 import type { TipoMovimento } from "@/lib/financas/tipos";
-import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
+import { AbasTipo, aoTrocarTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { ArquivosEscolhidos, EscolherArquivos } from "./Anexos";
 import { useApp } from "./contexto";
 import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
@@ -277,7 +277,7 @@ export function ModalAdicionar({
           salvar();
         }}
       >
-        <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar({ tipo })} />
+        <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar(aoTrocarTipo(estado.tipo, tipo))} />
         {avisoFora && (
           <p role="status" className="bg-marca-suave rounded-lg px-3 py-2 text-[13px]">
             {avisoFora}

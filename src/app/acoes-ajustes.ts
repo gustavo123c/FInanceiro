@@ -94,9 +94,23 @@ export async function juntarCategorias(origemId: string, destinoId: string): Pro
 }
 
 // ---------------------------------------------------------------- contas
-export async function salvarConta(e: { id?: string; nome: string; tipo: string; diaVencimento: number | null }): Promise<R> {
+export async function salvarConta(e: {
+  id?: string;
+  nome: string;
+  tipo: string;
+  diaVencimento: number | null;
+  titularId?: string | null;
+  final?: string;
+}): Promise<R> {
   return comUsuario(async (u) => {
     const dados = {
+      titular_id: uuid.nullable().parse(e.titularId ?? null),
+      final_conta:
+        z
+          .string()
+          .trim()
+          .regex(/^[0-9Xx-]{0,6}$/, "Informe só o final da conta: até 6 números.")
+          .parse(e.final ?? "") || null,
       nome: nome.parse(e.nome),
       tipo: z.enum(["corrente", "cartao", "carteira", "investimento"]).parse(e.tipo),
       dia_vencimento: dia.parse(e.diaVencimento),

@@ -87,7 +87,7 @@ export function paraEnvio(e: EstadoLancamento, dados: DadosApp): DadosLancamento
     valorCentavos: e.valorCentavos,
     data: e.data,
     descricao: e.descricao.trim(),
-    categoriaId: e.tipo === "saida" ? e.categoriaId : null,
+    categoriaId: e.tipo === "saida" || e.tipo === "entrada" ? e.categoriaId : null,
     pessoa: e.pessoa.trim() || null,
     contaId: e.contaId,
     contaDestinoId: e.tipo === "transferencia" ? e.contaDestinoId : null,
@@ -109,6 +109,10 @@ const semPrefixo = (c: number) => {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `${reais},${String(c % 100).padStart(2, "0")}`;
 };
+
+/** Trocar o tipo solta a categoria: a sugerida para um gasto não serve para uma entrada. */
+export const aoTrocarTipo = (antes: TipoMovimento, tipo: TipoMovimento): Partial<EstadoLancamento> =>
+  antes === tipo ? {} : { tipo, categoriaId: null, categoriaManual: false };
 
 export function AbasTipo({ tipo, onTipo }: { tipo: TipoMovimento; onTipo: (t: TipoMovimento) => void }) {
   return (

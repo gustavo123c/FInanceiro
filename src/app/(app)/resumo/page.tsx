@@ -21,7 +21,7 @@ import { GraficoMensal } from "@/components/graficos/GraficoMensal";
 import { Calendario } from "@/components/graficos/Calendario";
 import { RoscaCategorias } from "@/components/graficos/RoscaCategorias";
 
-export const metadata: Metadata = { title: "Relatórios" };
+export const metadata: Metadata = { title: "Resumo do mês" };
 
 const ehPeriodo = (v: unknown): v is Periodo => PERIODOS.some((p) => p.valor === v);
 const pct = (f: number) => `${Math.round(f * 100)}%`;
@@ -114,7 +114,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
     <div className="space-y-5 md:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="titulo-pagina">Relatórios</h1>
+          <h1 className="titulo-pagina">Resumo do mês</h1>
           <p className="text-texto-2 text-[13px]">
             {empresa.nome} · {tituloPeriodo}
             {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}

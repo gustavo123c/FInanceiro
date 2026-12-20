@@ -42,6 +42,18 @@ export function paraCSV(ts: TransacaoVista[]): string {
   return "﻿" + [COLUNAS.join(";"), ...corpo].join("\r\n");
 }
 
+/** CSV de qualquer tabela. Número = centavos inteiros (sai "1234,56"). */
+export function tabelaCSV(colunas: string[], linhas: (string | number | null | undefined)[][]): string {
+  const valor = (v: string | number | null | undefined) => (typeof v === "number" ? centavosCSV(v) : celula(textoSeguro(v ?? "")));
+  return "\uFEFF" + [colunas.map(celula).join(";"), ...linhas.map((l) => l.map(valor).join(";"))].join("\r\n");
+}
+
+/** 123456 → "1234,56" sem passar por ponto flutuante. */
+export function centavosCSV(c: number): string {
+  const abs = Math.abs(c);
+  return `${c < 0 ? "-" : ""}${Math.trunc(abs / 100)},${String(abs % 100).padStart(2, "0")}`;
+}
+
 export async function paraXLSX(ts: TransacaoVista[]): Promise<Blob> {
   const { default: escrever } = await import("write-excel-file/browser");
   const cab = COLUNAS.map((c) => ({ value: c, fontWeight: "bold" as const }));

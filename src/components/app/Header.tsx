@@ -4,7 +4,22 @@ import { limparPaginasOffline } from "@/lib/fila-offline";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, EyeOff, Eye, FileText, Keyboard, Landmark, LogOut, Plus, Search, Settings, Sparkles } from "lucide-react";
+import {
+  BookUser,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  EyeOff,
+  Eye,
+  FileText,
+  Keyboard,
+  Landmark,
+  LogOut,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 import { sair } from "@/app/acoes";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
@@ -153,11 +168,17 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <span className="flex-1">Atalhos de teclado</span>
             <kbd>?</kbd>
           </button>
+          <Link href="/vencimentos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+            <CalendarClock className="text-texto-2 size-4" /> A pagar e a receber
+          </Link>
           <Link href="/contas" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <Landmark className="text-texto-2 size-4" /> Contas
           </Link>
           <Link href="/documentos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <FileText className="text-texto-2 size-4" /> Documentos
+          </Link>
+          <Link href="/cadastros" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+            <BookUser className="text-texto-2 size-4" /> Cadastros
           </Link>
           <Link href="/ajustes" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <Settings className="text-texto-2 size-4" /> Ajustes

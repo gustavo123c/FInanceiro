@@ -1,0 +1,191 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Ban, CalendarClock, Check, Download, Plus, RotateCcw } from "lucide-react";
+import { darBaixa, desfazerBaixa, reabrirLancamentos } from "@/app/acoes";
+import { baixar } from "@/lib/exportar";
+import { formatarData } from "@/lib/financas/datas";
+import { formatarBRL } from "@/lib/financas/dinheiro";
+import { dataReferencia, rotuloSituacao, situacaoDe, type Situacao } from "@/lib/financas/gerencial";
+import { csvContas } from "@/lib/relatorios-csv";
+import type { TransacaoVista } from "@/lib/tipos-app";
+import { Folha } from "@/components/ui/Folha";
+import { useApp } from "@/components/app/contexto";
+import { NovaConta } from "./NovaConta";
+
+const TOM: Record<Situacao, string> = { aberta: "info", vencida: "alerta", paga: "ok", cancelada: "apagado" };
+
+export function SeloSituacao({ situacao, tipo }: { situacao: Situacao; tipo: TransacaoVista["tipo"] }) {
+  return (
+    <span className="selo shrink-0" data-tom={TOM[situacao]}>
+      {rotuloSituacao(situacao, tipo)}
+    </span>
+  );
+}
+
+export function BotaoNovaConta({ tipo, hoje }: { tipo: "saida" | "entrada"; hoje: string }) {
+  const { podeEditar } = useApp();
+  const [aberta, setAberta] = useState(false);
+  if (!podeEditar) return null;
+  return (
+    <>
+      <button type="button" className="btn btn-primario" onClick={() => setAberta(true)}>
+        <Plus className="size-4" aria-hidden /> {tipo === "saida" ? "Nova conta a pagar" : "Nova conta a receber"}
+      </button>
+      <NovaConta tipo={tipo} hoje={hoje} aberta={aberta} onFechar={() => setAberta(false)} />
+    </>
+  );
+}
+
+export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVista[]; tipo: "saida" | "entrada"; hoje: string; vazio: string }) {
+  const { podeEditar, abrirEdicao, cancelar, toast, destacado } = useApp();
+  const [pagando, setPagando] = useState<TransacaoVista | null>(null);
+  const [data, setData] = useState(hoje);
+  const [pendente, iniciar] = useTransition();
+  const verbo = tipo === "saida" ? "paga" : "recebida";
+
+  const baixa = (t: TransacaoVista) =>
+    iniciar(async () => {
+      const r = await darBaixa(t.id, data);
+      if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível salvar.", tipo: "erro" });
+      setPagando(null);
+      toast({
+        mensagem: `${t.descricao} marcada como ${verbo}`,
+        acao: {
+          rotulo: "Desfazer",
+          executar: async () => {
+            if (!(await desfazerBaixa(t.id, r.antes)).ok) toast({ mensagem: "Não foi possível desfazer.", tipo: "erro" });
+          },
+        },
+      });
+    });
+  const reabrir = (t: TransacaoVista) =>
+    iniciar(async () => {
+      const r = await reabrirLancamentos([t.id]);
+      toast(r.ok ? { mensagem: `${t.descricao} reaberta` } : { mensagem: "Não foi possível reabrir.", tipo: "erro" });
+    });
+
+  if (!contas.length)
+    return (
+      <div className="card vazio">
+        <span className="vazio-icone">
+          <CalendarClock className="size-5" aria-hidden />
+        </span>
+        <p className="font-medium">{vazio}</p>
+      </div>
+    );
+
+  return (
+    <section aria-label="Contas" className="card overflow-hidden p-0">
+      <div className="border-borda flex items-center justify-between gap-3 border-b px-4 py-2.5 md:px-5">
+        <p className="text-texto-2 text-[13px]">
+          {contas.length} {contas.length === 1 ? "conta" : "contas"} ·{" "}
+          <span className="valor">{formatarBRL(contas.reduce((s, t) => s + t.valorCentavos, 0))}</span>
+        </p>
+        <button
+          type="button"
+          className="btn btn-fantasma btn-sm"
+          onClick={() => baixar(`${tipo === "saida" ? "contas-a-pagar" : "contas-a-receber"}-${hoje}.csv`, csvContas(contas, hoje))}
+        >
+          <Download className="size-4" aria-hidden /> Exportar CSV
+        </button>
+      </div>
+      <ul className="divide-borda divide-y">
+        {contas.map((t) => {
+          const situacao = situacaoDe(t, hoje);
+          const ref = t.vencimento ?? dataReferencia(t);
+          return (
+            <li key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-5 ${destacado === t.id ? "bg-marca-suave" : ""}`}>
+              <button type="button" className="min-w-0 flex-1 basis-56 py-1 text-left" onClick={() => abrirEdicao(t)}>
+                <span className="flex items-center gap-2">
+                  <span className="truncate text-[14.5px] font-medium hover:underline">{t.descricao}</span>
+                  <SeloSituacao situacao={situacao} tipo={t.tipo} />
+                </span>
+                <span className="text-texto-3 block text-[12.5px]">
+                  {[
+                    ref ? `Vence em ${formatarData(ref)}` : "Sem data",
+                    situacao === "paga" && t.data ? `${verbo} em ${formatarData(t.data)}` : null,
+                    t.pessoa,
+                    t.categoria,
+                    t.centroCusto,
+                    t.empreendimento,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </button>
+              <span className="valor text-[15px] font-medium">{formatarBRL(t.valorCentavos)}</span>
+              {podeEditar && (
+                <span className="ml-auto flex items-center gap-1">
+                  {(situacao === "aberta" || situacao === "vencida") && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-secundario btn-sm"
+                        aria-label={`Marcar ${t.descricao} como ${verbo}`}
+                        onClick={() => {
+                          setData(hoje);
+                          setPagando(t);
+                        }}
+                      >
+                        <Check className="size-4" aria-hidden /> {tipo === "saida" ? "Paguei" : "Recebi"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-fantasma btn-icone size-11 md:size-8"
+                        aria-label={`Cancelar ${t.descricao}`}
+                        data-dica="Cancelar"
+                        onClick={() => void cancelar([t.id])}
+                      >
+                        <Ban className="size-4" />
+                      </button>
+                    </>
+                  )}
+                  {situacao === "cancelada" && (
+                    <button
+                      type="button"
+                      className="btn btn-secundario btn-sm"
+                      disabled={pendente}
+                      aria-label={`Reabrir ${t.descricao}`}
+                      onClick={() => reabrir(t)}
+                    >
+                      <RotateCcw className="size-4" aria-hidden /> Reabrir
+                    </button>
+                  )}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <Folha aberta={!!pagando} onFechar={() => setPagando(null)} titulo={tipo === "saida" ? "Marcar como paga" : "Marcar como recebida"}>
+        {pagando && (
+          <form
+            className="space-y-4 px-5 pb-5 md:px-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              baixa(pagando);
+            }}
+          >
+            <p className="text-[14px]">
+              {pagando.descricao}, <span className="valor font-medium">{formatarBRL(pagando.valorCentavos)}</span>. O Saldo só registra: nenhum dinheiro é
+              movimentado.
+            </p>
+            <label className="block">
+              <span className="rotulo">{tipo === "saida" ? "Paga em" : "Recebida em"}</span>
+              <input type="date" className="campo mt-1" required max={hoje} value={data} onChange={(e) => setData(e.target.value)} />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn btn-secundario" onClick={() => setPagando(null)}>
+                Voltar
+              </button>
+              <button className="btn btn-primario" disabled={pendente || !data}>
+                {pendente ? "Salvando…" : "Confirmar"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Folha>
+    </section>
+  );
+}
