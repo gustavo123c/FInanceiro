@@ -22,7 +22,9 @@ import {
   Search,
   Settings,
   type LucideIcon,
+  FileBarChart,
   FileText,
+  Gauge,
 } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { buscarLancamentos, type ResultadoBusca } from "@/app/acoes";
@@ -96,6 +98,8 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
       { id: "inicio", rotulo: "Ir para Início", grupo: "Páginas", Icone: Home, executar: ir("/") },
       { id: "transacoes", rotulo: "Ir para Transações", grupo: "Páginas", Icone: List, executar: ir("/transacoes") },
       { id: "resumo", rotulo: "Ir para Resumo do mês", grupo: "Páginas", Icone: BarChart3, executar: ir("/resumo") },
+      { id: "painel", rotulo: "Ir para Painel executivo", grupo: "Páginas", Icone: Gauge, executar: ir("/painel") },
+      { id: "relatorios", rotulo: "Ir para Relatórios", grupo: "Páginas", Icone: FileBarChart, executar: ir("/relatorios") },
       { id: "vencimentos", rotulo: "Ir para A pagar e a receber", grupo: "Páginas", Icone: CalendarClock, executar: ir("/vencimentos") },
       { id: "cadastros", rotulo: "Ir para Cadastros (clientes, fornecedores e titulares)", grupo: "Páginas", Icone: BookUser, executar: ir("/cadastros") },
       { id: "conciliacao", rotulo: "Ir para Conciliação", grupo: "Páginas", Icone: ListChecks, executar: ir("/conciliacao") },

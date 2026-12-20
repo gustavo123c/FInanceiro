@@ -15,7 +15,9 @@ import {
   Eye,
   Hourglass,
   EyeOff,
+  FileBarChart,
   FileText,
+  Gauge,
   Home,
   Inbox,
   Keyboard,
@@ -266,6 +268,8 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
 
         <div className="space-y-0.5">
           <p className="sobrelinha px-2.5 pb-1">Financeiro</p>
+          <ItemNav href={link("/painel")} rotulo="Painel executivo" Icone={Gauge} ativo={caminho.startsWith("/painel")} />
+          <ItemNav href={link("/relatorios")} rotulo="Relatórios" Icone={FileBarChart} ativo={caminho.startsWith("/relatorios")} />
           <ItemNav
             href={link("/vencimentos")}
             rotulo="A pagar e a receber"
@@ -311,6 +315,8 @@ const TITULOS: [string, string][] = [
   ["/transacoes", "Lançamentos"],
   ["/resumo", "Resumo do mês"],
   ["/vencimentos", "A pagar e a receber"],
+  ["/painel", "Painel executivo"],
+  ["/relatorios", "Relatórios"],
   ["/cadastros", "Cadastros"],
   ["/conciliacao", "Conciliação"],
   ["/bancos", "Bancos"],

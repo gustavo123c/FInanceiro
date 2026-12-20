@@ -220,7 +220,8 @@ export function faixasDoPeriodo(inicio: string, fim: string): { inicio: string; 
 }
 
 /**
- * Fluxo de caixa do período. `linhas` são as do filtro (pode trazer dias fora do período).
+ * Fluxo de caixa do período. Conta vencida e não paga entra no dia de hoje: o dinheiro ainda não andou.
+ * `linhas` são as do filtro (pode trazer dias fora do período).
  * saldoReferencia: saldo real das contas de caixa em min(fim do período, hoje); null esconde os saldos.
  */
 export function fluxoDeCaixa(
@@ -238,11 +239,12 @@ export function fluxoDeCaixa(
   for (const l of linhas) {
     const efeito = efeitoNoCaixa(l.t, caixa);
     if (!efeito) continue;
-    if (!noPeriodo(l, periodo)) {
-      if (!l.realizado && l.ref >= hoje && l.ref < periodo.inicio) previstoAntes += efeito;
+    const dia = l.realizado || l.ref > hoje ? l.ref : hoje;
+    if (dia < periodo.inicio || dia > periodo.fim) {
+      if (!l.realizado && dia < periodo.inicio) previstoAntes += efeito;
       continue;
     }
-    const f = faixas.find((x) => l.ref <= x.fim)!;
+    const f = faixas.find((x) => dia <= x.fim)!;
     const k = l.realizado ? "realizado" : "previsto";
     if (efeito > 0) {
       f.entradas[k] += efeito;
@@ -261,4 +263,33 @@ export function fluxoDeCaixa(
     f.saldo = saldo;
   }
   return { faixas, entradas, saidas, saldoInicial, saldoFinal: saldo };
+}
+
+// ---------------------------------------------------------------- fôlego do caixa
+export interface Folego {
+  atraso: number;
+  menor: number;
+  menorEm: string;
+  /** Primeiro dia em que o caixa fica abaixo de zero */
+  negativoEm: string | null;
+  final: number;
+}
+
+/** Simula o caixa dos próximos dias com o que está previsto. atraso: e se os clientes pagarem N dias depois? */
+export function folegoDoCaixa(linhas: LinhaGerencial[], caixa: ReadonlySet<string>, saldoHoje: number, hoje: string, dias: number, atraso = 0): Folego {
+  const fim = somarDias(hoje, dias);
+  const porDia = new Map<string, number>();
+  for (const l of linhas) {
+    if (l.realizado) continue;
+    const previsto = l.ref > hoje ? l.ref : hoje;
+    const dia = l.t.tipo === "entrada" && atraso ? somarDias(previsto, atraso) : previsto;
+    if (dia <= fim) porDia.set(dia, (porDia.get(dia) ?? 0) + efeitoNoCaixa(l.t, caixa));
+  }
+  const r: Folego = { atraso, menor: saldoHoje, menorEm: hoje, negativoEm: saldoHoje < 0 ? hoje : null, final: saldoHoje };
+  for (const dia of [...porDia.keys()].sort()) {
+    r.final += porDia.get(dia)!;
+    if (r.final < r.menor) [r.menor, r.menorEm] = [r.final, dia];
+    if (r.final < 0 && !r.negativoEm) r.negativoEm = dia;
+  }
+  return r;
 }

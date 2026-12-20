@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ContaComSaldo, TransacaoVista } from "@/lib/tipos-app";
 import { tabelaCSV } from "../exportar";
+import { csvDoRelatorio } from "../relatorios-csv";
 import {
   agrupar,
   classificar,
@@ -8,6 +9,7 @@ import {
   contasDoFiltro,
   faixasDoPeriodo,
   fluxoDeCaixa,
+  folegoDoCaixa,
   noPeriodo,
   passaNoFiltro,
   resumoGerencial,
@@ -141,6 +143,29 @@ describe("fluxo de caixa", () => {
     expect(f.faixas.find((x) => x.inicio === HOJE)!.saldo).toBe(20000); // no dia de hoje, é o saldo real
     expect(f.faixas.at(-1)!.saldo).toBe(f.saldoFinal);
   });
+  it("conta vencida e não paga pesa a partir de hoje, não no passado", () => {
+    const f = fluxoDeCaixa(linhas([t({ status: "pendente", vencimento: "2026-12-05", valorCentavos: 700 })]), caixa, dezembro, 20000, HOJE);
+    expect(f.faixas.find((x) => x.inicio === "2026-12-14")!.saldo).toBe(20000);
+    expect(f.faixas.find((x) => x.inicio === HOJE)!.saldo).toBe(19300);
+    const passado = fluxoDeCaixa(
+      linhas([t({ status: "pendente", vencimento: "2026-11-05", valorCentavos: 700 })]),
+      caixa,
+      { inicio: "2026-11-01", fim: "2026-11-30" },
+      20000,
+      HOJE,
+    );
+    expect(passado.saldoFinal).toBe(20000);
+  });
+  it("fôlego: acha o menor saldo e o dia em que falta dinheiro se os clientes atrasarem", () => {
+    const l = linhas([
+      t({ tipo: "entrada", valorCentavos: 9000, status: "aprovado", vencimento: "2026-12-18" }),
+      t({ valorCentavos: 6000, status: "pendente", vencimento: "2026-12-20" }),
+      t({ valorCentavos: 1000, status: "pendente", vencimento: "2026-12-01" }),
+      t({ valorCentavos: 99999, status: "pendente", vencimento: "2027-06-01" }), // fora da janela
+    ]);
+    expect(folegoDoCaixa(l, caixa, 5000, HOJE, 60)).toEqual({ atraso: 0, menor: 4000, menorEm: HOJE, negativoEm: null, final: 7000 });
+    expect(folegoDoCaixa(l, caixa, 5000, HOJE, 60, 15)).toEqual({ atraso: 15, menor: -2000, menorEm: "2026-12-20", negativoEm: "2026-12-20", final: 7000 });
+  });
   it("mês que ainda não começou soma o previsto até lá", () => {
     const janeiro = { inicio: "2027-01-01", fim: "2027-01-31" };
     const f = fluxoDeCaixa(linhas([...ts, t({ valorCentavos: 500, status: "pendente", vencimento: "2027-01-10" })]), caixa, janeiro, 20000, HOJE);
@@ -174,5 +199,30 @@ describe("CSV", () => {
       ],
     );
     expect(csv.split("\r\n")).toEqual(["\uFEFFNome;Valor", `"'=CMD(""x"")";1234,56`, '"a;b";-0,05', ";90071992547409,91"]);
+  });
+});
+
+describe("relatórios em CSV", () => {
+  it("as somas das planilhas são as do resumo, para as mesmas linhas", () => {
+    const l = linhas([
+      t({ tipo: "entrada", valorCentavos: 50000 }),
+      t({ valorCentavos: 12345, categoriaId: "a", categoria: "Aluguel", vencimento: HOJE }),
+      t({ valorCentavos: 20001, status: "pendente", vencimento: "2026-12-20" }),
+      t({ tipo: "entrada", valorCentavos: 345, reembolsoDeId: "x" }),
+    ]);
+    const r = resumoGerencial(l, HOJE);
+    const fluxo = fluxoDeCaixa(l, contasDeCaixa(contas, semFiltro), { inicio: "2026-12-01", fim: "2026-12-31" }, 0, HOJE);
+    const centavos = (v: string) => Number(v.replace(",", ""));
+    const coluna = (rel: Parameters<typeof csvDoRelatorio>[0], n: number) =>
+      csvDoRelatorio(rel, { linhas: l, fluxo }, HOJE)
+        .split("\r\n")
+        .slice(1)
+        .reduce((s, x) => s + centavos(x.split(";").at(n)!), 0);
+    expect(coluna("lancamentos", -1)).toBe(r.resultado.realizado + r.resultado.previsto);
+    for (const rel of ["categorias", "centros", "empreendimentos"] as const) {
+      expect([coluna(rel, 1), coluna(rel, 3), coluna(rel, 4)]).toEqual([r.receitas.realizado, r.despesas.realizado, r.despesas.previsto]);
+    }
+    expect(coluna("pagar", -1)).toBe(12345 + 20001);
+    expect(coluna("fluxo", 2)).toBe(fluxo.entradas.realizado);
   });
 });

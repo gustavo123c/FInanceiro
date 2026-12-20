@@ -6,14 +6,20 @@ import {
   contasDeCaixa,
   contasDoFiltro,
   fluxoDeCaixa,
+  folegoDoCaixa,
   noPeriodo,
   passaNoFiltro,
   resumoGerencial,
   STATUS_ABERTOS,
   type Contas,
   type FiltroGerencial,
+  type Folego,
   type LinhaGerencial,
 } from "@/lib/financas/gerencial";
+import { formatarData, somarDias } from "@/lib/financas/datas";
+import { dataReal } from "@/lib/financas/extrato";
+import { PERIODOS, ehMes, intervaloDoPeriodo, mesSelecionado, rotuloMes, type Periodo } from "@/lib/financas/periodo";
+import { CAMPOS_GERENCIAIS, lerRecorte, paramsDoRecorte, type Recorte } from "@/lib/financas/recorte";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import type { TransacaoVista } from "@/lib/tipos-app";
 
@@ -57,6 +63,51 @@ export async function carregarGerencial(supabase: Cliente, f: FiltroGerencial, m
     saldoHoje: semSaldo ? null : somaDoCaixa(contas),
     vencidasAntes: { pagar: antes("saida"), receber: antes("entrada") },
   };
+}
+
+export const DIAS_FOLEGO = 60;
+
+/** Próximos dias do caixa com tudo o que está em aberto, inclusive o vencido, em três cenários de atraso dos clientes. */
+export async function carregarFolego(supabase: Cliente, recorte: Recorte, modo: ModoCartao, hoje: string): Promise<Folego[]> {
+  const [contas, ts] = await Promise.all([
+    saldosDasContas(supabase, undefined, { arquivadas: true }),
+    lerTransacoes(supabase, (q) => q.or(`status.in.${abertos},and(status.eq.pago,data.gt.${hoje},data.lte.${somarDias(hoje, DIAS_FOLEGO)})`)),
+  ]);
+  const daConta = contasDoFiltro(contas, recorte);
+  const caixa = contasDeCaixa(contas, recorte);
+  const saldo = contas.filter((c) => caixa.has(c.id)).reduce((s, c) => s + c.saldo, 0);
+  const linhas = ts
+    .filter((t) => passaNoFiltro(t, recorte, daConta))
+    .map((t) => classificar(t, modo, hoje))
+    .filter((l): l is LinhaGerencial => !!l);
+  return [0, 15, 30].map((atraso) => folegoDoCaixa(linhas, caixa, saldo, hoje, DIAS_FOLEGO, atraso));
+}
+
+/** Filtros do endereço da página: período, titular, conta, categoria, centro de custo e empreendimento. */
+export function lerFiltroGerencial(sp: Record<string, unknown>, hoje: string) {
+  const texto = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const mes = mesSelecionado(sp.mes, hoje);
+  const periodo: Periodo = PERIODOS.find((p) => p.valor === sp.periodo)?.valor ?? "mes";
+  const [de, ate] = [texto(sp.de), texto(sp.ate)];
+  const valido = dataReal(de) && dataReal(ate) && de <= ate && ate <= somarDias(de, 366 * 5);
+  const { inicio, fim, meses } = intervaloDoPeriodo(periodo, mes, valido ? de : undefined, valido ? ate : undefined);
+  const recorte = lerRecorte(sp, CAMPOS_GERENCIAIS);
+  const filtro: FiltroGerencial = { ...recorte, inicio, fim };
+  // O que precisa continuar no endereço ao trocar de período, de aba ou ao baixar a planilha.
+  const params = new URLSearchParams(paramsDoRecorte(recorte));
+  if (ehMes(sp.mes)) params.set("mes", sp.mes);
+  if (periodo !== "mes") params.set("periodo", periodo);
+  if (periodo === "personalizado" && valido) {
+    params.set("de", de);
+    params.set("ate", ate);
+  }
+  const rotulo =
+    periodo === "mes"
+      ? rotuloMes(mes)
+      : periodo === "personalizado"
+        ? `${formatarData(inicio)} a ${formatarData(fim)}`
+        : `${rotuloMes(meses[0])} a ${rotuloMes(meses[meses.length - 1])}`;
+  return { filtro, recorte, periodo, params, rotulo };
 }
 
 export type DadosGerenciais = Awaited<ReturnType<typeof carregarGerencial>>;

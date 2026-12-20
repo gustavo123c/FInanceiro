@@ -1,15 +1,16 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BarChart3, Home, List, Settings } from "lucide-react";
+import { BarChart3, Gauge, Home, List } from "lucide-react";
 import { hojeISO } from "@/lib/financas/datas";
 import { deslocarMes, mesSelecionado } from "@/lib/financas/periodo";
 
 export const PAGINAS = [
   { href: "/", rotulo: "Início", Icone: Home },
   { href: "/transacoes", rotulo: "Lançamentos", Icone: List },
-  { href: "/resumo", rotulo: "Relatórios", Icone: BarChart3 },
-  { href: "/ajustes", rotulo: "Ajustes", Icone: Settings },
+  { href: "/resumo", rotulo: "Resumo", Icone: BarChart3 },
+  // Ajustes fica no menu do usuário.
+  { href: "/painel", rotulo: "Painel", Icone: Gauge },
 ] as const;
 
 export const estaAtivo = (caminho: string, href: string) => (href === "/" ? caminho === "/" : caminho.startsWith(href));

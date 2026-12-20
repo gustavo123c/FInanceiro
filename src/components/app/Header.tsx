@@ -11,6 +11,7 @@ import {
   ChevronRight,
   EyeOff,
   Eye,
+  FileBarChart,
   FileText,
   Keyboard,
   Landmark,
@@ -170,6 +171,9 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <span className="flex-1">Atalhos de teclado</span>
             <kbd>?</kbd>
           </button>
+          <Link href="/relatorios" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+            <FileBarChart className="text-texto-2 size-4" /> Relatórios
+          </Link>
           <Link href="/vencimentos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <CalendarClock className="text-texto-2 size-4" /> A pagar e a receber
           </Link>

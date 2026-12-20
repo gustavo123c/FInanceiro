@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { FiltroRecorte } from "@/components/app/FiltroRecorte";
+import { PERIODOS } from "@/lib/financas/periodo";
+import { CAMPOS_GERENCIAIS } from "@/lib/financas/recorte";
+import type { lerFiltroGerencial } from "@/lib/gerencial-dados";
+
+/** Período, titular, conta, categoria, centro de custo e empreendimento: os mesmos filtros no painel e nos relatórios. */
+export function Filtros({ rota, lido, manter = {} }: { rota: string; lido: ReturnType<typeof lerFiltroGerencial>; manter?: Record<string, string> }) {
+  const { params, periodo, filtro } = lido;
+  const link = (p: string) => {
+    const q = new URLSearchParams(params);
+    for (const c of ["periodo", "de", "ate"]) q.delete(c);
+    if (p !== "mes") q.set("periodo", p);
+    if (p === "personalizado") {
+      q.set("de", filtro.inicio);
+      q.set("ate", filtro.fim);
+    }
+    for (const [k, v] of Object.entries(manter)) q.set(k, v);
+    return `${rota}${q.size ? `?${q}` : ""}`;
+  };
+  return (
+    <div className="nao-imprimir space-y-2">
+      <nav aria-label="Período" className="trilho -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
+        {PERIODOS.map((p) => (
+          <Link
+            key={p.valor}
+            href={link(p.valor)}
+            scroll={false}
+            className="chip shrink-0"
+            data-ativo={periodo === p.valor}
+            aria-current={periodo === p.valor ? "true" : undefined}
+          >
+            {p.valor === "mes" ? "Mês" : p.rotulo}
+          </Link>
+        ))}
+      </nav>
+      {periodo === "personalizado" && (
+        <form className="card flex flex-wrap items-end gap-3 p-4" action={rota}>
+          {[...params, ...Object.entries(manter)]
+            .filter(([k]) => k !== "de" && k !== "ate")
+            .map(([k, v]) => (
+              <input key={k} type="hidden" name={k} value={v} />
+            ))}
+          <label className="rotulo">
+            De
+            <input type="date" name="de" defaultValue={filtro.inicio} className="campo mt-1 w-44" required />
+          </label>
+          <label className="rotulo">
+            Até
+            <input type="date" name="ate" defaultValue={filtro.fim} className="campo mt-1 w-44" required />
+          </label>
+          <button className="btn btn-primario">Ver período</button>
+        </form>
+      )}
+      <FiltroRecorte campos={CAMPOS_GERENCIAIS} className="-mx-4 px-4 md:mx-0 md:px-0" />
+    </div>
+  );
+}

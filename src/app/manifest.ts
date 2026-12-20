@@ -29,7 +29,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "Falar um lançamento", url: "/?falar=1" },
       { name: "Lançamentos", url: "/transacoes" },
       { name: "Na espera", url: "/transacoes?fila=espera" },
-      { name: "Relatórios", url: "/resumo" },
+      { name: "Painel", url: "/painel" },
     ],
   };
 }
