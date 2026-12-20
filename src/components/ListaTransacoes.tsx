@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Copy, Pencil, Repeat, Trash2, Paperclip } from "lucide-react";
+import { Ban, Check, CheckCheck, Copy, Pencil, Repeat, Paperclip } from "lucide-react";
 import { desfazerRecebimento, receberDaEspera } from "@/app/acoes";
 import { Folha } from "@/components/ui/Folha";
 import { CampoValor } from "@/components/app/CamposLancamento";
@@ -155,7 +155,7 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
   );
 }
 
-/** Quanto arrastar a linha para excluir (esquerda) ou repetir hoje (direita). */
+/** Quanto arrastar a linha para cancelar (esquerda) ou repetir hoje (direita). */
 const LIMIAR_DESLIZE = 88;
 
 function Linha({
@@ -169,9 +169,9 @@ function Linha({
   selecao?: { marcada: boolean; ativa: boolean; alternar: (id: string, intervalo: boolean) => void };
   deslizar?: boolean;
 }) {
-  const { abrirEdicao, excluir, duplicar, destacado, podeEditar, membro, dados } = useApp();
+  const { abrirEdicao, cancelar, duplicar, destacado, podeEditar, membro, dados } = useApp();
   const responsavel = membro(t.responsavelId);
-  const deslizar = deslizarPedido && podeEditar;
+  const deslizar = deslizarPedido && podeEditar && t.status !== "cancelado";
   const emAberto = t.status !== "pago" && t.status !== "cancelado";
   const vencido = emAberto && !!t.vencimento && t.vencimento < hojeISO();
   const [dx, setDx] = useState(0);
@@ -240,7 +240,7 @@ function Linha({
               // A linha sai pela esquerda e some; o aviso traz "Desfazer".
               setSaindo(true);
               setDx(-window.innerWidth);
-              setTimeout(() => void excluir([t.id]), 220);
+              setTimeout(() => void cancelar([t.id]), 220);
               return;
             }
             if (dx >= LIMIAR_DESLIZE) void duplicar(t.id);
@@ -291,7 +291,7 @@ function Linha({
               </>
             ) : (
               <>
-                Excluir <Trash2 className="size-4" />
+                Cancelar <Ban className="size-4" />
               </>
             )}
           </span>
@@ -357,6 +357,12 @@ function Linha({
               </span>
             )}
             {t.status !== "pago" && <SeloStatus status={t.status} />}
+            {t.conferido && (
+              <span title="Conferido">
+                <CheckCheck className="text-entrada size-4" aria-hidden />
+                <span className="sr-only">Conferido</span>
+              </span>
+            )}
             {dados.equipe.length > 1 && <Avatar membro={responsavel} tamanho={22} titulo={responsavel ? `Responsável: ${responsavel.nome}` : undefined} />}
           </span>
           <ValorTransacao
@@ -377,11 +383,12 @@ function Linha({
             <button
               type="button"
               className="btn btn-fantasma btn-icone hover:text-perigo size-8"
-              aria-label="Excluir"
-              data-dica="Excluir"
-              onClick={() => void excluir([t.id])}
+              aria-label="Cancelar lançamento"
+              data-dica="Cancelar lançamento"
+              disabled={t.status === "cancelado"}
+              onClick={() => void cancelar([t.id])}
             >
-              <Trash2 className="size-4" />
+              <Ban className="size-4" />
             </button>
           </div>
         )}

@@ -4,6 +4,7 @@ import type { TransacaoVista } from "./tipos-app";
 
 const base: TransacaoVista = {
   anexos: 0,
+  conferido: false,
   id: "1",
   tipo: "saida",
   valorCentavos: 2093,

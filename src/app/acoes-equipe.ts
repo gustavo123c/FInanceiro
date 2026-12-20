@@ -6,8 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
-import { clienteAdmin } from "@/lib/supabase/admin";
-import { emailDoUsuario, PADRAO_USUARIO } from "@/lib/login";
+import { PADRAO_USUARIO } from "@/lib/login";
 import { capitalizar } from "@/lib/financas/texto";
 import type { Papel, Prioridade, StatusLancamento } from "@/lib/tipos-app";
 import { descreverMudancas, type Mudanca } from "@/lib/atividade";
@@ -63,6 +62,7 @@ export async function atualizarFluxo(
     responsavelId?: string | null;
     centroCustoId?: string | null;
     empreendimentoId?: string | null;
+    conferido?: boolean;
   },
 ): Promise<R<{ alterados: number }>> {
   return executar(async (u) => {
@@ -74,18 +74,29 @@ export async function atualizarFluxo(
       ...(mudanca.responsavelId !== undefined && { responsavel_id: mudanca.responsavelId === null ? null : uuid.parse(mudanca.responsavelId) }),
       ...(mudanca.centroCustoId !== undefined && { centro_custo_id: uuid.nullable().parse(mudanca.centroCustoId) }),
       ...(mudanca.empreendimentoId !== undefined && { empreendimento_id: uuid.nullable().parse(mudanca.empreendimentoId) }),
+      ...(mudanca.conferido !== undefined && { conferido: z.boolean().parse(mudanca.conferido) }),
     };
     if (!Object.keys(dados).length) return { ok: true, alterados: 0 };
-    const { data, error } = await u.supabase.from("transacoes").update(dados).in("id", lista).select("id");
-    if (error?.code === "23503") throw new Error("Essa opção não existe mais na empresa. Atualize a página.");
-    erroBanco(error);
-    return { ok: true, alterados: data?.length ?? 0 };
+    let alterados = 0;
+    // Em lotes: o endereço da chamada tem limite de tamanho.
+    for (let i = 0; i < lista.length; i += 200) {
+      const { data, error } = await u.supabase
+        .from("transacoes")
+        .update(dados)
+        .in("id", lista.slice(i, i + 200))
+        .select("id");
+      if (error?.code === "23503") throw new Error("Essa opção não existe mais na empresa. Atualize a página.");
+      erroBanco(error);
+      alterados += data?.length ?? 0;
+    }
+    return { ok: true, alterados };
   });
 }
 
 // ---------------------------------------------------------------- comentários e histórico
 export async function comentar(transacaoId: string, texto: string): Promise<R> {
   return executar(async (u) => {
+    await exigirPapel(u, ["admin", "editor"]);
     const t = z.string().trim().min(1, "Escreva o comentário").max(2000, "Comentário longo demais").parse(texto);
     const { error } = await u.supabase.from("comentarios").insert({ transacao_id: uuid.parse(transacaoId), texto: t });
     erroBanco(error);
@@ -163,29 +174,37 @@ export interface EventoAuditoria {
   tabela: string;
   acao: string;
   quando: string;
+  /** Nome ou descrição do registro */
   resumo: string;
+  /** O que mudou: valor anterior e valor novo */
+  mudancas: Mudanca[];
 }
 
+const POR_PAGINA = 100;
+
 /** Log administrativo da empresa (só admins conseguem ler tudo; o RLS garante). */
-export async function registroDeAuditoria(limite = 100): Promise<EventoAuditoria[]> {
+export async function registroDeAuditoria(filtro: { pagina?: number; tabela?: string } = {}): Promise<EventoAuditoria[]> {
   const u = await usuarioAtual();
   if (!u) return [];
-  const { data } = await u.supabase
-    .from("auditoria")
-    .select("id, usuario_id, tabela, acao, antes, depois, criado_em")
+  const inicio = (Math.max(1, Math.trunc(filtro.pagina ?? 1) || 1) - 1) * POR_PAGINA;
+  let consulta = u.supabase.from("auditoria").select("id, usuario_id, tabela, acao, antes, depois, criado_em");
+  if (filtro.tabela) consulta = consulta.eq("tabela", filtro.tabela);
+  // Um a mais do que cabe na página: diz se existe a próxima.
+  const { data } = await consulta
     .order("criado_em", { ascending: false })
-    .limit(Math.min(500, Math.max(1, limite)));
+    .order("id", { ascending: false })
+    .range(inicio, inicio + POR_PAGINA);
   return (data ?? []).map((a) => {
     const linha = (a.depois ?? a.antes ?? {}) as Record<string, unknown>;
     const nome = String(linha.descricao ?? linha.nome ?? "");
-    const mud = a.acao === "alterou" ? descreverMudancas(a.antes ?? {}, a.depois ?? {}).map((m) => m.campo) : [];
     return {
       id: a.id,
       usuarioId: a.usuario_id,
       tabela: a.tabela,
       acao: a.acao,
       quando: a.criado_em,
-      resumo: [nome, mud.length ? `(${mud.join(", ")})` : ""].filter(Boolean).join(" "),
+      resumo: nome,
+      mudancas: a.acao === "alterou" ? descreverMudancas(a.antes ?? {}, a.depois ?? {}) : [],
     };
   });
 }
@@ -245,29 +264,18 @@ export async function adicionarMembro(entrada: z.input<typeof esquemaMembro>): P
   return executar(async (u) => {
     await exigirPapel(u, ["admin"]);
     const m = esquemaMembro.parse(entrada);
-    const admin = clienteAdmin();
-    if (!admin) throw new Error("Para convidar pessoas, configure SUPABASE_SERVICE_ROLE_KEY no servidor (veja o README).");
-    const { data: empresaId } = await u.supabase.rpc("empresa_atual");
-    if (!empresaId) throw new Error("Escolha uma empresa primeiro.");
-
-    // Limite do plano (estrutura pronta para cobrança)
-    const { data: emp } = await u.supabase.from("empresas").select("plano:planos(limite_membros, nome)").eq("id", empresaId).single();
-    const plano = (emp?.plano ?? null) as unknown as { limite_membros: number | null; nome: string } | null;
-    if (plano?.limite_membros) {
-      const { count } = await u.supabase.from("membros").select("usuario_id", { count: "exact", head: true }).eq("empresa_id", empresaId);
-      if ((count ?? 0) >= plano.limite_membros) throw new Error(`O plano ${plano.nome} permite até ${plano.limite_membros} pessoas.`);
-    }
-
-    const { error } = await admin.auth.admin.createUser({
-      email: emailDoUsuario(m.usuario),
-      password: m.senha,
-      email_confirm: true,
-      user_metadata: { nome: capitalizar(m.nome) },
-      app_metadata: { empresa_id: empresaId, papel: m.papel, cargo: m.cargo || null },
+    // O banco confere de novo se quem chama é administrador e se cabe no plano.
+    const { error } = await u.supabase.rpc("criar_membro", {
+      p_usuario: m.usuario,
+      p_senha: m.senha,
+      p_nome: capitalizar(m.nome),
+      p_papel: m.papel,
+      p_cargo: m.cargo,
     });
     if (error) {
-      if (error.code === "email_exists" || /already/i.test(error.message)) throw new Error("Esse usuário já existe. Escolha outro nome de usuário.");
-      if (error.code === "weak_password") throw new Error("Senha fraca demais. Misture letras e números.");
+      if (error.message.includes("usuario_existe")) throw new Error("Esse usuário já existe. Escolha outro nome de usuário.");
+      if (error.message.includes("limite_do_plano")) throw new Error("O plano da empresa não permite mais pessoas.");
+      if (error.code === "42501") throw new Error("Só administradores podem fazer isso.");
       throw new Error("Não foi possível criar a conta agora.");
     }
     return { ok: true };

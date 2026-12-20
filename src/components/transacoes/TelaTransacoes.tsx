@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import Link from "next/link";
-import { Building2, CheckCheck, CircleDot, Download, Inbox, Layers, Search, SearchX, Tag, Trash2, UserRound, X } from "lucide-react";
+import { Building2, CheckCheck, CircleDot, Download, Inbox, Layers, Search, SearchX, Tag, Ban, UserRound, X } from "lucide-react";
 import type { Agrupador, Prioridade, StatusLancamento } from "@/lib/tipos-app";
 import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS, nomeAgrupador } from "@/lib/atividade";
 import { NENHUM, type Recorte } from "@/lib/financas/recorte";
@@ -26,6 +26,10 @@ const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "entrada", rotulo: "Entradas" },
   { valor: "investimento", rotulo: "Investimentos" },
   { valor: "transferencia", rotulo: "Transferências" },
+];
+const CONFERIDO = [
+  { valor: "sim", rotulo: "Conferidos" },
+  { valor: "nao", rotulo: "Falta conferir" },
 ];
 const PAGINA = 200;
 
@@ -59,13 +63,14 @@ export function TelaTransacoes({
   mes: string;
   inicial: { q?: string; categoria?: string; pessoa?: string; focar?: boolean; recorte: Recorte };
 }) {
-  const { dados, toast, excluir, podeEditar } = useApp();
+  const { dados, toast, cancelar, podeEditar } = useApp();
   const { link } = useMes();
   const [toqueAba, setToqueAba] = useState(0);
   const { caixa: abas, indicador: sublinhado } = useIndicadorDeslizante(`${fila}-${toqueAba}`);
   const [status, setStatus] = useState(new Set<string>());
   const [responsaveis, setResponsaveis] = useState(new Set<string>());
   const [prioridades, setPrioridades] = useState(new Set<string>());
+  const [conferidos, setConferidos] = useState(new Set<string>());
   const infoFila = FILAS.find((f) => f.id === fila) ?? FILAS[0];
   const linkFila = (f: Fila | null) => {
     const base = link("/transacoes");
@@ -148,18 +153,21 @@ export function TelaTransacoes({
         if (centros.size && !centros.has(t.centroCustoId ?? NENHUM)) return false;
         if (vmin !== null && t.valorCentavos < vmin) return false;
         if (vmax !== null && t.valorCentavos > vmax) return false;
-        if (status.size && !status.has(t.status)) return false;
+        // Cancelado só aparece quando a pessoa pede pelo filtro de status.
+        if (status.size ? !status.has(t.status) : t.status === "cancelado") return false;
+        if (conferidos.size && !conferidos.has(t.conferido ? "sim" : "nao")) return false;
         if (prioridades.size && !prioridades.has(t.prioridade)) return false;
         if (responsaveis.size && !responsaveis.has(t.responsavelId ?? "ninguem")) return false;
         return true;
       }),
-    [transacoes, termo, tipos, cats, pessoas, contas, empreendimentos, centros, vmin, vmax, status, prioridades, responsaveis],
+    [transacoes, termo, tipos, cats, pessoas, contas, empreendimentos, centros, vmin, vmax, status, conferidos, prioridades, responsaveis],
   );
 
   const totais = useMemo(() => {
     let entradas = 0;
     let gastos = 0;
     for (const t of filtradas) {
+      if (t.status === "cancelado") continue;
       if (t.tipo === "entrada") entradas += t.valorCentavos;
       else if (t.tipo === "saida" && contaComoSaida(t, modo)) gastos += t.valorCentavos;
     }
@@ -168,11 +176,22 @@ export function TelaTransacoes({
 
   const temFiltro =
     !!termo ||
-    tipos.size + cats.size + pessoas.size + contas.size + empreendimentos.size + centros.size + status.size + prioridades.size + responsaveis.size > 0 ||
+    tipos.size +
+      cats.size +
+      pessoas.size +
+      contas.size +
+      empreendimentos.size +
+      centros.size +
+      status.size +
+      conferidos.size +
+      prioridades.size +
+      responsaveis.size >
+      0 ||
     vmin !== null ||
     vmax !== null;
   function limpar() {
     setStatus(new Set());
+    setConferidos(new Set());
     setPrioridades(new Set());
     setResponsaveis(new Set());
     setQ("");
@@ -281,6 +300,7 @@ export function TelaTransacoes({
         </div>
         <div className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           <FiltroOpcoes rotulo="Status" opcoes={opcoesStatus} marcados={status} onMudar={setStatus} />
+          <FiltroOpcoes rotulo="Conferido" opcoes={CONFERIDO} marcados={conferidos} onMudar={setConferidos} />
           {opcoesEmpreendimento.length > 0 && (
             <FiltroOpcoes rotulo="Empreendimento" opcoes={opcoesEmpreendimento} marcados={empreendimentos} onMudar={setEmpreendimentos} />
           )}
@@ -395,6 +415,15 @@ export function TelaTransacoes({
                   onEscolher={(v) => mudarFluxo({ status: v as StatusLancamento }, `Status: ${STATUS[v as StatusLancamento].rotulo}`)}
                 />
                 <SeletorMassa
+                  rotulo="Conferido"
+                  Icone={CheckCheck}
+                  opcoes={[
+                    { valor: "sim", rotulo: "Marcar como conferido" },
+                    { valor: "nao", rotulo: "Tirar a marca" },
+                  ]}
+                  onEscolher={(v) => mudarFluxo({ conferido: v === "sim" }, v === "sim" ? "Conferido" : "Marca de conferido retirada")}
+                />
+                <SeletorMassa
                   rotulo="Responsável"
                   Icone={UserRound}
                   opcoes={opcoesResponsavel}
@@ -494,10 +523,10 @@ export function TelaTransacoes({
                 onClick={async () => {
                   const ids = [...sel];
                   setSel(new Set());
-                  await excluir(ids);
+                  await cancelar(ids);
                 }}
               >
-                <Trash2 className="size-4" aria-hidden /> <span className="hidden sm:inline">Excluir</span>
+                <Ban className="size-4" aria-hidden /> <span className="hidden sm:inline">Cancelar</span>
               </button>
             )}
             <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Limpar seleção" onClick={() => setSel(new Set())}>

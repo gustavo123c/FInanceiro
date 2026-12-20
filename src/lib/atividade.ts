@@ -1,6 +1,7 @@
 // Rótulos do fluxo de equipe e leitura do log de auditoria (puro: servidor e navegador).
 import type { Agrupador, Papel, Prioridade, StatusLancamento } from "./tipos-app";
 import { formatarBRL } from "./financas/dinheiro";
+import { documentoOculto } from "./financas/documento";
 
 export const STATUS: Record<StatusLancamento, { rotulo: string; tom: "neutro" | "info" | "alerta" | "ok" | "apagado" }> = {
   pendente: { rotulo: "Pendente", tom: "alerta" },
@@ -20,9 +21,9 @@ export const PRIORIDADE: Record<Prioridade, { rotulo: string; nivel: number }> =
 export const ORDEM_PRIORIDADE: Prioridade[] = ["urgente", "alta", "media", "baixa"];
 
 export const PAPEIS: Record<Papel, { rotulo: string; descricao: string }> = {
-  admin: { rotulo: "Admin", descricao: "Tudo, inclusive equipe, empresa e auditoria." },
-  editor: { rotulo: "Editor", descricao: "Cria, edita, aprova e exporta lançamentos." },
-  visualizador: { rotulo: "Visualizador", descricao: "Vê tudo e comenta. Não altera nada." },
+  admin: { rotulo: "Administrador", descricao: "Tudo, inclusive equipe, empresa e histórico de alterações." },
+  editor: { rotulo: "Financeiro", descricao: "Lança, edita, aprova, importa extratos e concilia." },
+  visualizador: { rotulo: "Consulta", descricao: "Vê e exporta tudo. Não altera nada." },
 };
 
 const CAMPOS: Record<string, string> = {
@@ -53,9 +54,36 @@ const CAMPOS: Record<string, string> = {
   saldo_inicial_data: "Data do saldo inicial",
   nome_arquivo: "Arquivo",
   eh_pagamento_fatura: "Pagamento de fatura",
+  conferido: "Conferido",
+  titular_id: "Titular",
+  final_conta: "Final da conta",
+  conexao_id: "Conexão bancária",
+  documento: "CPF ou CNPJ",
+  email: "E-mail",
+  telefone: "Telefone",
+  codigo: "Código",
+  dia_vencimento: "Dia do vencimento",
+  ignorado: "Ignorado na conciliação",
+  cancelado_em: "Cancelado em",
+  situacao: "Situação",
+  instituicao: "Instituição",
 };
 
-const TIPOS: Record<string, string> = { entrada: "Entrada", saida: "Gasto", investimento: "Investimento", transferencia: "Transferência" };
+const TIPOS: Record<string, string> = {
+  entrada: "Entrada",
+  saida: "Gasto",
+  investimento: "Investimento",
+  transferencia: "Transferência",
+  corrente: "Conta corrente",
+  cartao: "Cartão",
+  carteira: "Carteira",
+  pf: "Pessoa física",
+  pj: "Pessoa jurídica",
+  cliente: "Cliente",
+  fornecedor: "Fornecedor",
+  ambos: "Cliente e fornecedor",
+  outro: "Outro",
+};
 
 export interface Mudanca {
   campo: string;
@@ -73,6 +101,8 @@ function legivel(coluna: string, v: unknown): string | null {
   if (coluna === "tipo") return TIPOS[String(v)] ?? String(v);
   if (coluna === "valor_centavos" || coluna === "saldo_inicial_centavos") return formatarBRL(Number(v));
   if (typeof v === "boolean") return v ? "Sim" : "Não";
+  if (coluna === "documento") return documentoOculto(String(v));
+  if (coluna === "cancelado_em") return new Date(String(v)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v).split("-").reverse().join("/");
   return String(v);
 }

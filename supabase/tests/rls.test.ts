@@ -190,9 +190,8 @@ describe("isolamento entre empresas", () => {
 
   it("B não altera nem apaga a transação de A", async () => {
     const upd = await como(B, () => db.query(`update public.transacoes set valor_centavos = 1`));
-    const del = await como(B, () => db.query(`delete from public.transacoes`));
     expect(upd.affectedRows).toBe(0);
-    expect(del.affectedRows).toBe(0);
+    await expect(como(B, () => db.query(`delete from public.transacoes`))).rejects.toThrow(/permission denied/);
   });
 
   it("B não troca para a empresa de A", async () => {
@@ -254,9 +253,12 @@ describe("papéis", () => {
 });
 
 describe("comentários e auditoria", () => {
-  it("visualizador comenta; outra empresa não vê o comentário", async () => {
+  it("editor comenta; visualizador só lê; outra empresa não vê o comentário", async () => {
     const t = (await db.query<{ id: string }>(`select id from public.transacoes where empresa_id = $1 limit 1`, [empresaA])).rows[0].id;
-    await como(C, () => db.query(`insert into public.comentarios (transacao_id, texto) values ($1, 'Conferi a nota fiscal')`, [t]));
+    const comentar = () => db.query(`insert into public.comentarios (transacao_id, texto) values ($1, 'Conferi a nota fiscal')`, [t]);
+    await como(D, comentar);
+    await expect(como(C, comentar)).rejects.toThrow(/row-level security/);
+    expect((await como(C, () => db.query(`delete from public.comentarios`))).affectedRows).toBe(0);
     const vistoPorA = await como(A, () => db.query(`select * from public.comentarios`));
     const vistoPorB = await como(B, () => db.query(`select * from public.comentarios`));
     expect(vistoPorA.rows).toHaveLength(1);
@@ -286,8 +288,12 @@ describe("comentários e auditoria", () => {
   });
 
   it("ninguém apaga a auditoria", async () => {
-    const r = await como(A, () => db.query(`delete from public.auditoria`));
-    expect(r.affectedRows).toBe(0);
+    await expect(como(A, () => db.query(`delete from public.auditoria`))).rejects.toThrow(/permission denied/);
+    await expect(como(A, () => db.query(`update public.auditoria set antes = null`))).rejects.toThrow(/permission denied/);
+    await expect(
+      como(A, () => db.query(`insert into public.auditoria (empresa_id, tabela, acao) values ($1, 'transacoes', 'criou')`, [empresaA])),
+    ).rejects.toThrow(/permission denied/);
+    await expect(db.query(`update public.auditoria set antes = null`)).rejects.toThrow(/não pode ser mudado/);
   });
 });
 
@@ -443,6 +449,29 @@ describe("criar conta pelo site", () => {
   });
 });
 
+describe("adicionar pessoa à equipe", () => {
+  const adicionar = (quem: string, usuario: string, papel = "visualizador", senha = "senha-boa-123") =>
+    como(quem, () =>
+      db.query<{ id: string }>(`select public.criar_membro($1, $2, 'Pessoa Nova', $3::public.papel_membro, 'Analista') id`, [usuario, senha, papel]),
+    );
+
+  it("o administrador cria a conta já dentro da empresa, com o perfil escolhido", async () => {
+    await expect(adicionar(A, "colega.novo")).rejects.toThrow(/limite_do_plano/);
+    await db.query(`update public.empresas set plano_id = 'equipe' where id = $1`, [empresaA]);
+    const id = (await adicionar(A, "colega.novo", "editor")).rows[0].id;
+    const m = await db.query(`select empresa_id, papel, cargo from public.membros where usuario_id = $1`, [id]);
+    expect(m.rows).toEqual([{ empresa_id: empresaA, papel: "editor", cargo: "Analista" }]);
+  });
+
+  it("financeiro e consulta não criam contas, e os dados são conferidos", async () => {
+    await expect(adicionar(D, "intruso.um")).rejects.toThrow(/sem_permissao/);
+    await expect(adicionar(C, "intruso.dois", "admin")).rejects.toThrow(/sem_permissao/);
+    await expect(adicionar(A, "colega.novo")).rejects.toThrow(/usuario_existe/);
+    await expect(adicionar(A, "Com Espaço")).rejects.toThrow(/usuario_invalido/);
+    await expect(adicionar(A, "senha.curta", "editor", "123456789")).rejects.toThrow(/senha_invalida/);
+  });
+});
+
 describe("anexos", () => {
   const E = "00000000-0000-0000-0000-0000000000e1"; // dono de outra empresa, só dele
   const ARQ = "00000000-0000-0000-0000-0000000000f1";
@@ -486,11 +515,15 @@ describe("anexos", () => {
     await expect(como(D, () => enviar(`${empresaA}/../${empresaB}/x.pdf`))).rejects.toThrow(/row-level security/);
   });
 
-  it("excluir o lançamento guarda o documento, e desfazer devolve o anexo", async () => {
-    await como(D, () => db.query(`delete from public.transacoes where id = $1`, [transacao]));
-    const solto = await como(D, () => db.query<{ t: string | null }>(`select transacao_id t from public.anexos`));
-    expect(solto.rows).toEqual([{ t: null }]);
-    await como(D, () => inserirTransacao(", id", `, '${transacao}'`));
+  it("cancelar o lançamento guarda o documento, e desfazer volta tudo ao que era", async () => {
+    await expect(como(D, () => db.query(`delete from public.transacoes where id = $1`, [transacao]))).rejects.toThrow(/permission denied/);
+    await como(D, () => db.query(`update public.transacoes set status = 'cancelado' where id = $1`, [transacao]));
+    const reabrir = () => db.query<{ n: number }>(`select public.reabrir_lancamentos(array[$1]::uuid[]) n`, [transacao]);
+    expect((await como(C, reabrir)).rows[0].n).toBe(0);
+    expect((await como(D, reabrir)).rows[0].n).toBe(1);
+    expect((await db.query(`select status, status_antes from public.transacoes where id = $1`, [transacao])).rows).toEqual([
+      { status: "pago", status_antes: null },
+    ]);
     const volta = await como(D, () => db.query<{ t: string | null }>(`select transacao_id t from public.anexos`));
     expect(volta.rows).toEqual([{ t: transacao }]);
   });
@@ -524,11 +557,12 @@ describe("saldo por conta e conciliação", () => {
   };
   const item = async (data: string, valor: number, chave: string) =>
     (
-      await um(
-        `insert into public.extrato_itens (extrato_id, conta_id, data, valor_centavos, descricao, chave) values ($1, $2, $3, $4, 'PIX', $5) returning id`,
-        [extrato, conta, data, valor, chave],
+      await db.query<{ id: string }>(
+        `insert into public.extrato_itens (empresa_id, extrato_id, conta_id, data, valor_centavos, descricao, chave)
+         values ($1, $2, $3, $4, $5, 'PIX', $6) returning id`,
+        [empresaA, extrato, conta, data, valor, chave],
       )
-    ).id as string;
+    ).rows[0].id;
   const saldo = (c = conta) => um(`select * from public.saldos_das_contas('2026-12-20') where conta_id = $1`, [c]);
   const conciliar = (pares: { item: string; transacao: string }[], quem = D) =>
     como(quem, () => db.query<{ n: number }>(`select public.conciliar($1::jsonb) n`, [JSON.stringify(pares)]));
@@ -552,12 +586,12 @@ describe("saldo por conta e conciliação", () => {
 
   it("compara com o saldo do banco no dia dele", async () => {
     extrato = (
-      await um(
-        `insert into public.extratos (conta_id, nome_arquivo, inicio, fim, saldo_centavos, saldo_data)
-         values ($1, 'e.ofx', '2026-12-01', '2026-12-06', 12000, '2026-12-06') returning id`,
-        [conta],
+      await db.query<{ id: string }>(
+        `insert into public.extratos (empresa_id, conta_id, nome_arquivo, inicio, fim, saldo_centavos, saldo_data)
+         values ($1, $2, 'e.ofx', '2026-12-01', '2026-12-06', 12000, '2026-12-06') returning id`,
+        [empresaA, conta],
       )
-    ).id as string;
+    ).rows[0].id;
     await item("2026-12-05", -2000, "a");
     expect(await saldo()).toMatchObject({ banco_saldo: 12000, saldo_no_dia_do_banco: 12000, a_conferir: 1 });
   });
@@ -577,12 +611,16 @@ describe("saldo por conta e conciliação", () => {
     await expect(conciliar([par(j, certo)])).rejects.toThrow(/extrato_itens_transacao/);
   });
 
-  it("conta em aberto vira paga na data do banco; excluir o lançamento devolve o item", async () => {
+  it("conta em aberto vira paga na data do banco; separar devolve a situação de antes; cancelar solta o item", async () => {
     const aberta = await lancar("saida", 2000, "2026-11-20", { status: "aprovado", vencimento: "2026-12-06" });
     const j = (await um(`select id from public.extrato_itens where chave = 'b'`)).id as string;
     await conciliar([{ item: j, transacao: aberta }]);
     expect(await um(`select status, data::text from public.transacoes where id = $1`, [aberta])).toEqual({ status: "pago", data: "2026-12-06" });
-    await como(D, () => db.query(`delete from public.transacoes where id = $1`, [aberta]));
+    await um(`update public.extrato_itens set transacao_id = null where id = $1 returning id`, [j]);
+    expect(await um(`select status, data::text from public.transacoes where id = $1`, [aberta])).toEqual({ status: "aprovado", data: "2026-11-20" });
+    await conciliar([{ item: j, transacao: aberta }]);
+    await um(`update public.transacoes set status = 'cancelado' where id = $1 returning id`, [aberta]);
+    expect(await um(`select status, status_antes from public.transacoes where id = $1`, [aberta])).toEqual({ status: "cancelado", status_antes: "pago" });
     expect(await um(`select transacao_id, ignorado from public.extrato_itens where id = $1`, [j])).toEqual({ transacao_id: null, ignorado: false });
   });
 
@@ -597,13 +635,187 @@ describe("saldo por conta e conciliação", () => {
     const t = await lancar("saida", 2000, "2026-12-06");
     expect((await como(C, () => db.query(`select 1 from public.extrato_itens`))).rows).toHaveLength(2);
     await expect(conciliar([{ item: j, transacao: t }], C)).rejects.toThrow(/mudou enquanto/);
-    expect((await como(C, () => db.query(`delete from public.extratos returning id`))).rows).toHaveLength(0);
+    await expect(como(D, () => db.query(`delete from public.extratos`))).rejects.toThrow(/permission denied/);
     expect((await como(E, () => db.query(`select 1 from public.extratos`))).rows).toHaveLength(0);
     expect((await como(E, () => db.query(`select 1 from public.saldos_das_contas('2026-12-20') where conta_id = $1`, [conta]))).rows).toHaveLength(0);
     await expect(conciliar([{ item: j, transacao: t }], E)).rejects.toThrow(/mudou enquanto/);
     await expect(
       um(`insert into public.extratos (conta_id, nome_arquivo, inicio, fim) values ($1, 'x', '2026-12-01', '2026-12-02') returning id`, [conta], E),
-    ).rejects.toThrow(/extratos_conta_fk/);
+    ).rejects.toThrow(/permission denied/);
     await expect(comoAnon(() => db.query(`select public.conciliar('[]')`))).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("importação de extratos", () => {
+  const E = "00000000-0000-0000-0000-0000000000e1";
+  let conta: string;
+  type Item = { data: string; valor: number; descricao: string; base: string; externo_id?: string };
+  const it1 = (descricao = "Padaria", externo_id?: string, valor = -1500): Item => ({
+    data: "2026-12-10",
+    valor,
+    descricao,
+    base: `2026-12-10|${valor}|${descricao.toLowerCase()}`,
+    externo_id,
+  });
+  const importar = async (itens: Item[], extra: Record<string, unknown> = {}, quem = D) => {
+    const p = {
+      conta_id: conta,
+      origem: "csv",
+      nome_arquivo: "x.csv",
+      inicio: "2026-12-10",
+      fim: "2026-12-10",
+      iniciada_em: "2026-12-10T10:00:00Z",
+      itens,
+      ...extra,
+    };
+    const r = await como(quem, () =>
+      db.query<{ r: { extrato: string; importadas: number; ignoradas: number } }>(`select public.importar_extrato($1::jsonb) r`, [JSON.stringify(p)]),
+    );
+    return r.rows[0].r;
+  };
+  const total = async () =>
+    (await db.query<{ n: number }>(`select count(*)::int n from public.extrato_itens where conta_id = $1 and not cancelado`, [conta])).rows[0].n;
+
+  it("reimportar não duplica, e duas transações iguais no mesmo dia continuam duas", async () => {
+    conta = (await como(D, () => db.query<{ id: string }>(`insert into public.contas (nome) values ('Importação') returning id`))).rows[0].id;
+    expect(await importar([it1(), it1(), it1("Mercado")])).toMatchObject({ importadas: 3, ignoradas: 0 });
+    expect(await importar([it1(), it1(), it1("Mercado")])).toMatchObject({ importadas: 0, ignoradas: 3 });
+    expect(await importar([it1(), it1(), it1()])).toMatchObject({ importadas: 1, ignoradas: 2 });
+    expect(await total()).toBe(4);
+  });
+
+  it("o código do provedor separa transações iguais e casa com o que já veio de arquivo", async () => {
+    // As três padarias vieram de arquivo, sem código: as do provedor são as mesmas.
+    expect(await importar([it1("Padaria", "a"), it1("Padaria", "b")])).toMatchObject({ importadas: 0, ignoradas: 2 });
+    expect(await importar([it1("Padaria", "b"), it1("Padaria", "a")])).toMatchObject({ importadas: 0, ignoradas: 2 });
+    // c ocupa a terceira; d é nova de verdade, mesmo vindo sozinha.
+    expect(await importar([it1("Padaria", "c")])).toMatchObject({ importadas: 0, ignoradas: 1 });
+    expect(await importar([it1("Padaria", "d")])).toMatchObject({ importadas: 1, ignoradas: 0 });
+    expect(await total()).toBe(5);
+  });
+
+  it("cancelar tira os itens das pendências e importar de novo traz de volta, sem duplicar", async () => {
+    const novo = await importar([it1("Farmácia")]);
+    const pendencias = async () =>
+      (await como(D, () => db.query<{ n: number }>(`select a_conferir::int n from public.saldos_das_contas('2026-12-20') where conta_id = $1`, [conta])))
+        .rows[0].n;
+    expect(await pendencias()).toBe(6);
+    const cancelar = (quem: string) => como(quem, () => db.query(`select public.cancelar_extrato($1)`, [novo.extrato]));
+    await expect(cancelar(C)).rejects.toThrow(/não autorizado/);
+    await expect(cancelar(E)).rejects.toThrow(/não encontrado/);
+    await cancelar(D);
+    expect(await pendencias()).toBe(5);
+    expect(await importar([it1("Farmácia")])).toMatchObject({ importadas: 1, ignoradas: 0 });
+    expect(await pendencias()).toBe(6);
+  });
+
+  it("o histórico guarda quantidades e erros, e ninguém o altera", async () => {
+    await importar([it1()], { com_erro: 2, erros: [{ linha: 3, motivo: "Data inválida" }] });
+    await como(D, () => db.query(`select public.registrar_falha_sincronizacao($1, null, 'simulado', now(), 'Fora do ar')`, [conta]));
+    const h = await como(C, () =>
+      db.query(`select origem, situacao, importadas, ignoradas, com_erro from public.sincronizacoes where conta_id = $1 order by terminada_em desc limit 2`, [
+        conta,
+      ]),
+    );
+    expect(h.rows).toEqual([
+      { origem: "simulado", situacao: "falhou", importadas: 0, ignoradas: 0, com_erro: 0 },
+      { origem: "csv", situacao: "com_erros", importadas: 0, ignoradas: 1, com_erro: 2 },
+    ]);
+    await expect(como(D, () => db.query(`update public.sincronizacoes set importadas = 9`))).rejects.toThrow(/permission denied/);
+    await expect(como(D, () => db.query(`delete from public.sincronizacoes`))).rejects.toThrow(/permission denied/);
+  });
+
+  it("consulta e outra empresa não importam nem registram falha", async () => {
+    await expect(importar([it1()], {}, C)).rejects.toThrow(/não autorizado/);
+    await expect(importar([it1()], {}, E)).rejects.toThrow(/Conta não encontrada/);
+    await expect(como(C, () => db.query(`select public.registrar_falha_sincronizacao($1, null, 'ofx', now(), 'x')`, [conta]))).rejects.toThrow(
+      /não autorizado/,
+    );
+    await expect(comoAnon(() => db.query(`select public.importar_extrato('{}')`))).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("perfil de consulta: nenhuma gravação pela API", () => {
+  it("não cria nem altera nada em nenhuma tabela de dados", async () => {
+    const tabelas = (
+      await db.query<{ t: string }>(
+        `select c.table_name t from information_schema.columns c join pg_tables p on p.schemaname = 'public' and p.tablename = c.table_name
+         where c.table_schema = 'public' and c.column_name = 'empresa_id' order by 1`,
+      )
+    ).rows.map((x) => x.t);
+    expect(tabelas).toEqual(expect.arrayContaining(["titulares", "conexoes_bancarias", "sincronizacoes", "conciliacao_rejeicoes", "anexos"]));
+    for (const t of tabelas) {
+      // Inserir a própria linha de volta, alterar e apagar: recusado ou sem efeito, nunca aplicado.
+      const antes = (await db.query(`select * from public.${t} order by 1`)).rows;
+      for (const sql of [
+        `insert into public.${t} select * from public.${t} limit 1`,
+        `insert into public.${t} (empresa_id) values ('${empresaA}')`,
+        `update public.${t} set empresa_id = empresa_id`,
+        `delete from public.${t}`,
+      ]) {
+        const n = await como(C, () => db.query(sql)).then(
+          (r) => r.affectedRows ?? 0,
+          () => 0,
+        );
+        expect(n, `${t}: ${sql}`).toBe(0);
+      }
+      expect((await db.query(`select * from public.${t} order by 1`)).rows, t).toEqual(antes);
+    }
+  });
+});
+
+describe("cadastros, conferência e documentos", () => {
+  const E = "00000000-0000-0000-0000-0000000000e1";
+  const um = async (sql: string, p: unknown[] = [], quem = D) => (await como(quem, () => db.query<Record<string, unknown>>(sql, p))).rows[0];
+
+  it("titular com documento conforme o tipo, sem repetir, e conta só de titular da mesma empresa", async () => {
+    const pj = (await um(`insert into public.titulares (nome, tipo, documento) values ('Empresa Um', 'pj', '11222333000181') returning id`)).id;
+    await expect(um(`insert into public.titulares (nome, tipo, documento) values ('Outra', 'pf', '11222333000181') returning id`)).rejects.toThrow(
+      /titulares_documento/,
+    );
+    await expect(um(`insert into public.titulares (nome, tipo, documento) values ('Outra', 'pj', '11222333000181') returning id`)).rejects.toThrow(
+      /titulares_documento_key/,
+    );
+    await expect(um(`insert into public.contas (nome, titular_id) values ('x', $1) returning id`, [pj], E)).rejects.toThrow(/contas_titular_fk/);
+    expect(await um(`insert into public.contas (nome, titular_id) values ('Da Empresa Um', $1) returning titular_id`, [pj])).toEqual({ titular_id: pj });
+    expect((await como(E, () => db.query(`select 1 from public.titulares`))).rows).toHaveLength(0);
+  });
+
+  it("mudar o valor ou a conta tira a marca de conferido; mudar a descrição, não", async () => {
+    const t = ((await como(D, () => inserirTransacao(", conferido", ", true"))).rows[0] as { id: string }).id;
+    expect(await um(`update public.transacoes set descricao = 'y' where id = $1 returning conferido`, [t])).toEqual({ conferido: true });
+    expect(await um(`update public.transacoes set valor_centavos = 101 where id = $1 returning conferido`, [t])).toEqual({ conferido: false });
+    const log = await um(
+      `select usuario_id, antes ->> 'conferido' de, depois ->> 'conferido' para from public.auditoria
+      where registro_id = $1 and acao = 'alterou' order by id desc limit 1`,
+      [t],
+    );
+    expect(log).toEqual({ usuario_id: D, de: "true", para: "false" });
+  });
+
+  it("documento fica em um registro só, da mesma empresa, e some para outra empresa", async () => {
+    const titular = (await um(`select id from public.titulares limit 1`)).id;
+    const conta = (await um(`select id from public.contas limit 1`)).id;
+    const anexar = (cols: string, valores: string, empresa = empresaA, quem = D) =>
+      um(
+        `insert into public.anexos (nome, tipo, tamanho, caminho, ${cols}) values ('c.pdf', 'application/pdf', 10, '${empresa}/' || gen_random_uuid() || '.pdf', ${valores}) returning id`,
+        [],
+        quem,
+      );
+    await anexar("titular_id, categoria", `'${titular}', 'extrato'`);
+    await expect(anexar("titular_id, conta_id", `'${titular}', '${conta}'`)).rejects.toThrow(/anexos_um_registro/);
+    const empresaE = (await db.query<{ id: string }>(`select empresa_atual_id id from public.usuarios where id = $1`, [E])).rows[0].id;
+    await expect(anexar("titular_id", `'${titular}'`, empresaE, E)).rejects.toThrow(/anexos_titular_fk/);
+    await expect(anexar("titular_id", `'${titular}'`, empresaA, C)).rejects.toThrow(/row-level security/);
+  });
+
+  it("sugestão recusada fica gravada, uma vez só, dentro da empresa", async () => {
+    const i = (await um(`select id from public.extrato_itens where transacao_id is null limit 1`)).id;
+    const t = (await um(`select id from public.transacoes limit 1`)).id;
+    const recusar = (quem = D) => um(`insert into public.conciliacao_rejeicoes (item_id, transacao_id) values ($1, $2) returning id`, [i, t], quem);
+    await recusar();
+    await expect(recusar()).rejects.toThrow(/rejeicoes_par/);
+    await expect(recusar(C)).rejects.toThrow(/row-level security/);
+    await expect(recusar(E)).rejects.toThrow(/rejeicoes_(item|transacao)_fk|rejeicoes_par/);
   });
 });

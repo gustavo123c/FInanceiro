@@ -11,7 +11,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "seed": "tsx --env-file=.env.local scripts/seed.ts"
+    "dev:local": "node scripts/local.mjs next dev -p 3002",
+    "build:local": "node scripts/local.mjs next build",
+    "seed": "node scripts/local.mjs tsx scripts/seed.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

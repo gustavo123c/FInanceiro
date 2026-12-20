@@ -13,17 +13,6 @@ export function efeitoNaConta(
   return t.tipo === "entrada" ? t.valorCentavos : -t.valorCentavos;
 }
 
-/** Identifica cada item para que enviar o mesmo período de novo não duplique: os iguais do mesmo dia são numerados. */
-export function chavesDoExtrato(itens: { data: string; valorCentavos: number; descricao: string }[]): string[] {
-  const vistos = new Map<string, number>();
-  return itens.map((i) => {
-    const base = `${i.data}|${i.valorCentavos}|${normalizar(i.descricao)}`;
-    const n = (vistos.get(base) ?? 0) + 1;
-    vistos.set(base, n);
-    return `${base}|${n}`;
-  });
-}
-
 export interface ItemParaCasar {
   id: string;
   data: string;

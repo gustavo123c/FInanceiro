@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
-import { chavesDoExtrato } from "@/lib/financas/conciliacao";
+import { importarNaConta, type ResultadoImportacao } from "@/lib/bancos/importar";
+import { MAX_ITENS_EXTRATO } from "@/lib/financas/extrato";
 import { ehPagamentoDeFatura } from "@/lib/financas/categorias";
 import { chaveDuplicata, normalizar } from "@/lib/financas/texto";
 import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
@@ -66,59 +67,33 @@ export async function salvarSaldoInicial(contaId: string, centavos: number, data
 
 const esquemaExtrato = z.object({
   contaId: uuid,
+  origem: z.enum(["ofx", "csv"]),
   nomeArquivo: z.string().trim().min(1).max(200),
   contaBanco: z.string().max(40).nullable(),
   inicio: dataISO,
   fim: dataISO,
   saldo: z.object({ centavos: dinheiro, data: dataISO }).nullable(),
-  itens: z.array(z.object({ data: dataISO, valorCentavos: dinheiro.refine((v) => v !== 0), descricao: z.string().trim().min(1).max(120) })).max(5000),
+  itens: z
+    .array(z.object({ data: dataISO, valorCentavos: dinheiro.refine((v) => v !== 0), descricao: z.string().trim().min(1).max(120) }))
+    .max(MAX_ITENS_EXTRATO),
+  erros: z.array(z.object({ linha: z.number().int().positive(), motivo: z.string().max(80) })).max(MAX_ITENS_EXTRATO),
 });
 
-export async function enviarExtrato(entrada: z.infer<typeof esquemaExtrato>): Promise<R<{ novos: number; repetidos: number }>> {
+/** Importa um arquivo já lido e conferido no navegador. O banco decide o que é novo e grava o histórico. */
+export async function enviarExtrato(entrada: z.infer<typeof esquemaExtrato>): Promise<R<ResultadoImportacao>> {
   return editar(async (u) => {
+    const iniciadaEm = new Date().toISOString();
     const e = esquemaExtrato.parse(entrada);
-    const { data: extrato, error } = await u.supabase
-      .from("extratos")
-      .insert({
-        conta_id: e.contaId,
-        nome_arquivo: e.nomeArquivo,
-        conta_banco: e.contaBanco,
-        inicio: e.inicio,
-        fim: e.fim,
-        saldo_centavos: e.saldo?.centavos ?? null,
-        saldo_data: e.saldo?.data ?? null,
-      })
-      .select("id")
-      .single<{ id: string }>();
-    falhou(error);
-    const chaves = chavesDoExtrato(e.itens);
-    const linhas = e.itens.map((i, k) => ({
-      extrato_id: extrato!.id,
-      conta_id: e.contaId,
-      data: i.data,
-      valor_centavos: i.valorCentavos,
-      descricao: i.descricao,
-      chave: chaves[k],
-    }));
-    let novos = 0;
-    for (const lote of lotes(linhas, 500)) {
-      const { data, error: ei } = await u.supabase.from("extrato_itens").upsert(lote, { onConflict: "conta_id,chave", ignoreDuplicates: true }).select("id");
-      if (ei) {
-        // Sem meio extrato: os itens deste envio saem junto com ele.
-        await u.supabase.from("extratos").delete().eq("id", extrato!.id);
-        falhou(ei);
-      }
-      novos += data?.length ?? 0;
-    }
-    return { ok: true, novos, repetidos: linhas.length - novos };
+    const r = await importarNaConta(u.supabase, { ...e, iniciadaEm });
+    if (!r.ok) falhou(r.error);
+    return { ok: true, ...r.resultado! };
   });
 }
 
-/** Remove um extrato enviado e os itens que vieram nele. Os lançamentos continuam. */
-export async function excluirExtrato(id: string): Promise<R> {
+/** Cancela um extrato enviado: os itens que vieram nele saem da conta e os lançamentos continuam. */
+export async function cancelarExtrato(id: string): Promise<R> {
   return editar(async (u) => {
-    const { error } = await u.supabase.from("extratos").delete().eq("id", uuid.parse(id));
-    falhou(error);
+    falhou((await u.supabase.rpc("cancelar_extrato", { p_id: uuid.parse(id) })).error);
     return { ok: true };
   });
 }
@@ -142,6 +117,23 @@ export async function reabrirItens(itens: string[]): Promise<R> {
     for (const lote of lotes(ids.parse(itens), 100)) {
       falhou((await u.supabase.from("extrato_itens").update({ transacao_id: null, ignorado: false }).in("id", lote)).error);
     }
+    return { ok: true };
+  });
+}
+
+/** "Não é este": o par não é mais sugerido, nem para os colegas. */
+export async function rejeitarSugestao(item: string, transacao: string): Promise<R> {
+  return editar(async (u) => {
+    const { error } = await u.supabase.from("conciliacao_rejeicoes").insert({ item_id: uuid.parse(item), transacao_id: uuid.parse(transacao) });
+    if (error?.code !== "23505") falhou(error); // já estava recusada: nada a fazer
+    return { ok: true };
+  });
+}
+
+/** Desfaz o "Não é este": a sugestão volta. */
+export async function voltarSugestao(item: string, transacao: string): Promise<R> {
+  return editar(async (u) => {
+    falhou((await u.supabase.from("conciliacao_rejeicoes").delete().eq("item_id", uuid.parse(item)).eq("transacao_id", uuid.parse(transacao))).error);
     return { ok: true };
   });
 }
@@ -213,11 +205,11 @@ export async function lancarDoExtrato(entrada: z.infer<typeof esquemaLancar>): P
     falhou(error);
     const { error: el } = await u.supabase.rpc("conciliar", { p_pares: pedidos.map((p, k) => ({ item: p.itemId, transacao: linhas[k].id })) });
     if (el) {
-      // Não deixa lançamento solto: o que acabou de ser criado sai, e a pessoa tenta de novo.
+      // Não deixa lançamento solto: o que acabou de ser criado é cancelado, e a pessoa tenta de novo.
       for (const lote of lotes(linhas, 100)) {
         await u.supabase
           .from("transacoes")
-          .delete()
+          .update({ status: "cancelado" })
           .in(
             "id",
             lote.map((l) => l.id),

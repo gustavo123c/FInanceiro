@@ -55,15 +55,28 @@ export interface Categoria {
   usos: number;
 }
 
+export type TipoPessoa = "cliente" | "fornecedor" | "ambos" | "outro";
+
+/** Cliente, fornecedor ou qualquer pessoa que aparece nos lançamentos. */
 export interface Pessoa {
   id: string;
   nome: string;
+  tipo: TipoPessoa;
+}
+
+/** Empresa (PJ) ou pessoa (PF) dona de contas bancárias. */
+export interface Titular {
+  id: string;
+  nome: string;
+  tipo: "pf" | "pj";
+  arquivado: boolean;
 }
 
 export interface Conta {
   id: string;
   nome: string;
   tipo: "corrente" | "cartao" | "carteira" | "investimento";
+  titularId: string | null;
 }
 
 /** Conta com o saldo calculado pelo banco de dados (só o que foi pago, até hoje). */
@@ -94,8 +107,26 @@ export interface Extrato {
   contaBanco: string | null;
   inicio: string;
   fim: string;
+  /** "ofx", "csv" ou o nome do provedor bancário */
+  origem: string;
   saldo: { centavos: number; data: string } | null;
   criadoEm: string;
+}
+
+/** Uma importação de arquivo ou sincronização com o provedor. */
+export interface Sincronizacao {
+  id: string;
+  contaNome: string;
+  origem: string;
+  iniciadaEm: string;
+  terminadaEm: string;
+  situacao: "concluida" | "com_erros" | "falhou";
+  importadas: number;
+  ignoradas: number;
+  comErro: number;
+  erros: { linha: number; motivo: string }[];
+  mensagem: string | null;
+  periodo: { inicio: string; fim: string } | null;
 }
 
 export interface TransacaoVista extends Movimento {
@@ -115,6 +146,8 @@ export interface TransacaoVista extends Movimento {
   vencimento: string | null;
   centroCustoId: string | null;
   empreendimentoId: string | null;
+  /** Alguém comparou com o comprovante e marcou como certo */
+  conferido: boolean;
   /** Quantos arquivos anexados */
   anexos: number;
 }
@@ -141,6 +174,8 @@ export interface DadosApp {
   categorias: Categoria[];
   pessoas: Pessoa[];
   contas: Conta[];
+  /** Com os arquivados (o nome ainda aparece em contas e filtros antigos). */
+  titulares: Titular[];
   regras: RegraCategorizacao[];
   /** O que mais se repete nos lançamentos recentes (atalhos do "Novo lançamento"). */
   atalhos: Atalho[];

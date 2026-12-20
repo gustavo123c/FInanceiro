@@ -2,8 +2,17 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ChevronLeft, Link2, Pencil, Trash2, Undo2, X } from "lucide-react";
-import { conciliarPares, excluirExtrato, ignorarItem, lancarDoExtrato, reabrirItens, salvarSaldoInicial } from "@/app/acoes-contas";
+import { AlertTriangle, Ban, Check, ChevronLeft, Link2, Pencil, Undo2, X } from "lucide-react";
+import {
+  cancelarExtrato,
+  conciliarPares,
+  ignorarItem,
+  lancarDoExtrato,
+  reabrirItens,
+  rejeitarSugestao,
+  salvarSaldoInicial,
+  voltarSugestao,
+} from "@/app/acoes-contas";
 import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
@@ -15,6 +24,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
 import { EnviarExtrato } from "./EnviarExtrato";
+import { HistoricoSincronizacoes } from "./Historico";
 import { SaldoInicial } from "./SaldoInicial";
 
 const PAGINA = 50;
@@ -63,10 +73,20 @@ function VerMais({ total, limite, onMais }: { total: number; limite: number; onM
 }
 
 /** Confere uma conta com o extrato: o que bate, o que falta lançar e o que só existe aqui. */
-export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos, saldoSugerido, hoje }: DadosConciliacao & { hoje: string }) {
-  const { dados, podeEditar, toast, abrirEdicao, excluir } = useApp();
+export function Conciliacao({
+  conta,
+  extratos,
+  pendentes,
+  conferidos,
+  candidatos,
+  negados: recusados,
+  historico,
+  saldoSugerido,
+  hoje,
+}: DadosConciliacao & { hoje: string }) {
+  const { dados, podeEditar, toast, abrirEdicao, cancelar } = useApp();
   const [ocupado, iniciar] = useTransition();
-  const [negados, setNegados] = useState<ReadonlySet<string>>(new Set());
+  const negados = useMemo(() => new Set(recusados), [recusados]);
   const [edicoes, setEdicoes] = useState<Record<string, Partial<Edicao>>>({});
   const [limites, setLimites] = useState({ pares: PAGINA, faltam: PAGINA, sobram: PAGINA, feitos: PAGINA });
   const [saldoAberto, setSaldoAberto] = useState(false);
@@ -90,6 +110,12 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
   const usados = new Set(pares.map((p) => p.transacao));
   const certos = pares.filter((p) => p.certeza);
   const faltam = pendentes.filter((i) => !comPar.has(i.id));
+  const recusadas = recusados.flatMap((par) => {
+    const [item, transacao] = par.split("|");
+    const i = itemPorId.get(item);
+    const t = porId.get(transacao);
+    return i && t ? [{ i, t }] : [];
+  });
   const ultimo = extratos[0];
   const inicioConta = conta.saldoInicial.data ?? "";
   const sobram = candidatos.filter(
@@ -130,11 +156,10 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
     rodar(
       () => conciliarPares(lista.map(({ item, transacao }) => ({ item, transacao }))),
       () => {
-        // Conta em aberto virou paga: separar do extrato não desfaz isso, então não oferece "Desfazer".
-        const soPagos = lista.every((p) => porId.get(p.transacao)?.status === "pago" && porId.get(p.transacao)?.data);
         toast({
           mensagem: plural(lista.length, "lançamento conferido", "lançamentos conferidos"),
-          ...(soPagos && { acao: { rotulo: "Desfazer", executar: () => rodar(() => reabrirItens(lista.map((p) => p.item))) } }),
+          // Conta em aberto que virou paga volta a ficar em aberto.
+          acao: { rotulo: "Desfazer", executar: () => rodar(() => reabrirItens(lista.map((p) => p.item))) },
         });
       },
     );
@@ -155,7 +180,7 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
       ({ ids }) =>
         toast({
           mensagem: plural(ids.length, "lançamento criado", "lançamentos criados"),
-          acao: { rotulo: "Desfazer", executar: () => excluir(ids) },
+          acao: { rotulo: "Desfazer", executar: () => cancelar(ids) },
         }),
     );
 
@@ -184,7 +209,7 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
             <button type="button" className="btn btn-secundario btn-sm" onClick={() => setSaldoAberto(true)}>
               <Pencil className="size-4" aria-hidden /> Saldo inicial
             </button>
-            <EnviarExtrato contaId={conta.id} nomeConta={conta.nome} contaBancoAnterior={extratos.find((e) => e.contaBanco)?.contaBanco ?? null} />
+            <EnviarExtrato contaId={conta.id} nomeConta={conta.nome} contaBancoAnterior={extratos.find((e) => e.contaBanco)?.contaBanco ?? null} hoje={hoje} />
           </div>
         )}
       </div>
@@ -311,7 +336,16 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
                         type="button"
                         className="btn btn-fantasma btn-sm max-sm:flex-1"
                         disabled={ocupado}
-                        onClick={() => setNegados((n) => new Set([...n, `${p.item}|${p.transacao}`]))}
+                        onClick={() =>
+                          rodar(
+                            () => rejeitarSugestao(p.item, p.transacao),
+                            () =>
+                              toast({
+                                mensagem: "Sugestão recusada",
+                                acao: { rotulo: "Desfazer", executar: () => rodar(() => voltarSugestao(p.item, p.transacao)) },
+                              }),
+                          )
+                        }
                       >
                         <X className="size-4" aria-hidden /> Não é
                       </button>
@@ -485,6 +519,28 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
         </Bloco>
       )}
 
+      {recusadas.length > 0 && (
+        <details className="card overflow-hidden p-0">
+          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">Sugestões recusadas ({recusadas.length})</summary>
+          <ul className="divide-borda border-borda divide-y border-t">
+            {recusadas.map(({ i, t }) => (
+              <li key={`${i.id}|${t.id}`} className="flex items-center gap-3 px-4 py-2.5 text-[13.5px] md:px-5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{i.descricao}</span>
+                  <span className="text-texto-3 block truncate text-[12.5px]">não é “{t.descricao}”</span>
+                </span>
+                <ValorLiquido centavos={i.valorCentavos} className="shrink-0" />
+                {podeEditar && (
+                  <button type="button" className="btn btn-fantasma btn-sm" disabled={ocupado} onClick={() => rodar(() => voltarSugestao(i.id, t.id))}>
+                    <Undo2 className="size-4" aria-hidden /> Desfazer
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {conferidos.length > 0 && (
         <details className="card overflow-hidden p-0">
           <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">
@@ -527,7 +583,7 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
 
       {extratos.length > 0 && (
         <details className="card overflow-hidden p-0">
-          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">Extratos enviados ({extratos.length})</summary>
+          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">Extratos importados ({extratos.length})</summary>
           <ul className="divide-borda border-borda divide-y border-t">
             {extratos.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 md:px-5">
@@ -541,9 +597,9 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
                 {podeEditar &&
                   (removendo === e.id ? (
                     <div role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
-                      <span>Remover o extrato? Os lançamentos continuam.</span>
+                      <span>Cancelar este extrato? Os itens dele saem daqui e os lançamentos continuam.</span>
                       <button type="button" className="btn btn-fantasma btn-sm" onClick={() => setRemovendo(null)}>
-                        Cancelar
+                        Voltar
                       </button>
                       <button
                         type="button"
@@ -551,31 +607,40 @@ export function Conciliacao({ conta, extratos, pendentes, conferidos, candidatos
                         disabled={ocupado}
                         onClick={() =>
                           rodar(
-                            () => excluirExtrato(e.id),
+                            () => cancelarExtrato(e.id),
                             () => {
                               setRemovendo(null);
-                              toast({ mensagem: "Extrato removido" });
+                              toast({ mensagem: "Extrato cancelado" });
                             },
                           )
                         }
                       >
-                        Remover
+                        Cancelar extrato
                       </button>
                     </div>
                   ) : (
                     <button
                       type="button"
                       className="btn btn-fantasma btn-icone size-9"
-                      aria-label={`Remover ${e.nomeArquivo}`}
-                      data-dica="Remover"
+                      aria-label={`Cancelar ${e.nomeArquivo}`}
+                      data-dica="Cancelar extrato"
                       onClick={() => setRemovendo(e.id)}
                     >
-                      <Trash2 className="size-4" />
+                      <Ban className="size-4" />
                     </button>
                   ))}
               </li>
             ))}
           </ul>
+        </details>
+      )}
+
+      {historico.length > 0 && (
+        <details className="card overflow-hidden p-0">
+          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">Histórico de importações</summary>
+          <div className="border-borda border-t">
+            <HistoricoSincronizacoes lista={historico} />
+          </div>
         </details>
       )}
 

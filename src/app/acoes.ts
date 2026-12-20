@@ -40,6 +40,7 @@ const esquemaLancamento = z.object({
   vencimento: dataISO.nullable().optional(),
   centroCustoId: uuid.nullable().optional(),
   empreendimentoId: uuid.nullable().optional(),
+  conferido: z.boolean().optional(),
 });
 
 export type DadosLancamento = z.infer<typeof esquemaLancamento>;
@@ -123,6 +124,7 @@ async function montarLinha(supabase: Cliente, t: DadosLancamento) {
       ...(t.vencimento !== undefined && { vencimento: t.vencimento }),
       ...(t.centroCustoId !== undefined && { centro_custo_id: t.centroCustoId }),
       ...(t.empreendimentoId !== undefined && { empreendimento_id: t.empreendimentoId }),
+      ...(t.conferido !== undefined && { conferido: t.conferido }),
     },
     descricao,
   };
@@ -152,6 +154,7 @@ export async function criarLancamento(
         .from("transacoes")
         .select("id")
         .eq("chave_dedup", n > 1 ? chaveParcela(1) : linha.chave_dedup)
+        .neq("status", "cancelado")
         .limit(1);
       if (igual?.length) {
         return { ok: false, duplicata: `Já existe "${descricao}" de ${formatarBRL(t.valorCentavos)} em ${formatarData(t.data)}.` };
@@ -245,7 +248,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
   const { data: antes } = await supabase
     .from("transacoes")
     .select(
-      "tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id, pessoa:pessoas(nome)",
+      "tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id, conferido, pessoa:pessoas(nome)",
     )
     .eq("id", uuid.parse(id))
     .single<{
@@ -264,6 +267,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
       vencimento: string | null;
       centro_custo_id: string | null;
       empreendimento_id: string | null;
+      conferido: boolean;
       pessoa: { nome: string } | null;
     }>();
   if (!antes) return { ok: false, erro: "Lançamento não encontrado." };
@@ -291,6 +295,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
         vencimento: antes.vencimento,
         centroCustoId: antes.centro_custo_id,
         empreendimentoId: antes.empreendimento_id,
+        conferido: antes.conferido,
       },
     };
   } catch (e) {
@@ -309,6 +314,7 @@ export async function contarSemelhantes(id: string, categoriaId: string): Promis
     .select("id", { count: "exact", head: true })
     .eq("tipo", "saida")
     .eq("descricao_normalizada", t.descricao_normalizada)
+    .neq("status", "cancelado")
     .neq("id", id)
     .or(`categoria_id.is.null,categoria_id.neq.${uuid.parse(categoriaId)}`);
   return { total: count ?? 0, descricao: t.descricao };
@@ -336,36 +342,48 @@ export async function aplicarCategoriaSemelhantes(id: string, categoriaId: strin
   return { ok: true, alteradas: data?.length ?? 0 };
 }
 
-// ---------------------------------------------------------------- excluir / desfazer
-const COLUNAS_RESTAURAVEIS =
+// ---------------------------------------------------------------- cancelar / desfazer
+const COLUNAS_COPIAVEIS =
   "id, tipo, valor_centavos, data, hora, descricao, descricao_normalizada, conta_id, conta_destino_id, categoria_id, pessoa_id, forma_pagamento, origem, importacao_id, reembolso_de_id, eh_pagamento_fatura, recorrencia_id, chave_dedup, confianca, observacao, criado_em, status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id";
 
-export type LinhaRestauravel = Record<string, unknown>;
-
-export async function excluirLancamentos(ids: string[]): Promise<{ ok: boolean; removidas: LinhaRestauravel[] }> {
+/**
+ * Cancela em vez de apagar: o lançamento sai dos totais e continua no histórico.
+ * Se estava ligado ao extrato, o item do banco volta para as pendências.
+ */
+export async function cancelarLancamentos(ids: string[]): Promise<{ ok: boolean; ids: string[] }> {
   const u = await usuarioAtual();
-  if (!u) return { ok: false, removidas: [] };
-  const lista = z.array(uuid).min(1).max(1000).parse(ids);
-  const { data, error } = await u.supabase.from("transacoes").delete().in("id", lista).select(COLUNAS_RESTAURAVEIS);
-  if (error) return { ok: false, removidas: [] };
+  const lista = z.array(uuid).min(1).max(1000).safeParse(ids);
+  if (!u || !lista.success) return { ok: false, ids: [] };
+  const feitos: string[] = [];
+  // Em lotes: o endereço da chamada tem limite de tamanho.
+  for (let i = 0; i < lista.data.length; i += 200) {
+    const { data, error } = await u.supabase
+      .from("transacoes")
+      .update({ status: "cancelado" })
+      .in("id", lista.data.slice(i, i + 200))
+      .neq("status", "cancelado")
+      .select("id");
+    if (error) break;
+    feitos.push(...data.map((t) => t.id as string));
+  }
   revalidar();
-  return { ok: true, removidas: data ?? [] };
+  return { ok: feitos.length > 0, ids: feitos };
 }
 
-export async function restaurarLancamentos(linhas: LinhaRestauravel[]) {
+/** Desfaz o cancelamento: cada um volta à situação que tinha. */
+export async function reabrirLancamentos(ids: string[]): Promise<{ ok: boolean }> {
   const u = await usuarioAtual();
-  if (!u || !linhas.length) return { ok: false };
-  const permitidas = COLUNAS_RESTAURAVEIS.split(",").map((c) => c.trim());
-  const limpas = linhas.slice(0, 1000).map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => permitidas.includes(k))));
-  const { error } = await u.supabase.from("transacoes").insert(limpas);
+  const lista = z.array(uuid).min(1).max(1000).safeParse(ids);
+  if (!u || !lista.success) return { ok: false };
+  const { data, error } = await u.supabase.rpc("reabrir_lancamentos", { p_ids: lista.data });
   revalidar();
-  return { ok: !error };
+  return { ok: !error && Number(data) > 0 };
 }
 
 export async function duplicarLancamento(id: string): Promise<Resultado<{ id: string }>> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou." };
-  const { data: t } = await u.supabase.from("transacoes").select(COLUNAS_RESTAURAVEIS).eq("id", uuid.parse(id)).single();
+  const { data: t } = await u.supabase.from("transacoes").select(COLUNAS_COPIAVEIS).eq("id", uuid.parse(id)).single();
   if (!t) return { ok: false, erro: "Lançamento não encontrado." };
   const hoje = hojeISO();
   const { id: _id, criado_em: _c, importacao_id: _i, ...resto } = t as Record<string, unknown>;
@@ -377,6 +395,7 @@ export async function duplicarLancamento(id: string): Promise<Resultado<{ id: st
     data: hoje,
     hora: horaAgora(),
     origem: "manual",
+    ...(t.status === "cancelado" && { status: "pendente" }),
     chave_dedup: chaveDuplicata({ data: hoje, valorCentavos: Number(t.valor_centavos), descricao: String(t.descricao), contaId: t.conta_id as string | null }),
   };
   const { data, error } = await u.supabase.from("transacoes").insert(nova).select("id").single();
@@ -430,6 +449,7 @@ export async function buscarLancamentos(q: string): Promise<ResultadoBusca[]> {
     .from("transacoes")
     .select("id, descricao, data, valor_centavos, tipo, categoria:categorias(nome)")
     .ilike("descricao_normalizada", `%${termo.replace(/[%_]/g, "")}%`)
+    .neq("status", "cancelado")
     .order("data", { ascending: false, nullsFirst: true })
     .limit(12)
     .returns<
@@ -643,7 +663,7 @@ export async function receberDaEspera(
   if (!u) return { ok: false, erro: "Sua sessão expirou." };
   const d = dataISO.parse(data);
   const valor = z.number().int().positive().parse(valorCentavos);
-  const { data: t } = await u.supabase.from("transacoes").select(COLUNAS_RESTAURAVEIS).eq("id", uuid.parse(id)).single();
+  const { data: t } = await u.supabase.from("transacoes").select(COLUNAS_COPIAVEIS).eq("id", uuid.parse(id)).single();
   if (!t) return { ok: false, erro: "Lançamento não encontrado." };
   if (t.data !== null) return { ok: false, erro: "Esse lançamento já tem data." };
   const total = Number(t.valor_centavos);
@@ -693,7 +713,7 @@ export async function desfazerRecebimento(id: string, novoId: string | null, val
   if (!u) return { ok: false };
   const { data: t } = await u.supabase.from("transacoes").select("descricao, conta_id").eq("id", uuid.parse(id)).single();
   if (!t) return { ok: false };
-  if (novoId) await u.supabase.from("transacoes").delete().eq("id", uuid.parse(novoId));
+  if (novoId) await u.supabase.from("transacoes").update({ status: "cancelado" }).eq("id", uuid.parse(novoId));
   const valor = z.number().int().positive().parse(valorAntes);
   await u.supabase
     .from("transacoes")

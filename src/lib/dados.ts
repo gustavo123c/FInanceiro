@@ -25,7 +25,9 @@ import type {
   PixRecebedor,
   Perfil,
   Prioridade,
+  Sincronizacao,
   StatusLancamento,
+  Titular,
   TransacaoVista,
 } from "@/lib/tipos-app";
 
@@ -33,7 +35,7 @@ export type { Categoria, Conta, DadosApp, Pessoa, Perfil, TransacaoVista };
 
 const SELECT_TRANSACAO = `id, tipo, valor_centavos, data, hora, descricao, forma_pagamento, origem, observacao,
   eh_pagamento_fatura, reembolso_de_id, conta_id, conta_destino_id, categoria_id, pessoa_id, criado_em,
-  status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id,
+  status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id, conferido,
   categoria:categorias(nome, cor, icone), pessoa:pessoas(nome), conta:contas!transacoes_conta_fk(nome),
   centro:centros_custo(nome), empreendimento:empreendimentos(nome), anexos(count)`;
 
@@ -60,6 +62,7 @@ type LinhaTransacao = {
   vencimento: string | null;
   centro_custo_id: string | null;
   empreendimento_id: string | null;
+  conferido: boolean;
   centro: { nome: string } | null;
   empreendimento: { nome: string } | null;
   anexos: { count: number }[];
@@ -99,6 +102,7 @@ function paraVista(l: LinhaTransacao): TransacaoVista {
     centroCusto: l.centro?.nome ?? null,
     empreendimentoId: l.empreendimento_id,
     empreendimento: l.empreendimento?.nome ?? null,
+    conferido: l.conferido,
     anexos: l.anexos?.[0]?.count ?? 0,
   };
 }
@@ -175,6 +179,7 @@ export async function transacoesSemData(supabase: Cliente) {
     .from("transacoes")
     .select(SELECT_TRANSACAO)
     .is("data", null)
+    .neq("status", "cancelado")
     .order("criado_em", { ascending: false })
     .order("id")
     .returns<LinhaTransacao[]>();
@@ -182,7 +187,13 @@ export async function transacoesSemData(supabase: Cliente) {
 }
 
 export async function ultimasTransacoes(supabase: Cliente, n: number) {
-  const { data } = await supabase.from("transacoes").select(SELECT_TRANSACAO).order("criado_em", { ascending: false }).limit(n).returns<LinhaTransacao[]>();
+  const { data } = await supabase
+    .from("transacoes")
+    .select(SELECT_TRANSACAO)
+    .neq("status", "cancelado")
+    .order("criado_em", { ascending: false })
+    .limit(n)
+    .returns<LinhaTransacao[]>();
   return (data ?? []).map(paraVista);
 }
 
@@ -216,7 +227,7 @@ type LinhaSaldo = {
 
 /** Contas ativas com o saldo de hoje. Com contaId, só ela (mesmo arquivada). */
 export async function saldosDasContas(supabase: Cliente, contaId?: string): Promise<ContaComSaldo[]> {
-  const q = supabase.from("contas").select("id, nome, tipo, saldo_inicial_centavos, saldo_inicial_data").order("criado_em");
+  const q = supabase.from("contas").select("id, nome, tipo, titular_id, saldo_inicial_centavos, saldo_inicial_data").order("criado_em");
   const [contas, saldos] = await Promise.all([
     contaId ? q.eq("id", contaId) : q.eq("arquivada", false),
     supabase.rpc("saldos_das_contas", { p_hoje: hojeISO() }).returns<LinhaSaldo[]>(),
@@ -229,6 +240,7 @@ export async function saldosDasContas(supabase: Cliente, contaId?: string): Prom
       id: c.id,
       nome: c.nome,
       tipo: c.tipo,
+      titularId: c.titular_id,
       saldo: Number(s?.saldo ?? 0),
       movimentos: Number(s?.movimentos ?? 0),
       saldoInicial: { centavos: Number(c.saldo_inicial_centavos), data: c.saldo_inicial_data },
@@ -262,13 +274,56 @@ async function emPaginas<T>(pagina: (de: number, ate: number) => PromiseLike<{ d
 export const MAX_CONFERIDOS = 200;
 
 /** Tudo o que a tela de conciliação de uma conta precisa; null se a conta não existe nesta empresa. */
+/** Histórico de importações e sincronizações, da mais recente para a mais antiga. */
+export async function listarSincronizacoes(supabase: Cliente, filtro: { contaId?: string; conexaoId?: string } = {}, limite = 30): Promise<Sincronizacao[]> {
+  let q = supabase
+    .from("sincronizacoes")
+    .select(
+      "id, origem, iniciada_em, terminada_em, situacao, importadas, ignoradas, com_erro, erros, mensagem, conta:contas(nome), extrato:extratos(inicio, fim)",
+    );
+  if (filtro.contaId) q = q.eq("conta_id", filtro.contaId);
+  if (filtro.conexaoId) q = q.eq("conexao_id", filtro.conexaoId);
+  const { data, error } = await q.order("iniciada_em", { ascending: false }).limit(limite).returns<
+    {
+      id: string;
+      origem: string;
+      iniciada_em: string;
+      terminada_em: string;
+      situacao: Sincronizacao["situacao"];
+      importadas: number;
+      ignoradas: number;
+      com_erro: number;
+      erros: Sincronizacao["erros"];
+      mensagem: string | null;
+      conta: { nome: string } | null;
+      extrato: { inicio: string; fim: string } | null;
+    }[]
+  >();
+  if (error) throw new Error("Não foi possível carregar o histórico de importações.");
+  return data.map((s) => ({
+    id: s.id,
+    contaNome: s.conta?.nome ?? "Conta",
+    origem: s.origem,
+    iniciadaEm: s.iniciada_em,
+    terminadaEm: s.terminada_em,
+    situacao: s.situacao,
+    importadas: s.importadas,
+    ignoradas: s.ignoradas,
+    comErro: s.com_erro,
+    erros: s.erros,
+    mensagem: s.mensagem,
+    periodo: s.extrato,
+  }));
+}
+
 export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
-  const [[conta], extratosDb, pendentes, conferidos] = await Promise.all([
+  const [[conta], extratosDb, pendentes, conferidos, rejeicoes, historico] = await Promise.all([
     saldosDasContas(supabase, contaId),
     supabase
       .from("extratos")
-      .select("id, nome_arquivo, conta_banco, inicio, fim, saldo_centavos, saldo_data, criado_em")
+      .select("id, nome_arquivo, conta_banco, inicio, fim, origem, saldo_centavos, saldo_data, criado_em")
       .eq("conta_id", contaId)
+      .is("cancelado_em", null)
       .order("fim", { ascending: false })
       .order("criado_em", { ascending: false })
       .limit(200),
@@ -279,6 +334,7 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
         .eq("conta_id", contaId)
         .is("transacao_id", null)
         .eq("ignorado", false)
+        .eq("cancelado", false)
         .order("data", { ascending: false })
         .order("id")
         .range(de, ate),
@@ -287,11 +343,21 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
       .from("extrato_itens")
       .select(`id, data, valor_centavos, descricao, ignorado, transacao:transacoes(${SELECT_TRANSACAO})`)
       .eq("conta_id", contaId)
+      .eq("cancelado", false)
       .or("transacao_id.not.is.null,ignorado.is.true")
       .order("data", { ascending: false })
       .order("id")
       .limit(MAX_CONFERIDOS)
       .returns<LinhaItem[]>(),
+    emPaginas<{ item_id: string; transacao_id: string }>((de, ate) =>
+      supabase
+        .from("conciliacao_rejeicoes")
+        .select("item_id, transacao_id, item:extrato_itens!inner(conta_id)")
+        .eq("item.conta_id", contaId)
+        .order("id")
+        .range(de, ate),
+    ),
+    listarSincronizacoes(supabase, { contaId }),
   ]);
   if (!conta) return null;
   if (extratosDb.error || conferidos.error) throw new Error("Não foi possível carregar o extrato.");
@@ -301,11 +367,13 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
     contaBanco: e.conta_banco,
     inicio: e.inicio,
     fim: e.fim,
+    origem: e.origem,
     saldo: e.saldo_data ? { centavos: Number(e.saldo_centavos), data: e.saldo_data } : null,
     criadoEm: e.criado_em,
   }));
   const ultimo = extratos[0];
-  if (!ultimo) return { conta, extratos, pendentes: [], conferidos: [], candidatos: [], saldoSugerido: null };
+  const negados = rejeicoes.map((r) => `${r.item_id}|${r.transacao_id}`);
+  if (!ultimo) return { conta, extratos, pendentes: [], conferidos: [], candidatos: [], negados, historico, saldoSugerido: null };
 
   // Lançamentos desta conta que ainda não fecharam com o banco: os do período e os em aberto ou sem data.
   type ComItens = LinhaTransacao & { itens: { conta_id: string }[] };
@@ -331,6 +399,7 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
             .from("extrato_itens")
             .select("valor_centavos")
             .eq("conta_id", contaId)
+            .eq("cancelado", false)
             .gte("data", primeiro.inicio)
             .lte("data", primeiro.fim)
             .order("id")
@@ -346,6 +415,8 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
     pendentes: pendentes.map(paraItem),
     conferidos: conferidos.data.map(paraItem),
     candidatos: [...livres.values()].map(paraVista),
+    negados,
+    historico,
     saldoSugerido: doPrimeiro && primeiro ? saldoNoInicio({ ...primeiro, itens: doPrimeiro.map((i) => ({ valorCentavos: Number(i.valor_centavos) })) }) : null,
   };
 }
@@ -370,10 +441,10 @@ export async function listarCategorias(supabase: Cliente, incluirArquivadas = fa
 /** Tudo o que o "casco" do site precisa: header, modal de adicionar, ⌘K. */
 export async function carregarDadosApp(): Promise<DadosApp> {
   const { supabase, perfil, email, empresa, papel, id } = await exigirUsuario();
-  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, empreendimentos, revisao, meus, espera, pix, vencidos] = await Promise.all([
+  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, empreendimentos, revisao, meus, espera, pix, vencidos, titulares] = await Promise.all([
     listarCategorias(supabase),
-    supabase.from("pessoas").select("id, nome").order("nome"),
-    supabase.from("contas").select("id, nome, tipo, arquivada").eq("arquivada", false).order("criado_em"),
+    supabase.from("pessoas").select("id, nome, tipo").eq("arquivada", false).order("nome"),
+    supabase.from("contas").select("id, nome, tipo, titularId:titular_id").eq("arquivada", false).order("criado_em"),
     listarRegras(supabase),
     supabase
       .from("transacoes")
@@ -390,6 +461,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     supabase.from("transacoes").select("id", { count: "exact", head: true }).is("data", null).neq("status", "cancelado"),
     supabase.from("pix_recebedor").select("chave, nome, cidade").eq("usuario_id", id).maybeSingle(),
     supabase.from("transacoes").select("id", { count: "exact", head: true }).lt("vencimento", hojeISO()).in("status", ["pendente", "em_revisao", "aprovado"]),
+    supabase.from("titulares").select("id, nome, tipo, arquivado").order("nome"),
   ]);
   const contagem = new Map<string, number>();
   (usos.data ?? []).forEach((u) => u.categoria_id && contagem.set(u.categoria_id, (contagem.get(u.categoria_id) ?? 0) + 1));
@@ -409,6 +481,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     categorias: cats.map((c) => ({ ...c, usos: contagem.get(c.id) ?? 0 })),
     pessoas: (pessoas.data ?? []) as Pessoa[],
     contas: (contas.data ?? []) as Conta[],
+    titulares: (titulares.data ?? []) as Titular[],
     regras,
     atalhos: atalhosFrequentes(usos.data ?? []),
     pix: (pix.data as PixRecebedor | null) ?? null,

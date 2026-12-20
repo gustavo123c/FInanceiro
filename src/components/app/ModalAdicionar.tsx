@@ -15,7 +15,7 @@ export interface Preenchido {
   aviso: string | null;
 }
 import { Folha } from "@/components/ui/Folha";
-import { criarLancamento, excluirLancamentos } from "@/app/acoes";
+import { cancelarLancamentos, criarLancamento } from "@/app/acoes";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { parcelar } from "@/lib/financas/parcelas";
 import { sugerirCategoria } from "@/lib/financas/categorias";
@@ -244,7 +244,7 @@ export function ModalAdicionar({
         acao: {
           rotulo: "Desfazer",
           executar: async () => {
-            await excluirLancamentos(r.ids ?? [r.id]);
+            await cancelarLancamentos(r.ids ?? [r.id]);
           },
         },
       });

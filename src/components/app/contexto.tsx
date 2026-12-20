@@ -13,7 +13,7 @@ export interface AvisoToast {
 
 export interface ContextoApp {
   dados: DadosApp;
-  /** admin ou editor: pode criar e alterar (visualizador só lê e comenta) */
+  /** admin ou editor: pode criar e alterar (visualizador só lê) */
   podeEditar: boolean;
   membro: (id: string | null | undefined) => Membro | null;
   abrirCompartilhar: () => void;
@@ -26,7 +26,8 @@ export interface ContextoApp {
   abrirEdicao: (t: TransacaoVista) => void;
   destacado: string | null;
   destacar: (id: string) => void;
-  excluir: (ids: string[]) => Promise<void>;
+  /** Cancela lançamentos (nunca apaga), com "Desfazer" */
+  cancelar: (ids: string[]) => Promise<void>;
   duplicar: (id: string) => Promise<void>;
 }
 

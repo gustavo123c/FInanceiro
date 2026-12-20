@@ -38,7 +38,8 @@ export async function verificarDuplicatas(itens: { data: string | null; valorCen
     const { data } = await u.supabase
       .from("transacoes")
       .select("chave_dedup")
-      .in("chave_dedup", unicas.slice(i, i + 150));
+      .in("chave_dedup", unicas.slice(i, i + 150))
+      .neq("status", "cancelado");
     data?.forEach((d) => existentes.add(d.chave_dedup));
   }
   return chaves.flatMap((c, i) => (existentes.has(c) ? [i] : []));
@@ -131,7 +132,7 @@ export async function desfazerImportacao(importacaoId: string) {
   const u = await usuarioAtual();
   if (!u) return;
   const id = z.uuid().parse(importacaoId);
-  await u.supabase.from("transacoes").delete().eq("importacao_id", id);
+  await u.supabase.from("transacoes").update({ status: "cancelado" }).eq("importacao_id", id).neq("status", "cancelado");
   await u.supabase.from("importacoes").update({ status: "desfeito", itens_salvos: 0 }).eq("id", id);
   revalidatePath("/", "layout");
 }

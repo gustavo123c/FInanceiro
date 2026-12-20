@@ -101,6 +101,10 @@ const TABELAS = [
   "anexos",
   "extratos",
   "extrato_itens",
+  "titulares",
+  "conexoes_bancarias",
+  "sincronizacoes",
+  "conciliacao_rejeicoes",
   "pix_recebedor",
 ] as const;
 

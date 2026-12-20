@@ -9,7 +9,7 @@ import { PilhaAvatares } from "@/components/ui/Equipe";
 import { LogoEmpresa } from "@/components/ui/Marca";
 import { Secao, useAcao } from "./comum";
 
-const PLURAL = { admin: "admins", editor: "editores", visualizador: "visualizadores" } as const;
+const PLURAL = { admin: "administradores", editor: "no financeiro", visualizador: "só para consulta" } as const;
 const PLANOS: Record<string, string> = { gratuito: "Gratuito", equipe: "Equipe", empresa: "Empresa" };
 
 export function SecaoEmpresa() {

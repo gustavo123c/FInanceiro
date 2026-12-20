@@ -27,7 +27,8 @@ export function cabecalhosSeguranca(opcoes: { supabaseUrl?: string; dev?: boolea
     // 'unsafe-inline': script do tema no <head> e os scripts de hidratação do Next.
     `script-src 'self' 'unsafe-inline'${opcoes.dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
+    // O endereço do Supabase entra por causa do ambiente local, que é http.
+    `img-src 'self' data: blob: https:${supabase.startsWith("http:") ? ` ${supabase}` : ""}`,
     "font-src 'self' data:",
     // O navegador só conversa com o próprio site: o Supabase é chamado pelo servidor (a sessão fica em cookie httpOnly).
     // Única exceção: enviar anexos para um endereço que o servidor assinou.

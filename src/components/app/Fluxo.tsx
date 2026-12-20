@@ -117,7 +117,7 @@ function haQuanto(iso: string) {
 
 /** Linha do tempo do lançamento: comentários da equipe + cada alteração registrada na auditoria. */
 export function Atividade({ transacaoId, onContagem }: { transacaoId: string; onContagem?: (n: number) => void }) {
-  const { dados, membro, toast } = useApp();
+  const { dados, membro, toast, podeEditar } = useApp();
   const [itens, setItens] = useState<ItemAtividade[] | null>(null);
   const [texto, setTexto] = useState("");
   const [versao, setVersao] = useState(0);
@@ -205,7 +205,7 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
                 {i.tipo === "comentario" && (
                   <div className="group bg-superficie-2 border-borda mt-1.5 rounded-lg border px-3 py-2 text-[13.5px] whitespace-pre-wrap">
                     {i.texto}
-                    {(i.autorId === dados.perfil.id || dados.papel === "admin") && (
+                    {podeEditar && (i.autorId === dados.perfil.id || dados.papel === "admin") && (
                       <button
                         type="button"
                         className="text-texto-3 hover:text-perigo float-right ml-2 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
@@ -242,32 +242,34 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
         </ol>
       )}
 
-      <form
-        className="border-borda-forte focus-within:border-marca bg-superficie flex items-end gap-2 rounded-lg border p-2 transition-colors"
-        onSubmit={(e) => {
-          e.preventDefault();
-          enviar();
-        }}
-      >
-        <textarea
-          rows={2}
-          value={texto}
-          maxLength={2000}
-          onChange={(e) => setTexto(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              enviar();
-            }
+      {podeEditar && (
+        <form
+          className="border-borda-forte focus-within:border-marca bg-superficie flex items-end gap-2 rounded-lg border p-2 transition-colors"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enviar();
           }}
-          placeholder="Escreva um comentário… (Ctrl+Enter envia)"
-          aria-label="Comentário"
-          className="placeholder:text-texto-3 min-h-10 flex-1 resize-none bg-transparent px-1 text-[13.5px] outline-none"
-        />
-        <button className="btn btn-primario btn-icone size-8 shrink-0" disabled={pendente || !texto.trim()} aria-label="Enviar comentário">
-          <Send className="size-3.5" />
-        </button>
-      </form>
+        >
+          <textarea
+            rows={2}
+            value={texto}
+            maxLength={2000}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                enviar();
+              }
+            }}
+            placeholder="Escreva um comentário… (Ctrl+Enter envia)"
+            aria-label="Comentário"
+            className="placeholder:text-texto-3 min-h-10 flex-1 resize-none bg-transparent px-1 text-[13.5px] outline-none"
+          />
+          <button className="btn btn-primario btn-icone size-8 shrink-0" disabled={pendente || !texto.trim()} aria-label="Enviar comentário">
+            <Send className="size-3.5" />
+          </button>
+        </form>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { Copy, Split, Trash2 } from "lucide-react";
+import { Ban, Copy, Split } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes";
 import { hojeISO } from "@/lib/financas/datas";
@@ -21,7 +21,7 @@ const ORIGEM: Record<string, string> = {
 };
 
 export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVista | null; onFechar: () => void }) {
-  const { dados, toast, excluir, duplicar, podeEditar, abrirRacha } = useApp();
+  const { dados, toast, cancelar, duplicar, podeEditar, abrirRacha } = useApp();
   const [aba, setAba] = useState<"detalhes" | "anexos" | "atividade">("detalhes");
   const [comentarios, setComentarios] = useState<number | null>(null);
   const contar = useCallback((n: number) => setComentarios(n), []);
@@ -96,15 +96,16 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             <button
               type="button"
               className="btn btn-fantasma btn-icone text-perigo"
-              aria-label="Excluir"
-              data-dica="Excluir"
+              aria-label="Cancelar lançamento"
+              data-dica="Cancelar lançamento"
+              disabled={t?.status === "cancelado"}
               onClick={() => {
                 if (!t) return;
                 onFechar();
-                void excluir([t.id]);
+                void cancelar([t.id]);
               }}
             >
-              <Trash2 className="size-[18px]" />
+              <Ban className="size-[18px]" />
             </button>
             <button
               type="button"
@@ -134,7 +135,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             )}
             <div className="flex-1" />
             <button type="button" className="btn btn-secundario" onClick={onFechar}>
-              Cancelar
+              Fechar
             </button>
             <button type="submit" form="form-editar" className="btn btn-primario min-w-24" disabled={salvando}>
               {salvando ? "Salvando…" : "Salvar"}
@@ -199,8 +200,20 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             <CamposFluxo estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
             <CamposLancamento estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} hoje={hojeISO()} comNota />
             <CamposAgrupadores estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
+            <label className="border-borda flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 text-[14px]">
+              <input
+                type="checkbox"
+                className="size-5 shrink-0 accent-[var(--marca)]"
+                checked={estado.conferido}
+                onChange={(e) => setEstado({ ...estado, conferido: e.target.checked })}
+              />
+              <span>
+                Conferido
+                <span className="text-texto-3 block text-[12px]">Alguém olhou o comprovante e está certo. Mudar o valor ou a conta tira a marca.</span>
+              </span>
+            </label>
           </fieldset>
-          {!podeEditar && <p className="text-texto-3 text-[12px]">Seu acesso é de visualização. Use a aba Atividade para comentar.</p>}
+          {!podeEditar && <p className="text-texto-3 text-[12px]">Seu acesso é só de consulta.</p>}
           {erro && (
             <p role="alert" className="text-perigo text-sm">
               {erro}

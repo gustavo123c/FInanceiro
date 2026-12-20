@@ -1,25 +1,8 @@
 // Extratos OFX (padrão dos bancos brasileiros). Serve a dois fluxos:
 // - lerOFX: vira uma planilha simples [Data, Descrição, Valor] para a revisão da importação;
 // - lerExtratos: itens com sinal, período e saldo do banco, para a conciliação.
+import { ehLinhaDeSaldo, normalizarTransacao, type ErroLinha, type ExtratoLido, type TransacaoExtrato } from "./extrato";
 import type { Celula } from "./planilha";
-import { normalizar } from "./texto";
-
-export interface ItemOFX {
-  data: string;
-  /** positivo entrou na conta, negativo saiu */
-  valorCentavos: number;
-  descricao: string;
-}
-
-export interface ExtratoOFX {
-  itens: ItemOFX[];
-  inicio: string;
-  fim: string;
-  /** Saldo que o banco informou no arquivo, se informou */
-  saldo: { centavos: number; data: string } | null;
-  /** "Banco 341 · final 1234" */
-  contaBanco: string | null;
-}
 
 const ENTIDADES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -51,22 +34,23 @@ function centavos(texto: string | null): number | null {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-/** Alguns bancos põem o saldo no meio dos lançamentos ("Saldo anterior", "S A L D O"): não é dinheiro que andou. */
-function ehLinhaDeSaldo(descricao: string): boolean {
-  return /^(saldo( (do )?(anterior|dia|atual|final|inicial|total|disponivel|em conta).*)?|s a l d o.*)$/.test(normalizar(descricao));
-}
-
-function lerItens(texto: string): ItemOFX[] {
-  return texto
-    .split(/<STMTTRN>/i)
-    .slice(1)
-    .flatMap((b) => {
-      const corpo = b.split(/<\/STMTTRN>|<\/BANKTRANLIST>|<LEDGERBAL>/i)[0];
-      const dia = data(tag(corpo, "DTPOSTED"));
-      const valorCentavos = centavos(tag(corpo, "TRNAMT"));
-      const descricao = (tag(corpo, "MEMO") || tag(corpo, "NAME") || "Lançamento").replace(/\s+/g, " ").slice(0, 120);
-      return dia && valorCentavos && !ehLinhaDeSaldo(descricao) ? [{ data: dia, valorCentavos, descricao }] : [];
-    });
+/** linhaInicial: em que linha do arquivo este pedaço começa, para o erro apontar o lugar certo. */
+function lerItens(texto: string, linhaInicial = 1): { itens: TransacaoExtrato[]; erros: ErroLinha[] } {
+  const itens: TransacaoExtrato[] = [];
+  const erros: ErroLinha[] = [];
+  let linha = linhaInicial;
+  texto.split(/<STMTTRN>/i).forEach((b, k) => {
+    const aqui = linha;
+    linha += b.split("\n").length - 1;
+    if (k === 0) return;
+    const corpo = b.split(/<\/STMTTRN>|<\/BANKTRANLIST>|<LEDGERBAL>/i)[0];
+    const descricao = tag(corpo, "MEMO") || tag(corpo, "NAME");
+    if (descricao && ehLinhaDeSaldo(descricao)) return;
+    const t = normalizarTransacao({ data: data(tag(corpo, "DTPOSTED")), valorCentavos: centavos(tag(corpo, "TRNAMT")), descricao });
+    if (typeof t === "string") erros.push({ linha: aqui, motivo: `${t} (${k}º lançamento)` });
+    else itens.push(t);
+  });
+  return { itens, erros };
 }
 
 export function ehOFX(texto: string): boolean {
@@ -74,14 +58,20 @@ export function ehOFX(texto: string): boolean {
 }
 
 export function lerOFX(texto: string): Celula[][] {
-  return [["Data", "Descrição", "Valor"], ...lerItens(texto).map((i): Celula[] => [i.data, i.descricao, i.valorCentavos / 100])];
+  return [["Data", "Descrição", "Valor"], ...lerItens(texto).itens.map((i): Celula[] => [i.data, i.descricao, i.valorCentavos / 100])];
 }
 
 /** Um extrato por conta do arquivo (quase sempre um só). Contas sem período e sem lançamentos ficam de fora. */
-export function lerExtratos(texto: string): ExtratoOFX[] {
+export function lerExtratos(texto: string): ExtratoLido[] {
   const partes = texto.split(/<(?:CC)?STMTRS>/i);
-  return (partes.length > 1 ? partes.slice(1) : partes).flatMap((p) => {
-    const itens = lerItens(p);
+  let linha = 1;
+  const comLinha = partes.map((p) => {
+    const inicial = linha;
+    linha += p.split("\n").length - 1;
+    return { p, inicial };
+  });
+  return (partes.length > 1 ? comLinha.slice(1) : comLinha).flatMap(({ p, inicial }) => {
+    const { itens, erros } = lerItens(p, inicial);
     const dias = itens.map((i) => i.data).sort();
     const de = data(tag(p, "DTSTART"));
     const ate = data(tag(p, "DTEND"));
@@ -100,6 +90,7 @@ export function lerExtratos(texto: string): ExtratoOFX[] {
         fim,
         saldo: valor === null ? null : { centavos: valor, data: data(tag(bloco, "DTASOF")) ?? fim },
         contaBanco: numero ? `${banco ? `Banco ${banco.slice(0, 10)} · ` : ""}final ${numero.slice(-4)}` : null,
+        erros,
       },
     ];
   });

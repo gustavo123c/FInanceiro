@@ -42,4 +42,6 @@ next-env.d.ts
 
 !.env.example
 .next-build
+.next-local
+/backups/
 .next-prod

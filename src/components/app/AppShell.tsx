@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { DadosApp, TransacaoVista } from "@/lib/tipos-app";
 import type { TipoMovimento } from "@/lib/financas/tipos";
-import { duplicarLancamento, excluirLancamentos, restaurarLancamentos } from "@/app/acoes";
+import { cancelarLancamentos, duplicarLancamento, reabrirLancamentos } from "@/app/acoes";
 import { alternarPrivado } from "@/lib/preferencias";
 import { Contexto, type AvisoToast, type ContextoApp } from "./contexto";
 import { Toasts, type ToastAtivo } from "./Toasts";
@@ -55,18 +55,18 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
     setTimeout(() => setDestacado((d) => (d === id ? null : d)), 2500);
   }, []);
 
-  const excluir = useCallback(
+  const cancelar = useCallback(
     async (ids: string[]) => {
-      const r = await excluirLancamentos(ids);
-      if (!r.ok) return toast({ mensagem: "Não foi possível excluir.", tipo: "erro" });
-      const n = r.removidas.length;
+      const r = await cancelarLancamentos(ids);
+      if (!r.ok) return toast({ mensagem: "Não foi possível cancelar.", tipo: "erro" });
+      const n = r.ids.length;
       toast({
-        mensagem: n === 1 ? "Lançamento excluído" : `${n} lançamentos excluídos`,
+        mensagem: n === 1 ? "Lançamento cancelado. Saiu dos totais" : `${n} lançamentos cancelados. Saíram dos totais`,
         acao: {
           rotulo: "Desfazer",
           executar: async () => {
-            const ok = await restaurarLancamentos(r.removidas);
-            if (!ok.ok) toast({ mensagem: "Não foi possível restaurar.", tipo: "erro" });
+            const ok = await reabrirLancamentos(r.ids);
+            if (!ok.ok) toast({ mensagem: "Não foi possível reabrir.", tipo: "erro" });
           },
         },
       });
@@ -79,7 +79,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
       const r = await duplicarLancamento(id);
       if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível duplicar.", tipo: "erro" });
       destacar(r.id);
-      toast({ mensagem: "Duplicado com a data de hoje", acao: { rotulo: "Desfazer", executar: async () => void (await excluirLancamentos([r.id])) } });
+      toast({ mensagem: "Duplicado com a data de hoje", acao: { rotulo: "Desfazer", executar: async () => void (await cancelarLancamentos([r.id])) } });
     },
     [toast, destacar],
   );
@@ -97,10 +97,10 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
       abrirEdicao: setEdicao,
       destacado,
       destacar,
-      excluir,
+      cancelar,
       duplicar,
     }),
-    [dados, toast, destacado, destacar, excluir, duplicar],
+    [dados, toast, destacado, destacar, cancelar, duplicar],
   );
 
   // Chegou pelo atalho "Falar um lançamento" (?falar=1) ou pelo "Compartilhar → Saldo" (?compartilhado=1).

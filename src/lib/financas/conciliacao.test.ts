@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chavesDoExtrato, efeitoNaConta, saldoNoInicio, sugerirPares, tipoProvavel, type Candidato, type ItemParaCasar } from "./conciliacao";
+import { efeitoNaConta, saldoNoInicio, sugerirPares, tipoProvavel, type Candidato, type ItemParaCasar } from "./conciliacao";
 import { lerExtratos, lerOFX } from "./ofx";
 
 const cabecalho = "OFXHEADER:100\nDATA:OFXSGML\n";
@@ -54,15 +54,6 @@ describe("efeito na conta", () => {
     expect(efeitoNaConta({ ...t, tipo: "saida" }, "b")).toBe(0);
     const tr = { ...t, tipo: "transferencia" as const, contaDestinoId: "b" };
     expect([efeitoNaConta(tr, "a"), efeitoNaConta(tr, "b"), efeitoNaConta(tr, "c")]).toEqual([-100, 100, 0]);
-  });
-});
-
-describe("chaves", () => {
-  it("dois cafés iguais no mesmo dia são dois; o mesmo extrato enviado de novo dá as mesmas chaves", () => {
-    const cafe = { data: "2026-12-01", valorCentavos: -500, descricao: "Café" };
-    const a = chavesDoExtrato([cafe, cafe]);
-    expect(new Set(a).size).toBe(2);
-    expect(chavesDoExtrato([cafe])).toEqual([a[0]]);
   });
 });
 

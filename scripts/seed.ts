@@ -1,8 +1,8 @@
 // Dados fictícios de uma empresa para desenvolvimento e demonstração.
-// Uso: npm run seed   (lê .env.local: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY e SUPABASE_SERVICE_ROLE_KEY)
+// Uso: npm run seed   (os endereços e chaves vêm do Supabase local, ver scripts/local.mjs)
+// Tudo aqui é inventado: pessoas, empresas, documentos e valores. Rodar de novo recria a mesma empresa.
 //
-// SEGURANÇA: só roda contra um Supabase LOCAL (127.0.0.1/localhost). Para outro endereço é preciso
-// SEED_PERMITIR_REMOTO=1 de propósito — nunca rode isto no banco de produção.
+// SEGURANÇA: só roda contra um Supabase LOCAL (127.0.0.1/localhost).
 import { createClient } from "@supabase/supabase-js";
 import { chaveDuplicata, normalizar } from "../src/lib/financas/texto";
 import { emailDoUsuario } from "../src/lib/login";
@@ -11,9 +11,8 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const publica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const SENHA = process.env.SEED_SENHA ?? "saldo-demo-2026";
-if (!url || !chave || !publica)
-  throw new Error("Defina NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY e SUPABASE_SERVICE_ROLE_KEY no .env.local");
-if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(url) && process.env.SEED_PERMITIR_REMOTO !== "1") {
+if (!url || !chave || !publica) throw new Error("Rode com: npm run seed (ele acha o Supabase local sozinho)");
+if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url)) {
   throw new Error(`Seed recusado: ${url} não é local. Ele apaga e recria usuários de demonstração.`);
 }
 
@@ -73,15 +72,18 @@ async function recriarUsuarios() {
 async function main() {
   await recriarUsuarios();
 
-  // 1) Admin cria a conta: o banco já cria a empresa dele com as categorias padrão.
-  const { data: dm, error: em } = await admin.auth.admin.createUser({
-    email: emailDoUsuario("marina"),
-    password: SENHA,
-    email_confirm: true,
-    user_metadata: { nome: "Marina Couto" },
-  });
+  const como = async (usuario: string) => {
+    const c = createClient(url!, publica!, { auth: { persistSession: false } });
+    const { error } = await c.auth.signInWithPassword({ email: emailDoUsuario(usuario), password: SENHA });
+    if (error) throw error;
+    return c;
+  };
+
+  // 1) Admin cria a conta como na tela "Criar conta": o banco já cria a empresa dele com as categorias padrão.
+  const semLogin = createClient(url!, publica!, { auth: { persistSession: false } });
+  const { data: novo, error: em } = await semLogin.rpc("criar_conta", { p_segredo: "", p_usuario: "marina", p_senha: SENHA, p_nome: "Marina Couto" });
   if (em) throw em;
-  const marina = dm.user.id;
+  const marina = novo as string;
   const { data: perfil } = await admin.from("usuarios").select("empresa_atual_id").eq("id", marina).single();
   const empresa = perfil!.empresa_atual_id as string;
   await admin.from("empresas").update({ nome: "Atlas Engenharia Ltda", documento: "12.345.678/0001-90", plano_id: "equipe" }).eq("id", empresa);
@@ -90,16 +92,17 @@ async function main() {
 
   // 2) Demais pessoas entram direto na empresa, com papel e cargo.
   const ids: Record<string, string> = { marina };
+  const comoMarina = await como("marina");
   for (const p of EQUIPE.slice(1)) {
-    const { data, error } = await admin.auth.admin.createUser({
-      email: emailDoUsuario(p.usuario),
-      password: SENHA,
-      email_confirm: true,
-      user_metadata: { nome: p.nome },
-      app_metadata: { empresa_id: empresa, papel: p.papel, cargo: p.cargo },
+    const { data, error } = await comoMarina.rpc("criar_membro", {
+      p_usuario: p.usuario,
+      p_senha: SENHA,
+      p_nome: p.nome,
+      p_papel: p.papel,
+      p_cargo: p.cargo,
     });
     if (error) throw error;
-    ids[p.usuario] = data.user.id;
+    ids[p.usuario] = data as string;
   }
 
   // 3) Estrutura: categorias da empresa, centros de custo, contas e fornecedores/clientes.
@@ -122,8 +125,47 @@ async function main() {
     .select("id, codigo");
   const cc = new Map(centros!.map((c) => [c.codigo, c.id]));
   const { data: contaPrincipal } = await admin.from("contas").select("id").eq("empresa_id", empresa).single();
-  await admin.from("contas").update({ nome: "Conta PJ principal" }).eq("id", contaPrincipal!.id);
-  await admin.from("contas").insert({ empresa_id: empresa, usuario_id: marina, nome: "Cartão corporativo", tipo: "cartao", dia_vencimento: 15 });
+  // Documentos de exemplo, com dígitos verificadores válidos mas sem dono.
+  const { data: titulares, error: eti } = await admin
+    .from("titulares")
+    .insert([
+      { empresa_id: empresa, usuario_id: marina, nome: "Atlas Engenharia Ltda", tipo: "pj", documento: "11222333000181" },
+      { empresa_id: empresa, usuario_id: marina, nome: "Marina Couto", tipo: "pf", documento: "52998224725" },
+    ])
+    .select("id, tipo");
+  if (eti) throw eti;
+  const titular = new Map(titulares!.map((t) => [t.tipo, t.id]));
+  const base = new Date();
+  const comeco = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - 3, 1)).toISOString().slice(0, 10);
+  const daAtlas = { empresa_id: empresa, usuario_id: marina, titular_id: titular.get("pj") };
+  await admin
+    .from("contas")
+    .update({ nome: "Conta PJ principal", titular_id: titular.get("pj"), final_conta: "0001-7", saldo_inicial_centavos: 85000000, saldo_inicial_data: comeco })
+    .eq("id", contaPrincipal!.id);
+  const { error: eco } = await admin.from("contas").insert([
+    { ...daAtlas, nome: "Cartão corporativo", tipo: "cartao", dia_vencimento: 15, final_conta: "4321", saldo_inicial_centavos: 0 },
+    { ...daAtlas, nome: "Caixa da obra", tipo: "carteira", saldo_inicial_centavos: 500000, saldo_inicial_data: comeco },
+    { ...daAtlas, nome: "Reserva aplicada", tipo: "investimento", saldo_inicial_centavos: 120000000, saldo_inicial_data: comeco },
+    {
+      ...daAtlas,
+      titular_id: titular.get("pf"),
+      nome: "Conta pessoal da Marina",
+      tipo: "corrente",
+      final_conta: "0002-5",
+      saldo_inicial_centavos: 1850000,
+      saldo_inicial_data: comeco,
+    },
+  ]);
+  if (eco) throw eco;
+  const { data: obras, error: eob } = await admin
+    .from("empreendimentos")
+    .insert([
+      { empresa_id: empresa, usuario_id: marina, codigo: "OB-01", nome: "Residencial Vila Nova" },
+      { empresa_id: empresa, usuario_id: marina, codigo: "OB-02", nome: "Galpão Jundiaí" },
+    ])
+    .select("id, codigo");
+  if (eob) throw eob;
+  const obra = new Map(obras!.map((o) => [o.codigo, o.id]));
   const NOMES = [
     "Cimentos Vale Azul",
     "Locadora Prime Máquinas",
@@ -132,10 +174,21 @@ async function main() {
     "Incorporadora Ventura",
     "Elétrica Paulista",
   ];
-  const { data: pessoas } = await admin
+  const CLIENTES = ["Grupo Solaris", "Incorporadora Ventura"];
+  const { data: pessoas, error: ep } = await admin
     .from("pessoas")
-    .insert(NOMES.map((nome) => ({ empresa_id: empresa, usuario_id: marina, nome, nome_normalizado: normalizar(nome) })))
+    .insert(
+      NOMES.map((nome) => ({
+        empresa_id: empresa,
+        usuario_id: marina,
+        nome,
+        nome_normalizado: normalizar(nome),
+        tipo: CLIENTES.includes(nome) ? "cliente" : "fornecedor",
+        email: `contato@${normalizar(nome).split(" ")[0]}.example`,
+      })),
+    )
     .select("id, nome");
+  if (ep) throw ep;
   const pessoa = new Map(pessoas!.map((p) => [p.nome, p.id]));
 
   // 4) Lançamentos: 3 meses fechados (pagos) + o mês atual com fila de aprovação e contas a pagar.
@@ -325,8 +378,7 @@ async function main() {
     },
   );
 
-  const { data: contas } = await admin.from("contas").select("id, tipo").eq("empresa_id", empresa);
-  const contaPJ = contas!.find((c) => c.tipo === "corrente")!.id;
+  const contaPJ = contaPrincipal!.id;
   const linhas = lancamentos.map((l) => ({
     empresa_id: empresa,
     usuario_id: l.responsavel ?? marina,
@@ -339,6 +391,7 @@ async function main() {
     categoria_id: l.tipo === "saida" && l.categoria ? cat.get(l.categoria) : null,
     pessoa_id: l.pessoa ? pessoa.get(l.pessoa) : null,
     centro_custo_id: l.centro ? cc.get(l.centro) : null,
+    empreendimento_id: l.centro ? (obra.get(l.centro) ?? null) : null,
     status: l.status ?? "pago",
     prioridade: l.prioridade ?? "media",
     vencimento: l.vencimento ?? null,
@@ -351,12 +404,6 @@ async function main() {
   const porDescricao = new Map(inseridas!.map((t) => [t.descricao, t.id]));
 
   // 5) Conversa e histórico reais: pessoas da equipe entram e agem (o banco registra autor e mudanças).
-  const como = async (usuario: string) => {
-    const c = createClient(url!, publica!, { auth: { persistSession: false } });
-    const { error } = await c.auth.signInWithPassword({ email: emailDoUsuario(usuario), password: SENHA });
-    if (error) throw error;
-    return c;
-  };
   const aco = porDescricao.get("NF 10482 — aço CA-50 (12 t)")!;
   const guindaste = porDescricao.get("Locação de guindaste — dezembro")!;
   const beatriz = await como("beatriz");
@@ -367,11 +414,43 @@ async function main() {
   const rafael = await como("rafael");
   await rafael.from("comentarios").insert({ transacao_id: aco, texto: "Pedi o laudo ao fornecedor. Se chegar até amanhã, aprovo para pagar no vencimento." });
   await rafael.from("transacoes").update({ prioridade: "alta" }).eq("id", aco);
-  const camila = await como("camila");
-  await camila
+  await rafael
     .from("comentarios")
     .insert({ transacao_id: guindaste, texto: "Lembrando: locação de equipamento com operador tem retenção de INSS (11%). Conferir antes de pagar." });
   await beatriz.from("transacoes").update({ prioridade: "urgente" }).eq("id", guindaste);
+
+  // 6) Um extrato do mês para ter o que conciliar: parte já está lançada, parte não. Dois itens iguais no mesmo dia são de propósito.
+  const doMes = linhas
+    .filter((l) => l.status === "pago" && l.data >= dia(hoje, -20))
+    .sort((a, b) => a.data.localeCompare(b.data))
+    .slice(-8);
+  const doBanco = [
+    ...doMes.map((l) => ({
+      data: l.data,
+      valor: l.tipo === "entrada" ? l.valor_centavos : -l.valor_centavos,
+      descricao: `PAGTO ${l.descricao}`.toUpperCase(),
+    })),
+    { data: dia(hoje, -4), valor: -1890, descricao: "TARIFA PIX" },
+    { data: dia(hoje, -4), valor: -1890, descricao: "TARIFA PIX" },
+    { data: dia(hoje, -2), valor: -1275000, descricao: "BOLETO LOCADORA PRIME" },
+    { data: dia(hoje, -1), valor: 250000, descricao: "PIX RECEBIDO DEVOLUCAO CAUCAO" },
+  ].map((i) => ({ ...i, descricao: i.descricao.slice(0, 120), base: `${i.data}|${i.valor}|${normalizar(i.descricao.slice(0, 120))}` }));
+  const datas = doBanco.map((i) => i.data).sort();
+  const { data: extrato, error: ex } = await beatriz.rpc("importar_extrato", {
+    p: {
+      conta_id: contaPJ,
+      origem: "ofx",
+      iniciada_em: new Date().toISOString(),
+      nome_arquivo: "extrato-demonstracao.ofx",
+      conta_banco: null,
+      inicio: datas[0],
+      fim: datas.at(-1),
+      itens: doBanco,
+      erros: [],
+    },
+  });
+  if (ex) throw ex;
+  console.log(`Extrato de demonstração: ${(extrato as { importadas: number }).importadas} itens.`);
 
   console.log(`Empresa “Atlas Engenharia Ltda” criada com ${linhas.length} lançamentos e ${EQUIPE.length} pessoas.`);
   console.log(
