@@ -8,11 +8,13 @@ import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { normalizar } from "@/lib/financas/texto";
 import type { Documento } from "@/lib/tipos-app";
+import { EnviarDocumento } from "./EnviarDocumento";
 import { LinhaAnexo } from "./app/Anexos";
 import { useApp } from "./app/contexto";
 
 const SELECT = "chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 shrink-0 cursor-pointer truncate bg-transparent";
 const PAGINA = 50;
+const ROTULO_REGISTRO = { conta: "Conta", titular: "Titular", pessoa: "Cliente ou fornecedor", empreendimento: "Empreendimento" } as const;
 
 /** Todos os arquivos da empresa num lugar só, com busca e o lançamento de cada um. */
 export function Documentos({ documentos, usado, cortado }: { documentos: Documento[]; usado: number; cortado: boolean }) {
@@ -20,6 +22,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
   const [q, setQ] = useState("");
   const [categoria, setCategoria] = useState("");
   const [empreendimento, setEmpreendimento] = useState("");
+  const [ligado, setLigado] = useState("");
   const [limite, setLimite] = useState(PAGINA);
   // Mudanças feitas aqui aparecem na hora; a lista do servidor chega logo depois.
   const [mudados, setMudados] = useState<Record<string, Documento["categoria"]>>({});
@@ -29,12 +32,16 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
   const todos = documentos.filter((d) => !excluidos.includes(d.id)).map((d) => ({ ...d, categoria: mudados[d.id] ?? d.categoria }));
   const filtrados = todos.filter((d) => {
     if (categoria && d.categoria !== categoria) return false;
-    if (empreendimento === "solto" ? !!d.transacao : empreendimento && d.transacao?.empreendimentoId !== empreendimento) return false;
+    if (empreendimento && (d.transacao?.empreendimentoId ?? (d.registro?.tipo === "empreendimento" ? d.registro.id : null)) !== empreendimento) return false;
+    if (ligado === "solto" ? d.transacao || d.registro : ligado === "transacao" ? !d.transacao : ligado && d.registro?.tipo !== ligado) return false;
     const t = d.transacao;
-    const texto = normalizar([d.nome, t?.descricao, t?.pessoa, t?.empreendimento, t?.centroCusto, t?.categoria].filter(Boolean).join(" "));
+    const texto = normalizar(
+      [d.nome, CATEGORIAS_ANEXO[d.categoria], d.registro?.nome, t?.descricao, t?.pessoa, t?.empreendimento, t?.centroCusto, t?.categoria]
+        .filter(Boolean)
+        .join(" "),
+    );
     return termos.every((p) => texto.includes(p));
   });
-  const temSolto = todos.some((d) => !d.transacao);
   const parte = Math.min(100, (usado / LIMITE_EMPRESA) * 100);
 
   return (
@@ -42,8 +49,9 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="titulo-pagina">Documentos</h1>
-          <p className="text-texto-2 text-[13px]">Notas, comprovantes e contratos anexados aos lançamentos.</p>
+          <p className="text-texto-2 text-[13px]">Contratos, comprovantes, extratos e relatórios da empresa.</p>
         </div>
+        <EnviarDocumento />
         <div className="w-full max-w-52">
           <p className="text-texto-2 valor text-[12px]">{tamanhoLegivel(usado)} de 500 MB</p>
           <div className="bg-superficie-3 mt-1 h-1.5 overflow-hidden rounded-full" aria-hidden>
@@ -58,7 +66,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
             <FileText className="size-5" aria-hidden />
           </span>
           <p className="font-medium">Nenhum documento ainda</p>
-          <p className="text-texto-2 text-[13px]">Abra um lançamento, toque em Anexos e escolha a nota, o comprovante ou o contrato.</p>
+          <p className="text-texto-2 text-[13px]">Envie por aqui, ou pelo clipe de um lançamento, conta, cliente, fornecedor ou empreendimento.</p>
         </div>
       ) : (
         <>
@@ -72,7 +80,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                   setQ(e.target.value);
                   setLimite(PAGINA);
                 }}
-                placeholder="Buscar pelo arquivo, lançamento, pessoa ou empreendimento"
+                placeholder="Buscar por arquivo, lançamento, pessoa, conta ou empreendimento"
                 aria-label="Buscar documentos"
                 className="campo h-11 pl-9"
               />
@@ -92,21 +100,29 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                   </option>
                 ))}
               </select>
-              {(dados.empreendimentos.length > 0 || temSolto) && (
+              <select aria-label="Ligado a" className={SELECT} data-ativo={!!ligado} value={ligado} onChange={(e) => setLigado(e.target.value)}>
+                <option value="">Ligado a: todos</option>
+                <option value="transacao">Lançamentos</option>
+                <option value="conta">Contas</option>
+                <option value="pessoa">Clientes e fornecedores</option>
+                <option value="titular">Titulares</option>
+                <option value="empreendimento">Empreendimentos</option>
+                <option value="solto">Sem registro</option>
+              </select>
+              {dados.empreendimentos.length > 0 && (
                 <select
-                  aria-label={dados.empreendimentos.length ? "Empreendimento" : "Lançamento"}
+                  aria-label="Empreendimento"
                   className={SELECT}
                   data-ativo={!!empreendimento}
                   value={empreendimento}
                   onChange={(e) => setEmpreendimento(e.target.value)}
                 >
-                  <option value="">{dados.empreendimentos.length ? "Empreendimento: todos" : "Lançamento: todos"}</option>
+                  <option value="">Empreendimento: todos</option>
                   {dados.empreendimentos.map((e) => (
                     <option key={e.id} value={e.id}>
                       {nomeAgrupador(e)}
                     </option>
                   ))}
-                  {temSolto && <option value="solto">Lançamento excluído</option>}
                 </select>
               )}
               <span className="text-texto-2 ml-auto shrink-0 text-[13px]" aria-live="polite">
@@ -138,7 +154,9 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                         </span>
                       </button>
                     ) : (
-                      <p className="text-texto-3 text-[12.5px]">O lançamento foi excluído; o arquivo continua guardado.</p>
+                      <p className="text-texto-3 text-[12.5px]">
+                        {d.registro ? `${ROTULO_REGISTRO[d.registro.tipo]}: ${d.registro.nome}` : "Documento da empresa, sem registro ligado"}
+                      </p>
                     )
                   }
                 />
@@ -152,7 +170,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
           )}
           {cortado && (
             <p className="text-texto-3 text-center text-[12px]">
-              Aparecem os {documentos.length} documentos mais novos. Os mais antigos continuam nos lançamentos deles.
+              Aparecem os {documentos.length} documentos mais novos. Os mais antigos continuam nos registros deles.
             </p>
           )}
         </>

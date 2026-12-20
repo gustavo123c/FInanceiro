@@ -7,7 +7,7 @@ import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } f
 import { hojeISO } from "@/lib/financas/datas";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { AbasTipo, aoTrocarTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
-import { AnexosDoLancamento } from "./Anexos";
+import { AnexosDoRegistro } from "./Anexos";
 import { useApp } from "./contexto";
 import { Atividade, CamposAgrupadores, CamposFluxo } from "./Fluxo";
 import { SeloStatus } from "@/components/ui/Equipe";
@@ -177,7 +177,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
       )}
       {t && aba === "anexos" && (
         <div className="px-5 pt-4 pb-6 md:px-6">
-          <AnexosDoLancamento key={t.id} transacaoId={t.id} onContagem={contarAnexos} />
+          <AnexosDoRegistro key={t.id} tipo="transacao" id={t.id} onContagem={contarAnexos} />
         </div>
       )}
       {t && aba === "atividade" && (

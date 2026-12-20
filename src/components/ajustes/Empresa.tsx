@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, Building2, Pencil, Plus, Users } from "lucide-react";
 import { arquivarAgrupador, salvarAgrupador, salvarEmpresa, type TabelaAgrupador } from "@/app/acoes-equipe";
 import { PAPEIS } from "@/lib/atividade";
+import { BotaoDocumentos } from "@/components/app/Anexos";
 import { useApp } from "@/components/app/contexto";
 import { PilhaAvatares } from "@/components/ui/Equipe";
 import { LogoEmpresa } from "@/components/ui/Marca";
@@ -201,6 +202,7 @@ export function SecaoAgrupador({ tabela }: { tabela: TabelaAgrupador }) {
                 {c.codigo && <span className="valor text-texto-3 w-16 shrink-0 truncate text-[12px]">{c.codigo}</span>}
                 <span className={`min-w-0 flex-1 truncate text-[13.5px] ${c.arquivado ? "text-texto-3" : ""}`}>{c.nome}</span>
                 {c.arquivado && <span className="selo">Arquivado</span>}
+                {tabela === "empreendimentos" && <BotaoDocumentos vinculo={{ tipo: "empreendimento", id: c.id }} nome={c.nome} />}
                 {podeEditar && !c.arquivado && (
                   <button
                     type="button"

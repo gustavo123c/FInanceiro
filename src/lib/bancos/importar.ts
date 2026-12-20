@@ -1,6 +1,6 @@
 // Porta única de entrada das transações do banco: arquivo OFX, CSV ou provedor. Só no servidor.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { baseDoItem, type ErroLinha, type ExtratoLido } from "@/lib/financas/extrato";
+import { baseDoItem, type ErroLinha, type ExtratoLido } from "../financas/extrato";
 
 export interface ResultadoImportacao {
   importadas: number;

@@ -1,6 +1,6 @@
 "use server";
 
-// Anexos dos lançamentos. O arquivo vai do navegador direto para o bucket privado, com um endereço de envio
+// Documentos dos lançamentos e cadastros. O arquivo vai do navegador direto para o bucket privado, com um endereço de envio
 // que o servidor assina (assim não passa pelo limite de tamanho das funções). Quem pode o quê é decidido pelo RLS.
 
 import { randomUUID } from "node:crypto";
@@ -9,6 +9,7 @@ import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
 import {
   CATEGORIAS_ANEXO,
+  COLUNA_VINCULO,
   LIMITE_EMPRESA,
   categoriaPeloNome,
   nomeLimpo,
@@ -17,6 +18,8 @@ import {
   tipoDoArquivo,
   type Anexo,
   type CategoriaAnexo,
+  type TipoVinculo,
+  type Vinculo,
 } from "@/lib/anexos";
 import { COLUNAS_ANEXO, paraAnexo, type LinhaAnexo } from "@/lib/anexos-banco";
 import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
@@ -25,6 +28,8 @@ type R<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
 type Sessao = NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>;
 const uuid = z.uuid();
 const BUCKET = "anexos";
+/** A coluna e o id do registro. O banco recusa registro de outra empresa. */
+const esquemaVinculo = z.object({ tipo: z.enum(Object.keys(COLUNA_VINCULO) as [TipoVinculo, ...TipoVinculo[]]), id: uuid });
 
 async function executar<T extends object>(f: (u: Sessao) => Promise<R<T>>): Promise<R<T>> {
   const u = await usuarioAtual();
@@ -63,10 +68,11 @@ export async function prepararAnexo(nome: string, tamanho: number): Promise<R<{ 
   });
 }
 
-/** Passo 2, depois do envio: confere o que chegou de verdade e liga ao lançamento. */
-export async function confirmarAnexo(id: string, nome: string, transacaoId: string): Promise<R<{ anexo: Anexo }>> {
+/** Passo 2, depois do envio: confere o que chegou de verdade e liga ao registro. */
+export async function confirmarAnexo(id: string, nome: string, vinculo: Vinculo): Promise<R<{ anexo: Anexo }>> {
   return executar<{ anexo: Anexo }>(async (u) => {
     const limpo = nomeLimpo(String(nome));
+    const v = esquemaVinculo.nullable().parse(vinculo);
     const t = tipoDoArquivo(limpo);
     if (!t) return { ok: false, erro: "Tipo de arquivo não aceito." };
     const caminho = caminhoDe(await empresaParaEditar(u), uuid.parse(id), t.extensao);
@@ -81,14 +87,14 @@ export async function confirmarAnexo(id: string, nome: string, transacaoId: stri
         tipo: info.contentType ?? t.tipo,
         tamanho: info.size,
         caminho,
-        transacao_id: uuid.parse(transacaoId),
+        ...(v && { [COLUNA_VINCULO[v.tipo]]: v.id }),
       })
       .select(COLUNAS_ANEXO)
       .single<LinhaAnexo>();
     if (error) {
       // 23505: este mesmo arquivo já foi registrado (confirmação repetida), então não apaga.
       if (error.code !== "23505") await u.supabase.storage.from(BUCKET).remove([caminho]);
-      if (error.code === "23503") return { ok: false, erro: "Este lançamento não existe mais." };
+      if (error.code === "23503") return { ok: false, erro: "Este registro não existe mais." };
       throw error;
     }
     revalidatePath("/", "layout");
@@ -96,14 +102,10 @@ export async function confirmarAnexo(id: string, nome: string, transacaoId: stri
   });
 }
 
-export async function listarAnexos(transacaoId: string): Promise<R<{ anexos: Anexo[] }>> {
+export async function listarAnexos(vinculo: NonNullable<Vinculo>): Promise<R<{ anexos: Anexo[] }>> {
   return executar(async (u) => {
-    const { data, error } = await u.supabase
-      .from("anexos")
-      .select(COLUNAS_ANEXO)
-      .eq("transacao_id", uuid.parse(transacaoId))
-      .order("criado_em")
-      .returns<LinhaAnexo[]>();
+    const v = esquemaVinculo.parse(vinculo);
+    const { data, error } = await u.supabase.from("anexos").select(COLUNAS_ANEXO).eq(COLUNA_VINCULO[v.tipo], v.id).order("criado_em").returns<LinhaAnexo[]>();
     if (error) throw error;
     return { ok: true, anexos: data.map(paraAnexo) };
   });

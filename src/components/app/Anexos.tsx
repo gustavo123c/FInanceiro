@@ -3,8 +3,9 @@
 import { useEffect, useId, useState } from "react";
 import { Download, FileSpreadsheet, FileText, Image as IconeImagem, Paperclip, Trash2, Upload, X } from "lucide-react";
 import { excluirAnexo, listarAnexos, mudarCategoriaAnexo } from "@/app/acoes-anexos";
-import { ACEITOS, CATEGORIAS_ANEXO, MAX_POR_VEZ, problemaDoArquivo, tamanhoLegivel, type Anexo, type CategoriaAnexo } from "@/lib/anexos";
+import { ACEITOS, CATEGORIAS_ANEXO, MAX_POR_VEZ, problemaDoArquivo, tamanhoLegivel, type Anexo, type CategoriaAnexo, type Vinculo } from "@/lib/anexos";
 import { enviarAnexo } from "@/lib/enviar-anexo";
+import { Folha } from "@/components/ui/Folha";
 import { useApp } from "./contexto";
 
 const dia = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -208,8 +209,30 @@ export function LinhaAnexo({
   );
 }
 
-/** Aba "Anexos" do lançamento. O envio é na hora: não depende do botão Salvar. */
-export function AnexosDoLancamento({ transacaoId, onContagem }: { transacaoId: string; onContagem: (n: number) => void }) {
+/** Botão que abre os documentos de um cadastro (conta, titular, cliente, empreendimento). */
+export function BotaoDocumentos({ vinculo, nome, comTexto }: { vinculo: NonNullable<Vinculo>; nome: string; comTexto?: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className={comTexto ? "btn btn-secundario btn-sm" : "btn btn-fantasma btn-icone size-11 md:size-8"}
+        aria-label={`Documentos de ${nome}`}
+        data-dica={comTexto ? undefined : "Documentos"}
+        onClick={() => setAberto(true)}
+      >
+        <Paperclip className="size-4" aria-hidden />
+        {comTexto && " Documentos"}
+      </button>
+      <Folha aberta={aberto} onFechar={() => setAberto(false)} titulo={`Documentos: ${nome}`}>
+        <div className="px-5 pb-5 md:px-6">{aberto && <AnexosDoRegistro tipo={vinculo.tipo} id={vinculo.id} />}</div>
+      </Folha>
+    </>
+  );
+}
+
+/** Documentos de um registro. O envio é na hora: não depende do botão Salvar. */
+export function AnexosDoRegistro({ tipo, id, onContagem }: NonNullable<Vinculo> & { onContagem?: (n: number) => void }) {
   const { podeEditar, toast } = useApp();
   const [anexos, setAnexos] = useState<Anexo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -217,7 +240,7 @@ export function AnexosDoLancamento({ transacaoId, onContagem }: { transacaoId: s
 
   useEffect(() => {
     let vivo = true;
-    listarAnexos(transacaoId)
+    listarAnexos({ tipo, id })
       .catch(() => ({ ok: false as const, erro: "Não foi possível carregar os anexos. Confira a internet." }))
       .then((r) => {
         if (!vivo) return;
@@ -227,9 +250,9 @@ export function AnexosDoLancamento({ transacaoId, onContagem }: { transacaoId: s
     return () => {
       vivo = false;
     };
-  }, [transacaoId]);
+  }, [tipo, id]);
   useEffect(() => {
-    if (anexos) onContagem(anexos.length);
+    if (anexos) onContagem?.(anexos.length);
   }, [anexos, onContagem]);
 
   async function enviarTodos(arquivos: File[]) {
@@ -237,7 +260,7 @@ export function AnexosDoLancamento({ transacaoId, onContagem }: { transacaoId: s
     for (const [i, a] of arquivos.entries()) {
       const passo = { nome: a.name, atual: i + 1, total: arquivos.length };
       setEnvio({ ...passo, parte: 0 });
-      const r = await enviarAnexo(a, transacaoId, (parte) => setEnvio({ ...passo, parte }));
+      const r = await enviarAnexo(a, { tipo, id }, (parte) => setEnvio({ ...passo, parte }));
       if (r.ok) {
         certos++;
         setAnexos((l) => [...(l ?? []), r.anexo]);
@@ -275,9 +298,7 @@ export function AnexosDoLancamento({ transacaoId, onContagem }: { transacaoId: s
           <span className="esqueleto block h-14" />
         </div>
       ) : anexos.length === 0 ? (
-        !envio && (
-          <p className="text-texto-2 text-center text-[13px]">{podeEditar ? "Nenhum arquivo neste lançamento ainda." : "Nenhum arquivo neste lançamento."}</p>
-        )
+        !envio && <p className="text-texto-2 text-center text-[13px]">{podeEditar ? "Nenhum arquivo aqui ainda." : "Nenhum arquivo aqui."}</p>
       ) : (
         <ul className="divide-borda border-borda divide-y rounded-lg border">
           {anexos.map((a) => (

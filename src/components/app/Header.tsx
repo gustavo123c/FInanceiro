@@ -14,6 +14,8 @@ import {
   FileText,
   Keyboard,
   Landmark,
+  Link2,
+  ListChecks,
   LogOut,
   Plus,
   Search,
@@ -170,6 +172,12 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
           </button>
           <Link href="/vencimentos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <CalendarClock className="text-texto-2 size-4" /> A pagar e a receber
+          </Link>
+          <Link href="/conciliacao" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+            <ListChecks className="text-texto-2 size-4" /> Conciliação
+          </Link>
+          <Link href="/bancos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+            <Link2 className="text-texto-2 size-4" /> Bancos
           </Link>
           <Link href="/contas" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <Landmark className="text-texto-2 size-4" /> Contas

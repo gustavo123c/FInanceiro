@@ -8,6 +8,7 @@ import { normalizar } from "@/lib/financas/texto";
 import type { TipoPessoa } from "@/lib/tipos-app";
 import { Folha } from "@/components/ui/Folha";
 import { Secao, useAcao } from "@/components/ajustes/comum";
+import { BotaoDocumentos } from "@/components/app/Anexos";
 import { useApp } from "@/components/app/contexto";
 
 export interface TitularCadastro {
@@ -33,24 +34,28 @@ export const TIPO_PESSOA: Record<TipoPessoa, string> = { cliente: "Cliente", for
 function Acoes({ tabela, item, onEditar }: { tabela: "titulares" | "pessoas"; item: { id: string; nome: string; arquivado: boolean }; onEditar: () => void }) {
   const { podeEditar } = useApp();
   const { pendente, rodar } = useAcao();
-  if (!podeEditar) return null;
   return (
     <>
-      {!item.arquivado && (
+      <BotaoDocumentos vinculo={{ tipo: tabela === "titulares" ? "titular" : "pessoa", id: item.id }} nome={item.nome} />
+      {podeEditar && !item.arquivado && (
         <button type="button" className="btn btn-fantasma btn-icone size-11 md:size-8" aria-label={`Editar ${item.nome}`} data-dica="Editar" onClick={onEditar}>
           <Pencil className="size-4" />
         </button>
       )}
-      <button
-        type="button"
-        className="btn btn-fantasma btn-icone size-11 md:size-8"
-        aria-label={`${item.arquivado ? "Reativar" : "Arquivar"} ${item.nome}`}
-        data-dica={item.arquivado ? "Reativar" : "Arquivar"}
-        disabled={pendente}
-        onClick={() => rodar(() => arquivarCadastro(tabela, item.id, !item.arquivado), `${item.nome}: cadastro ${item.arquivado ? "reativado" : "arquivado"}`)}
-      >
-        {item.arquivado ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
-      </button>
+      {podeEditar && (
+        <button
+          type="button"
+          className="btn btn-fantasma btn-icone size-11 md:size-8"
+          aria-label={`${item.arquivado ? "Reativar" : "Arquivar"} ${item.nome}`}
+          data-dica={item.arquivado ? "Reativar" : "Arquivar"}
+          disabled={pendente}
+          onClick={() =>
+            rodar(() => arquivarCadastro(tabela, item.id, !item.arquivado), `${item.nome}: cadastro ${item.arquivado ? "reativado" : "arquivado"}`)
+          }
+        >
+          {item.arquivado ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+        </button>
+      )}
     </>
   );
 }

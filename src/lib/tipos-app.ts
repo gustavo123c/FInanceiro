@@ -2,7 +2,7 @@
 import type { ModoCartao, Movimento, Origem } from "@/lib/financas/tipos";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import type { Atalho } from "@/lib/financas/atalhos";
-import type { Anexo } from "@/lib/anexos";
+import type { Anexo, TipoVinculo } from "@/lib/anexos";
 
 export interface Perfil {
   id: string;
@@ -154,6 +154,8 @@ export interface TransacaoVista extends Movimento {
 
 /** Anexo na tela Documentos, com o lançamento dele (null: o lançamento foi excluído). */
 export interface Documento extends Anexo {
+  /** Cadastro a que pertence, quando não é um lançamento */
+  registro: { tipo: Exclude<TipoVinculo, "transacao">; id: string; nome: string } | null;
   transacao: TransacaoVista | null;
 }
 

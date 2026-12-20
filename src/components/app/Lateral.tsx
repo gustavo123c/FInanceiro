@@ -20,7 +20,9 @@ import {
   Inbox,
   Keyboard,
   Landmark,
+  Link2,
   List,
+  ListChecks,
   LogOut,
   Plus,
   Search,
@@ -271,6 +273,8 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
             ativo={caminho.startsWith("/vencimentos")}
             contagem={dados.contagens.vencidos}
           />
+          <ItemNav href="/conciliacao" rotulo="Conciliação" Icone={ListChecks} ativo={caminho.startsWith("/conciliacao")} />
+          <ItemNav href="/bancos" rotulo="Bancos" Icone={Link2} ativo={caminho.startsWith("/bancos")} />
           <ItemNav href={link("/contas")} rotulo="Contas" Icone={Landmark} ativo={caminho.startsWith("/contas")} />
           <ItemNav href={link("/documentos")} rotulo="Documentos" Icone={FileText} ativo={caminho.startsWith("/documentos")} />
           <ItemNav href="/cadastros" rotulo="Cadastros" Icone={BookUser} ativo={caminho.startsWith("/cadastros")} />
@@ -308,6 +312,8 @@ const TITULOS: [string, string][] = [
   ["/resumo", "Resumo do mês"],
   ["/vencimentos", "A pagar e a receber"],
   ["/cadastros", "Cadastros"],
+  ["/conciliacao", "Conciliação"],
+  ["/bancos", "Bancos"],
   ["/contas", "Contas"],
   ["/documentos", "Documentos"],
   ["/ajustes", "Ajustes"],

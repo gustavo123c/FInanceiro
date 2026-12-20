@@ -5,6 +5,8 @@ export const CATEGORIAS_ANEXO = {
   nota: "Nota fiscal",
   boleto: "Boleto",
   contrato: "Contrato",
+  extrato: "Extrato",
+  relatorio: "Relatório",
   outro: "Outro",
 } as const;
 export type CategoriaAnexo = keyof typeof CATEGORIAS_ANEXO;
@@ -19,6 +21,18 @@ export interface Anexo {
   usuarioId: string | null;
   transacaoId: string | null;
 }
+
+/** Registros que podem ter documentos, com a coluna de cada um na tabela de anexos. */
+export const COLUNA_VINCULO = {
+  transacao: "transacao_id",
+  conta: "conta_id",
+  titular: "titular_id",
+  pessoa: "pessoa_id",
+  empreendimento: "empreendimento_id",
+} as const;
+export type TipoVinculo = keyof typeof COLUNA_VINCULO;
+/** null = documento da empresa, sem registro */
+export type Vinculo = { tipo: TipoVinculo; id: string } | null;
 
 export const LIMITE_ARQUIVO = 20 * 1024 * 1024;
 export const LIMITE_EMPRESA = 500 * 1024 * 1024;
@@ -35,6 +49,8 @@ const TIPOS: Record<string, string> = {
   xml: "application/xml",
   txt: "text/plain",
   csv: "text/csv",
+  // Extrato do banco: guardado como texto, só para baixar.
+  ofx: "text/plain",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel",
@@ -53,7 +69,7 @@ export function tipoDoArquivo(nome: string): { extensao: string; tipo: string } 
 
 /** Mensagem para a pessoa quando o arquivo não pode ser enviado; null quando pode. */
 export function problemaDoArquivo(a: { name: string; size: number }): string | null {
-  if (!tipoDoArquivo(a.name)) return "Tipo de arquivo não aceito. Use PDF, foto, XML, Word, Excel, CSV ou TXT.";
+  if (!tipoDoArquivo(a.name)) return "Tipo de arquivo não aceito. Use PDF, foto, XML, Word, Excel, CSV, OFX ou TXT.";
   if (a.size <= 0) return "O arquivo está vazio.";
   if (a.size > LIMITE_ARQUIVO) return `Arquivo grande demais (${tamanhoLegivel(a.size)}). O limite é 20 MB.`;
   return null;
@@ -85,6 +101,8 @@ export function categoriaPeloNome(nome: string): CategoriaAnexo {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ");
   if (/\bcontrato|\baditivo|\bdistrato/.test(n)) return "contrato";
+  if (/\bextrato| ofx$/.test(n)) return "extrato";
+  if (/\brelatorio|\bbalancete/.test(n)) return "relatorio";
   if (/\bboleto|\bfatura/.test(n)) return "boleto";
   if (/\bnota|\bnfs?e?\b|\bdanfe|\bcupom| xml$/.test(n)) return "nota";
   if (/\bcomprovante|\brecibo|\bpix\b|\btransferencia|\bpagamento/.test(n)) return "comprovante";

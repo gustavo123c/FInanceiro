@@ -1,5 +1,5 @@
 import { confirmarAnexo, prepararAnexo } from "@/app/acoes-anexos";
-import { problemaDoArquivo, type Anexo } from "./anexos";
+import { problemaDoArquivo, type Anexo, type Vinculo } from "./anexos";
 
 /** XMLHttpRequest em vez de fetch: só ele informa o andamento do envio. */
 function enviar(url: string, arquivo: File, tipo: string, andamento?: (parte: number) => void) {
@@ -15,10 +15,10 @@ function enviar(url: string, arquivo: File, tipo: string, andamento?: (parte: nu
   });
 }
 
-/** Envia um arquivo e liga ao lançamento. Nunca lança erro: devolve a mensagem para mostrar. */
+/** Envia um arquivo e liga ao registro. Nunca lança erro: devolve a mensagem para mostrar. */
 export async function enviarAnexo(
   arquivo: File,
-  transacaoId: string,
+  vinculo: Vinculo,
   andamento?: (parte: number) => void,
 ): Promise<{ ok: true; anexo: Anexo } | { ok: false; erro: string }> {
   const problema = problemaDoArquivo(arquivo);
@@ -27,7 +27,7 @@ export async function enviarAnexo(
     const p = await prepararAnexo(arquivo.name, arquivo.size);
     if (!p.ok) return p;
     if (!(await enviar(p.url, arquivo, p.tipo, andamento))) return { ok: false, erro: "O envio falhou. Confira a internet e tente de novo." };
-    return await confirmarAnexo(p.id, arquivo.name, transacaoId);
+    return await confirmarAnexo(p.id, arquivo.name, vinculo);
   } catch {
     return { ok: false, erro: "O envio falhou. Confira a internet e tente de novo." };
   }

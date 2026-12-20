@@ -176,7 +176,7 @@ export function ModalAdicionar({
     toast({ mensagem: lista.length === 1 ? "Enviando o anexo…" : `Enviando ${lista.length} anexos…` });
     const falhas: string[] = [];
     for (const a of lista) {
-      const r = await enviarAnexo(a, transacaoId);
+      const r = await enviarAnexo(a, { tipo: "transacao", id: transacaoId });
       if (!r.ok) falhas.push(`${a.name}: ${r.erro}`);
     }
     if (falhas.length) toast({ mensagem: `O lançamento foi salvo, mas faltou anexo. ${falhas[0]}`, tipo: "erro", duracao: 12000 });

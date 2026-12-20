@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, ChevronLeft, Link2, Pencil, Undo2, X } from "lucide-react";
+import { AlertTriangle, Ban, Check, ChevronLeft, Pencil, Undo2 } from "lucide-react";
 import {
   cancelarExtrato,
   conciliarPares,
@@ -13,10 +13,10 @@ import {
   salvarSaldoInicial,
   voltarSugestao,
 } from "@/app/acoes-contas";
+import { BotaoDocumentos } from "@/components/app/Anexos";
 import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
-import { STATUS } from "@/lib/atividade";
 import { sugerirCategoria } from "@/lib/financas/categorias";
 import { efeitoNaConta, sugerirPares, tipoProvavel } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
@@ -25,6 +25,7 @@ import type { TipoMovimento } from "@/lib/financas/tipos";
 import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
 import { EnviarExtrato } from "./EnviarExtrato";
 import { HistoricoSincronizacoes } from "./Historico";
+import { LinhaPar } from "./LinhaPar";
 import { SaldoInicial } from "./SaldoInicial";
 
 const PAGINA = 50;
@@ -204,14 +205,22 @@ export function Conciliacao({
             )}
           </p>
         </div>
-        {podeEditar && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-secundario btn-sm" onClick={() => setSaldoAberto(true)}>
-              <Pencil className="size-4" aria-hidden /> Saldo inicial
-            </button>
-            <EnviarExtrato contaId={conta.id} nomeConta={conta.nome} contaBancoAnterior={extratos.find((e) => e.contaBanco)?.contaBanco ?? null} hoje={hoje} />
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <BotaoDocumentos vinculo={{ tipo: "conta", id: conta.id }} nome={conta.nome} comTexto />
+          {podeEditar && (
+            <>
+              <button type="button" className="btn btn-secundario btn-sm" onClick={() => setSaldoAberto(true)}>
+                <Pencil className="size-4" aria-hidden /> Saldo inicial
+              </button>
+              <EnviarExtrato
+                contaId={conta.id}
+                nomeConta={conta.nome}
+                contaBancoAnterior={extratos.find((e) => e.contaBanco)?.contaBanco ?? null}
+                hoje={hoje}
+              />
+            </>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -295,63 +304,24 @@ export function Conciliacao({
               const i = itemPorId.get(p.item)!;
               const t = porId.get(p.transacao)!;
               return (
-                <li key={p.item} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-5">
-                  <div className="min-w-0 flex-1 basis-64">
-                    <p className="flex items-baseline justify-between gap-3 text-[14px]">
-                      <span className="min-w-0 truncate" title={i.descricao}>
-                        {i.descricao}
-                      </span>
-                      <ValorLiquido centavos={i.valorCentavos} className="shrink-0 font-medium" />
-                    </p>
-                    <p className="text-texto-2 mt-0.5 flex items-center gap-1.5 text-[12.5px]">
-                      <span className="shrink-0">{formatarData(i.data)}</span>
-                      <Link2 className="text-texto-3 size-3.5 shrink-0" aria-hidden />
-                      <button
-                        type="button"
-                        className="min-w-0 truncate text-left underline decoration-dotted underline-offset-2"
-                        onClick={() => abrirEdicao(t)}
-                      >
-                        {t.descricao}
-                        {t.data ? ` · ${formatarData(t.data)}` : " · sem data"}
-                      </button>
-                    </p>
-                    {(!p.certeza || t.status !== "pago") && (
-                      <p className="text-alerta mt-0.5 text-[12px]">
-                        {t.status !== "pago"
-                          ? `Está como ${STATUS[t.status].rotulo.toLowerCase()}: ao confirmar, vira paga em ${formatarData(i.data)}.`
-                          : p.dias === null
-                            ? `Está sem data: ao confirmar, recebe ${formatarData(i.data)}.`
-                            : p.dias > 3
-                              ? `${plural(p.dias, "dia", "dias")} de diferença. Confira antes.`
-                              : "Há outro lançamento com esse valor. Confira antes."}
-                      </p>
-                    )}
-                  </div>
-                  {podeEditar && (
-                    <div className="flex gap-2 max-sm:w-full">
-                      <button type="button" className="btn btn-secundario btn-sm max-sm:flex-1" disabled={ocupado} onClick={() => confirmar([p])}>
-                        <Check className="size-4" aria-hidden /> É este
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-fantasma btn-sm max-sm:flex-1"
-                        disabled={ocupado}
-                        onClick={() =>
-                          rodar(
-                            () => rejeitarSugestao(p.item, p.transacao),
-                            () =>
-                              toast({
-                                mensagem: "Sugestão recusada",
-                                acao: { rotulo: "Desfazer", executar: () => rodar(() => voltarSugestao(p.item, p.transacao)) },
-                              }),
-                          )
-                        }
-                      >
-                        <X className="size-4" aria-hidden /> Não é
-                      </button>
-                    </div>
-                  )}
-                </li>
+                <LinhaPar
+                  key={p.item}
+                  par={p}
+                  item={i}
+                  lancamento={t}
+                  ocupado={ocupado}
+                  onConfirmar={() => confirmar([p])}
+                  onRecusar={() =>
+                    rodar(
+                      () => rejeitarSugestao(p.item, p.transacao),
+                      () =>
+                        toast({
+                          mensagem: "Sugestão recusada",
+                          acao: { rotulo: "Desfazer", executar: () => rodar(() => voltarSugestao(p.item, p.transacao)) },
+                        }),
+                    )
+                  }
+                />
               );
             })}
           </ul>
