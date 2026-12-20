@@ -3,6 +3,7 @@ import { paraCSV, textoSeguro } from "./exportar";
 import type { TransacaoVista } from "./tipos-app";
 
 const base: TransacaoVista = {
+  anexos: 0,
   id: "1",
   tipo: "saida",
   valorCentavos: 2093,

@@ -13,6 +13,7 @@ import {
   Eye,
   Hourglass,
   EyeOff,
+  FileText,
   Home,
   Inbox,
   Keyboard,
@@ -256,6 +257,7 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
           <ItemNav href={link("/")} rotulo="Visão geral" Icone={Home} ativo={caminho === "/"} />
           <ItemNav href={link("/transacoes")} rotulo="Lançamentos" Icone={List} ativo={caminho.startsWith("/transacoes") && !fila} />
           <ItemNav href={link("/resumo")} rotulo="Relatórios" Icone={BarChart3} ativo={caminho.startsWith("/resumo")} />
+          <ItemNav href={link("/documentos")} rotulo="Documentos" Icone={FileText} ativo={caminho.startsWith("/documentos")} />
         </div>
 
         <div className="space-y-0.5">
@@ -288,6 +290,7 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
 const TITULOS: [string, string][] = [
   ["/transacoes", "Lançamentos"],
   ["/resumo", "Relatórios"],
+  ["/documentos", "Documentos"],
   ["/ajustes", "Ajustes"],
   ["/atividade", "Auditoria"],
   ["/adicionar", "Importar planilha"],

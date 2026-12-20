@@ -104,7 +104,7 @@ export async function excluirComentario(id: string): Promise<R> {
 
 export interface ItemAtividade {
   id: string;
-  tipo: "comentario" | "criou" | "alterou" | "excluiu";
+  tipo: "comentario" | "criou" | "alterou" | "excluiu" | "anexou" | "removeu-anexo";
   autorId: string | null;
   quando: string;
   texto?: string;
@@ -116,7 +116,7 @@ export async function atividadeDoLancamento(transacaoId: string): Promise<ItemAt
   const u = await usuarioAtual();
   if (!u) return [];
   const id = uuid.parse(transacaoId);
-  const [coment, audit] = await Promise.all([
+  const [coment, audit, arquivos] = await Promise.all([
     u.supabase.from("comentarios").select("id, autor_id, texto, criado_em").eq("transacao_id", id).order("criado_em").limit(200),
     u.supabase
       .from("auditoria")
@@ -125,6 +125,14 @@ export async function atividadeDoLancamento(transacaoId: string): Promise<ItemAt
       .eq("registro_id", id)
       .order("criado_em")
       .limit(200),
+    u.supabase
+      .from("auditoria")
+      .select("id, usuario_id, acao, antes, depois, criado_em")
+      .eq("tabela", "anexos")
+      .in("acao", ["criou", "excluiu"])
+      .or(`depois->>transacao_id.eq.${id},antes->>transacao_id.eq.${id}`)
+      .order("criado_em")
+      .limit(100),
   ]);
   const itens: ItemAtividade[] = [
     ...(coment.data ?? []).map((c) => ({ id: c.id, tipo: "comentario" as const, autorId: c.autor_id, quando: c.criado_em, texto: c.texto })),
@@ -136,6 +144,16 @@ export async function atividadeDoLancamento(transacaoId: string): Promise<ItemAt
       mudancas: a.acao === "alterou" ? descreverMudancas(a.antes ?? {}, a.depois ?? {}) : undefined,
     })),
   ];
+  for (const a of arquivos.data ?? []) {
+    const linha = (a.depois ?? a.antes ?? {}) as Record<string, unknown>;
+    itens.push({
+      id: `f${a.id}`,
+      tipo: a.acao === "criou" ? "anexou" : "removeu-anexo",
+      autorId: a.usuario_id,
+      quando: a.criado_em,
+      texto: String(linha.nome ?? ""),
+    });
+  }
   return itens.sort((a, b) => a.quando.localeCompare(b.quando));
 }
 

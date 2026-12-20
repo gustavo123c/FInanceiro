@@ -65,6 +65,12 @@ beforeAll(async () => {
     grant execute on function auth.jwt() to authenticated;
     grant usage on schema public to authenticated;
     grant usage on schema public to anon;
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, metadata jsonb);
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated;
+    grant all on storage.objects to authenticated;
     -- como no Supabase: tabelas novas já nascem com permissão; o RLS e os revokes da migração restringem
     alter default privileges in schema public grant all on tables to authenticated;
     alter default privileges in schema public grant all on sequences to authenticated;
@@ -434,5 +440,73 @@ describe("criar conta pelo site", () => {
     await expect(db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e9', 'direto@x.test')`)).rejects.toThrow(
       /Cadastro fechado/,
     );
+  });
+});
+
+describe("anexos", () => {
+  const E = "00000000-0000-0000-0000-0000000000e1"; // dono de outra empresa, só dele
+  const ARQ = "00000000-0000-0000-0000-0000000000f1";
+  const caminho = (empresa: string, arq = ARQ) => `${empresa}/${arq}.pdf`;
+  const enviar = (nome: string, tamanho = 1000) =>
+    db.query(`insert into storage.objects (bucket_id, name, metadata) values ('anexos', $1, jsonb_build_object('size', $2::int))`, [nome, tamanho]);
+  const registrar = (transacao: string, arquivo: string) =>
+    db.query<{ id: string }>(
+      `insert into public.anexos (transacao_id, nome, tipo, tamanho, caminho) values ($1, 'nota.pdf', 'application/pdf', 1000, $2) returning id`,
+      [transacao, arquivo],
+    );
+  const contar = async (usuario: string, sql: string) => (await como(usuario, () => db.query(sql))).rows.length;
+  let transacao: string;
+  let empresaB: string;
+
+  it("editor envia e todos da empresa leem; outra empresa e visualizador não mexem", async () => {
+    await db.exec(`delete from auth.users where id = '${D}'; insert into auth.users (id, email, raw_app_meta_data) values
+      ('${D}', 'd2@teste.test', '{"empresa_id": "${empresaA}", "papel": "editor"}')`);
+    await db.exec(`insert into privado.config values ('cadastro_aberto', 'sim') on conflict do nothing;
+      insert into auth.users (id, email) values ('${E}', 'e@teste.test');
+      delete from privado.config where chave = 'cadastro_aberto';`);
+    empresaB = (await db.query<{ id: string }>(`select empresa_atual_id id from public.usuarios where id = $1`, [E])).rows[0].id;
+    transacao = ((await como(D, () => inserirTransacao())).rows[0] as { id: string }).id;
+    await como(D, () => enviar(caminho(empresaA)));
+    await como(D, () => registrar(transacao, caminho(empresaA)));
+    expect(await contar(C, `select 1 from public.anexos`)).toBe(1);
+    expect(await contar(C, `select 1 from storage.objects`)).toBe(1);
+    expect(await contar(E, `select 1 from public.anexos`)).toBe(0);
+    expect(await contar(E, `select 1 from storage.objects`)).toBe(0);
+    await expect(como(E, () => enviar(caminho(empresaA, E)))).rejects.toThrow(/row-level security/);
+    await expect(como(C, () => enviar(caminho(empresaA, E)))).rejects.toThrow(/row-level security/);
+    await expect(como(C, () => registrar(transacao, caminho(empresaA, E)))).rejects.toThrow(/row-level security/);
+    expect(await contar(C, `delete from storage.objects returning 1`)).toBe(0);
+    expect(await contar(E, `delete from storage.objects returning 1`)).toBe(0);
+  });
+
+  it("não aponta para arquivo nem lançamento de outra empresa, nem troca o caminho depois", async () => {
+    await expect(como(E, () => registrar(transacao, caminho(empresaA, E)))).rejects.toThrow(/anexos_onde_esta/);
+    await expect(como(E, () => registrar(transacao, caminho(empresaB, E)))).rejects.toThrow(/anexos_transacao_fk/);
+    await expect(como(D, () => db.query(`update public.anexos set caminho = 'x'`))).rejects.toThrow(/permission denied/);
+    await expect(como(D, () => enviar(`${empresaA}/../${empresaB}/x.pdf`))).rejects.toThrow(/row-level security/);
+  });
+
+  it("excluir o lançamento guarda o documento, e desfazer devolve o anexo", async () => {
+    await como(D, () => db.query(`delete from public.transacoes where id = $1`, [transacao]));
+    const solto = await como(D, () => db.query<{ t: string | null }>(`select transacao_id t from public.anexos`));
+    expect(solto.rows).toEqual([{ t: null }]);
+    await como(D, () => inserirTransacao(", id", `, '${transacao}'`));
+    const volta = await como(D, () => db.query<{ t: string | null }>(`select transacao_id t from public.anexos`));
+    expect(volta.rows).toEqual([{ t: transacao }]);
+  });
+
+  it("respeita o limite de espaço da empresa", async () => {
+    await db.exec(`insert into storage.objects (bucket_id, name, metadata) values ('anexos', '${empresaA}/grande.pdf', '{"size": 524288000}')`);
+    await expect(como(D, () => enviar(caminho(empresaA, D)))).rejects.toThrow(/row-level security/);
+    await db.exec(`delete from storage.objects where name like '%grande.pdf'`);
+    await como(D, () => enviar(caminho(empresaA, D)));
+  });
+
+  it("ao excluir a conta, lista só os arquivos das empresas que são só dela", async () => {
+    await como(E, () => enviar(caminho(empresaB)));
+    const r = await como(E, () => db.query<{ n: string }>(`select public.arquivos_da_minha_conta() n`));
+    expect(r.rows).toEqual([{ n: caminho(empresaB) }]);
+    await expect(como(A, () => db.query(`select public.arquivos_da_minha_conta()`))).rejects.toThrow(/único administrador/);
+    expect((await como(D, () => db.query(`select public.arquivos_da_minha_conta()`))).rows).toEqual([]);
   });
 });

@@ -9,6 +9,15 @@ import type { DadosApp } from "@/lib/tipos-app";
 import type { EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
 
+const VERBOS: Record<ItemAtividade["tipo"], string> = {
+  comentario: "comentou",
+  criou: "criou o lançamento",
+  alterou: "alterou",
+  excluiu: "excluiu",
+  anexou: "anexou",
+  "removeu-anexo": "excluiu o anexo",
+};
+
 /** Campos do fluxo de equipe: status, prioridade, responsável e vencimento. */
 export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento; mudar: (p: Partial<EstadoLancamento>) => void; dados: DadosApp }) {
   const emAberto = estado.status !== "pago" && estado.status !== "cancelado";
@@ -186,7 +195,8 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
                 <p className="text-[13px] leading-snug">
                   <span className="font-medium">{nomeDe(i.autorId)}</span>{" "}
                   <span className="text-texto-2">
-                    {i.tipo === "comentario" ? "comentou" : i.tipo === "criou" ? "criou o lançamento" : i.tipo === "excluiu" ? "excluiu" : "alterou"}
+                    {VERBOS[i.tipo]}
+                    {(i.tipo === "anexou" || i.tipo === "removeu-anexo") && <span className="text-texto break-all"> {i.texto}</span>}
                   </span>{" "}
                   <time className="text-texto-3 text-[12px]" dateTime={i.quando} title={new Date(i.quando).toLocaleString("pt-BR")}>
                     {haQuanto(i.quando)}

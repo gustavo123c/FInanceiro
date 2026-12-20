@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { cabecalhosSeguranca } from "./src/lib/seguranca";
+import { SUPABASE_URL } from "./src/lib/supabase/config";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
@@ -27,7 +28,7 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: cabecalhosSeguranca({
-          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          supabaseUrl: SUPABASE_URL,
           dev: process.env.NODE_ENV !== "production",
         }),
       },

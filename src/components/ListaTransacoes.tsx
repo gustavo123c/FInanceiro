@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Copy, Pencil, Repeat, Trash2 } from "lucide-react";
+import { Check, Copy, Pencil, Repeat, Trash2, Paperclip } from "lucide-react";
 import { desfazerRecebimento, receberDaEspera } from "@/app/acoes";
 import { Folha } from "@/components/ui/Folha";
 import { CampoValor } from "@/components/app/CamposLancamento";
@@ -336,6 +336,13 @@ function Linha({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-medium md:text-[14px]">{t.descricao}</span>
             <span className="text-texto-3 block truncate text-[12px]">
+              {t.anexos > 0 && (
+                <span title={t.anexos === 1 ? "1 anexo" : `${t.anexos} anexos`}>
+                  <Paperclip className="-mt-0.5 mr-0.5 inline size-3" aria-hidden />
+                  {t.anexos}
+                  <span className="sr-only">{t.anexos === 1 ? " anexo" : " anexos"}</span> ·{" "}
+                </span>
+              )}
               {meta.join(" · ")}
               {faturaIgnorada && " · não entra no total (modo por compra)"}
             </span>

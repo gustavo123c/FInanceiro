@@ -40,6 +40,8 @@ const CAMPOS: Record<string, string> = {
   conta_destino_id: "Conta de destino",
   pessoa_id: "Pessoa",
   observacao: "Nota",
+  categoria: "Tipo de documento",
+  transacao_id: "Lançamento",
   tipo: "Tipo",
   nome: "Nome",
   papel: "Papel",

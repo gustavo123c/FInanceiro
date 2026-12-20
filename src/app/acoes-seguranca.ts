@@ -98,6 +98,7 @@ const TABELAS = [
   "metas",
   "regras_categorizacao",
   "comentarios",
+  "anexos",
   "pix_recebedor",
 ] as const;
 

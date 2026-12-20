@@ -7,6 +7,7 @@ import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } f
 import { hojeISO } from "@/lib/financas/datas";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { AbasTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
+import { AnexosDoLancamento } from "./Anexos";
 import { useApp } from "./contexto";
 import { Atividade, CamposAgrupadores, CamposFluxo } from "./Fluxo";
 import { SeloStatus } from "@/components/ui/Equipe";
@@ -21,9 +22,11 @@ const ORIGEM: Record<string, string> = {
 
 export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVista | null; onFechar: () => void }) {
   const { dados, toast, excluir, duplicar, podeEditar, abrirRacha } = useApp();
-  const [aba, setAba] = useState<"detalhes" | "atividade">("detalhes");
+  const [aba, setAba] = useState<"detalhes" | "anexos" | "atividade">("detalhes");
   const [comentarios, setComentarios] = useState<number | null>(null);
   const contar = useCallback((n: number) => setComentarios(n), []);
+  const [anexos, setAnexos] = useState<number | null>(null);
+  const contarAnexos = useCallback((n: number) => setAnexos(n), []);
   const [estado, setEstado] = useState<EstadoLancamento | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
@@ -36,6 +39,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
     setErro(null);
     setAba("detalhes");
     setComentarios(null);
+    setAnexos(transacao?.anexos ?? null);
   }
 
   const t = transacao;
@@ -81,7 +85,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
       titulo={podeEditar ? "Editar lançamento" : "Lançamento"}
       lado="lado"
       rodape={
-        aba === "atividade" || !podeEditar ? (
+        aba !== "detalhes" || !podeEditar ? (
           <div className="flex justify-end">
             <button type="button" className="btn btn-secundario" onClick={onFechar}>
               Fechar
@@ -148,6 +152,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
           {(
             [
               ["detalhes", "Detalhes"],
+              ["anexos", "Anexos"],
               ["atividade", "Atividade"],
             ] as const
           ).map(([id, rotulo]) => (
@@ -161,11 +166,17 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             >
               {rotulo}
               {id === "atividade" && !!comentarios && <span className="valor bg-superficie-3 rounded px-1.5 text-[12px]">{comentarios}</span>}
+              {id === "anexos" && !!anexos && <span className="valor bg-superficie-3 rounded px-1.5 text-[12px]">{anexos}</span>}
             </button>
           ))}
           <span className="ml-auto">
             <SeloStatus status={t.status} />
           </span>
+        </div>
+      )}
+      {t && aba === "anexos" && (
+        <div className="px-5 pt-4 pb-6 md:px-6">
+          <AnexosDoLancamento key={t.id} transacaoId={t.id} onContagem={contarAnexos} />
         </div>
       )}
       {t && aba === "atividade" && (

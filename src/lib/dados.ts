@@ -6,12 +6,14 @@ import { atalhosFrequentes } from "@/lib/financas/atalhos";
 import { hojeISO } from "@/lib/financas/datas";
 import { NENHUM, recorteAtivo, type Recorte } from "@/lib/financas/recorte";
 import type { FormaPagamento, ModoCartao, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
+import { COLUNAS_ANEXO, paraAnexo, type LinhaAnexo } from "@/lib/anexos-banco";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import type {
   Categoria,
   Agrupador,
   Conta,
   DadosApp,
+  Documento,
   Empresa,
   Membro,
   Papel,
@@ -29,7 +31,7 @@ const SELECT_TRANSACAO = `id, tipo, valor_centavos, data, hora, descricao, forma
   eh_pagamento_fatura, reembolso_de_id, conta_id, conta_destino_id, categoria_id, pessoa_id, criado_em,
   status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id,
   categoria:categorias(nome, cor, icone), pessoa:pessoas(nome), conta:contas!transacoes_conta_fk(nome),
-  centro:centros_custo(nome), empreendimento:empreendimentos(nome)`;
+  centro:centros_custo(nome), empreendimento:empreendimentos(nome), anexos(count)`;
 
 type LinhaTransacao = {
   id: string;
@@ -56,6 +58,7 @@ type LinhaTransacao = {
   empreendimento_id: string | null;
   centro: { nome: string } | null;
   empreendimento: { nome: string } | null;
+  anexos: { count: number }[];
   categoria: { nome: string; cor: string; icone: string } | null;
   pessoa: { nome: string } | null;
   conta: { nome: string } | null;
@@ -92,6 +95,7 @@ function paraVista(l: LinhaTransacao): TransacaoVista {
     centroCusto: l.centro?.nome ?? null,
     empreendimentoId: l.empreendimento_id,
     empreendimento: l.empreendimento?.nome ?? null,
+    anexos: l.anexos?.[0]?.count ?? 0,
   };
 }
 
@@ -176,6 +180,24 @@ export async function transacoesSemData(supabase: Cliente) {
 export async function ultimasTransacoes(supabase: Cliente, n: number) {
   const { data } = await supabase.from("transacoes").select(SELECT_TRANSACAO).order("criado_em", { ascending: false }).limit(n).returns<LinhaTransacao[]>();
   return (data ?? []).map(paraVista);
+}
+
+export const MAX_DOCUMENTOS = 500;
+
+/** Documentos da empresa (os mais novos primeiro), cada um com o seu lançamento, e o espaço usado em bytes. */
+export async function listarDocumentos(supabase: Cliente, empresaId: string): Promise<{ documentos: Documento[]; usado: number }> {
+  const [{ data, error }, { data: usado }] = await Promise.all([
+    supabase
+      .from("anexos")
+      .select(`${COLUNAS_ANEXO}, transacao:transacoes(${SELECT_TRANSACAO})`)
+      .order("criado_em", { ascending: false })
+      .order("id")
+      .limit(MAX_DOCUMENTOS)
+      .returns<(LinhaAnexo & { transacao: LinhaTransacao | null })[]>(),
+    supabase.rpc("espaco_anexos", { p_empresa: empresaId }),
+  ]);
+  if (error) throw new Error("Não foi possível carregar os documentos.");
+  return { documentos: data.map((l) => ({ ...paraAnexo(l), transacao: l.transacao ? paraVista(l.transacao) : null })), usado: Number(usado ?? 0) };
 }
 
 export async function listarRegras(supabase: Cliente): Promise<RegraCategorizacao[]> {

@@ -23,8 +23,11 @@ import { interpretarTexto } from "@/lib/financas/texto-livre";
 import { normalizar } from "@/lib/financas/texto";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
+import { ArquivosEscolhidos, EscolherArquivos } from "./Anexos";
 import { useApp } from "./contexto";
 import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
+import { MAX_POR_VEZ } from "@/lib/anexos";
+import { enviarAnexo } from "@/lib/enviar-anexo";
 import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
 
 export function ModalAdicionar({
@@ -50,6 +53,7 @@ export function ModalAdicionar({
   const [salvando, iniciar] = useTransition();
   const [parcelas, setParcelas] = useState(1);
   const podeParcelar = estado.tipo === "saida" && !!estado.data;
+  const [arquivos, setArquivos] = useState<File[]>([]);
   const [chave, setChave] = useState(0); // remonta o campo de valor para focar de novo
   const outroRef = useRef(false);
   const [ouvido, setOuvido] = useState<string | null>(null);
@@ -78,6 +82,7 @@ export function ModalAdicionar({
           : vazio,
       );
       setRapido("");
+      setArquivos([]);
       setErro(null);
       setDuplicata(null);
       setSugeridaId(null);
@@ -165,6 +170,19 @@ export function ModalAdicionar({
     setRapido("");
   }
 
+  /** Continua mesmo com a janela fechada: o lançamento já está salvo. */
+  async function anexar(lista: File[], transacaoId: string) {
+    if (!lista.length) return;
+    toast({ mensagem: lista.length === 1 ? "Enviando o anexo…" : `Enviando ${lista.length} anexos…` });
+    const falhas: string[] = [];
+    for (const a of lista) {
+      const r = await enviarAnexo(a, transacaoId);
+      if (!r.ok) falhas.push(`${a.name}: ${r.erro}`);
+    }
+    if (falhas.length) toast({ mensagem: `O lançamento foi salvo, mas faltou anexo. ${falhas[0]}`, tipo: "erro", duracao: 12000 });
+    else toast({ mensagem: lista.length === 1 ? "Arquivo anexado" : `${lista.length} arquivos anexados` });
+  }
+
   function salvar(confirmarDuplicata = false) {
     if (estado.valorCentavos <= 0) {
       setErro("Digite o valor.");
@@ -183,6 +201,7 @@ export function ModalAdicionar({
     };
     const proximo = () => {
       setParcelas(1);
+      setArquivos([]);
       if (outro) {
         setEstado((e) => ({ ...estadoVazio(dados, e.tipo, hoje), data: e.data, contaId: e.contaId }));
         setSugeridaId(null);
@@ -196,7 +215,10 @@ export function ModalAdicionar({
       const resumo = `${envio.descricao || envio.pessoa || "Lançamento"} ${formatarBRL(envio.valorCentavos)}`;
       adicionarNaFila(dados.perfil.id, envio, resumo, talvezEnviado);
       navigator.vibrate?.(10);
-      toast({ mensagem: `Sem internet: “${resumo}” ficou guardado e será enviado quando a conexão voltar.`, duracao: 6000 });
+      toast({
+        mensagem: `Sem internet: “${resumo}” ficou guardado e será enviado quando a conexão voltar.${arquivos.length ? " Os arquivos não: anexe de novo depois." : ""}`,
+        duracao: arquivos.length ? 10000 : 6000,
+      });
       proximo();
     };
     if (semInternet()) return guardar(false);
@@ -226,6 +248,7 @@ export function ModalAdicionar({
           },
         },
       });
+      void anexar(arquivos, r.id);
       proximo();
     });
   }
@@ -320,6 +343,10 @@ export function ModalAdicionar({
 
         <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
         <CamposAgrupadores estado={estado} mudar={mudar} dados={dados} />
+        <div className="space-y-2">
+          <ArquivosEscolhidos arquivos={arquivos} onRemover={(i) => setArquivos((l) => l.filter((_, n) => n !== i))} />
+          {arquivos.length < MAX_POR_VEZ && <EscolherArquivos compacto onEscolher={(novos) => setArquivos((l) => [...l, ...novos].slice(0, MAX_POR_VEZ))} />}
+        </div>
         <details className="group">
           <summary className="text-texto-2 hover:text-texto flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium select-none md:min-h-0">
             <span className="transition-transform group-open:rotate-90" aria-hidden>

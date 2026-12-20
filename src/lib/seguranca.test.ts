@@ -25,7 +25,7 @@ describe("cabecalhosSeguranca", () => {
     const h = Object.fromEntries(cabecalhosSeguranca({ supabaseUrl: "https://abc.supabase.co" }).map((c) => [c.key, c.value]));
     expect(h["X-Frame-Options"]).toBe("DENY");
     expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
-    expect(h["Content-Security-Policy"]).toContain("connect-src 'self';");
+    expect(h["Content-Security-Policy"]).toContain("connect-src 'self' https://abc.supabase.co/storage/v1/object/upload/sign/;");
     expect(h["Content-Security-Policy"]).toContain("form-action 'self' https://abc.supabase.co");
     expect(h["Content-Security-Policy"]).toContain("upgrade-insecure-requests");
     expect(h["Permissions-Policy"]).toContain("microphone=(self)");

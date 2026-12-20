@@ -614,6 +614,14 @@ export async function sair() {
 export async function excluirMinhaConta() {
   const u = await usuarioAtual();
   if (!u) redirect("/entrar");
+  // Os arquivos das empresas que são só dela saem primeiro: depois não haveria mais permissão para apagar.
+  const { data: arquivos, error: recusado } = await u.supabase.rpc("arquivos_da_minha_conta");
+  if (recusado) throw new ErroVisivel("Não foi possível excluir a conta.");
+  const lista = (arquivos ?? []) as string[];
+  for (let i = 0; i < lista.length; i += 500) {
+    const { error: falhou } = await u.supabase.storage.from("anexos").remove(lista.slice(i, i + 500));
+    if (falhou) throw new ErroVisivel("Não foi possível apagar os anexos agora. Tente de novo.");
+  }
   const { error } = await u.supabase.rpc("excluir_minha_conta");
   if (error) throw new ErroVisivel("Não foi possível excluir a conta.");
   await u.supabase.auth.signOut();

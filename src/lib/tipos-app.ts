@@ -2,6 +2,7 @@
 import type { ModoCartao, Movimento, Origem } from "@/lib/financas/tipos";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import type { Atalho } from "@/lib/financas/atalhos";
+import type { Anexo } from "@/lib/anexos";
 
 export interface Perfil {
   id: string;
@@ -82,6 +83,13 @@ export interface TransacaoVista extends Movimento {
   vencimento: string | null;
   centroCustoId: string | null;
   empreendimentoId: string | null;
+  /** Quantos arquivos anexados */
+  anexos: number;
+}
+
+/** Anexo na tela Documentos, com o lançamento dele (null: o lançamento foi excluído). */
+export interface Documento extends Anexo {
+  transacao: TransacaoVista | null;
 }
 
 export interface DadosApp {

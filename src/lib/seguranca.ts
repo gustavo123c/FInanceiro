@@ -30,7 +30,8 @@ export function cabecalhosSeguranca(opcoes: { supabaseUrl?: string; dev?: boolea
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     // O navegador só conversa com o próprio site: o Supabase é chamado pelo servidor (a sessão fica em cookie httpOnly).
-    "connect-src 'self'",
+    // Única exceção: enviar anexos para um endereço que o servidor assinou.
+    `connect-src 'self'${supabase ? ` ${supabase}/storage/v1/object/upload/sign/` : ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "media-src 'self'",
