@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Archive, ArchiveRestore, Check, Merge, Pencil, Plus } from "lucide-react";
 import { arquivarCategoria, arquivarConta, juntarCategorias, juntarPessoas, renomearPessoa, salvarCategoria, salvarConta } from "@/app/acoes-ajustes";
 import type { Categoria } from "@/lib/tipos-app";
@@ -258,7 +259,9 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
         {contas.map((c) => (
           <li key={c.id} className="group hover:bg-superficie-2 flex items-center gap-3 rounded-lg px-2 py-2">
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium">{c.nome}</span>
+              <Link href={`/contas/${c.id}`} className="block truncate text-[14px] font-medium hover:underline">
+                {c.nome}
+              </Link>
               <span className="text-texto-3 block text-[12px]">
                 {TIPOS_CONTA.find((t) => t.v === c.tipo)?.r}
                 {c.diaVencimento ? ` · vence dia ${c.diaVencimento}` : ""} · {c.lancamentos} {c.lancamentos === 1 ? "lançamento" : "lançamentos"}

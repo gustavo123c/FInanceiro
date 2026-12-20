@@ -49,6 +49,9 @@ const CAMPOS: Record<string, string> = {
   arquivada: "Arquivada",
   arquivado: "Arquivado",
   hora: "Hora",
+  saldo_inicial_centavos: "Saldo inicial",
+  saldo_inicial_data: "Data do saldo inicial",
+  nome_arquivo: "Arquivo",
   eh_pagamento_fatura: "Pagamento de fatura",
 };
 
@@ -68,7 +71,7 @@ function legivel(coluna: string, v: unknown): string | null {
   if (coluna === "prioridade") return PRIORIDADE[v as Prioridade]?.rotulo ?? String(v);
   if (coluna === "papel") return PAPEIS[v as Papel]?.rotulo ?? String(v);
   if (coluna === "tipo") return TIPOS[String(v)] ?? String(v);
-  if (coluna === "valor_centavos") return formatarBRL(Number(v));
+  if (coluna === "valor_centavos" || coluna === "saldo_inicial_centavos") return formatarBRL(Number(v));
   if (typeof v === "boolean") return v ? "Sim" : "Não";
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v).split("-").reverse().join("/");
   return String(v);

@@ -3,7 +3,8 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { atalhosFrequentes } from "@/lib/financas/atalhos";
-import { hojeISO } from "@/lib/financas/datas";
+import { saldoNoInicio } from "@/lib/financas/conciliacao";
+import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { NENHUM, recorteAtivo, type Recorte } from "@/lib/financas/recorte";
 import type { FormaPagamento, ModoCartao, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
 import { COLUNAS_ANEXO, paraAnexo, type LinhaAnexo } from "@/lib/anexos-banco";
@@ -12,9 +13,12 @@ import type {
   Categoria,
   Agrupador,
   Conta,
+  ContaComSaldo,
   DadosApp,
   Documento,
   Empresa,
+  Extrato,
+  ItemExtrato,
   Membro,
   Papel,
   Pessoa,
@@ -199,6 +203,154 @@ export async function listarDocumentos(supabase: Cliente, empresaId: string): Pr
   if (error) throw new Error("Não foi possível carregar os documentos.");
   return { documentos: data.map((l) => ({ ...paraAnexo(l), transacao: l.transacao ? paraVista(l.transacao) : null })), usado: Number(usado ?? 0) };
 }
+
+type LinhaSaldo = {
+  conta_id: string;
+  saldo: number;
+  movimentos: number;
+  banco_saldo: number | null;
+  banco_data: string | null;
+  saldo_no_dia_do_banco: number | null;
+  a_conferir: number;
+};
+
+/** Contas ativas com o saldo de hoje. Com contaId, só ela (mesmo arquivada). */
+export async function saldosDasContas(supabase: Cliente, contaId?: string): Promise<ContaComSaldo[]> {
+  const q = supabase.from("contas").select("id, nome, tipo, saldo_inicial_centavos, saldo_inicial_data").order("criado_em");
+  const [contas, saldos] = await Promise.all([
+    contaId ? q.eq("id", contaId) : q.eq("arquivada", false),
+    supabase.rpc("saldos_das_contas", { p_hoje: hojeISO() }).returns<LinhaSaldo[]>(),
+  ]);
+  if (contas.error || saldos.error) throw new Error("Não foi possível calcular o saldo das contas.");
+  const porConta = new Map((saldos.data as LinhaSaldo[]).map((s) => [s.conta_id, s]));
+  return contas.data.map((c) => {
+    const s = porConta.get(c.id);
+    return {
+      id: c.id,
+      nome: c.nome,
+      tipo: c.tipo,
+      saldo: Number(s?.saldo ?? 0),
+      movimentos: Number(s?.movimentos ?? 0),
+      saldoInicial: { centavos: Number(c.saldo_inicial_centavos), data: c.saldo_inicial_data },
+      banco: s?.banco_data ? { saldo: Number(s.banco_saldo), data: s.banco_data, saldoNoDia: Number(s.saldo_no_dia_do_banco) } : null,
+      aConferir: Number(s?.a_conferir ?? 0),
+    };
+  });
+}
+
+type LinhaItem = { id: string; data: string; valor_centavos: number; descricao: string; ignorado: boolean; transacao?: LinhaTransacao | null };
+const paraItem = (l: LinhaItem): ItemExtrato => ({
+  id: l.id,
+  data: l.data,
+  valorCentavos: Number(l.valor_centavos),
+  descricao: l.descricao,
+  ignorado: l.ignorado,
+  transacao: l.transacao ? paraVista(l.transacao) : null,
+});
+
+/** Lê tudo em páginas de 1000 (o máximo que o PostgREST devolve por vez). */
+async function emPaginas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const todas: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await pagina(de, de + 999);
+    if (error || !data) throw new Error("Não foi possível carregar o extrato.");
+    todas.push(...data);
+    if (data.length < 1000) return todas;
+  }
+}
+
+export const MAX_CONFERIDOS = 200;
+
+/** Tudo o que a tela de conciliação de uma conta precisa; null se a conta não existe nesta empresa. */
+export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
+  const [[conta], extratosDb, pendentes, conferidos] = await Promise.all([
+    saldosDasContas(supabase, contaId),
+    supabase
+      .from("extratos")
+      .select("id, nome_arquivo, conta_banco, inicio, fim, saldo_centavos, saldo_data, criado_em")
+      .eq("conta_id", contaId)
+      .order("fim", { ascending: false })
+      .order("criado_em", { ascending: false })
+      .limit(200),
+    emPaginas<LinhaItem>((de, ate) =>
+      supabase
+        .from("extrato_itens")
+        .select("id, data, valor_centavos, descricao, ignorado")
+        .eq("conta_id", contaId)
+        .is("transacao_id", null)
+        .eq("ignorado", false)
+        .order("data", { ascending: false })
+        .order("id")
+        .range(de, ate),
+    ),
+    supabase
+      .from("extrato_itens")
+      .select(`id, data, valor_centavos, descricao, ignorado, transacao:transacoes(${SELECT_TRANSACAO})`)
+      .eq("conta_id", contaId)
+      .or("transacao_id.not.is.null,ignorado.is.true")
+      .order("data", { ascending: false })
+      .order("id")
+      .limit(MAX_CONFERIDOS)
+      .returns<LinhaItem[]>(),
+  ]);
+  if (!conta) return null;
+  if (extratosDb.error || conferidos.error) throw new Error("Não foi possível carregar o extrato.");
+  const extratos: Extrato[] = extratosDb.data.map((e) => ({
+    id: e.id,
+    nomeArquivo: e.nome_arquivo,
+    contaBanco: e.conta_banco,
+    inicio: e.inicio,
+    fim: e.fim,
+    saldo: e.saldo_data ? { centavos: Number(e.saldo_centavos), data: e.saldo_data } : null,
+    criadoEm: e.criado_em,
+  }));
+  const ultimo = extratos[0];
+  if (!ultimo) return { conta, extratos, pendentes: [], conferidos: [], candidatos: [], saldoSugerido: null };
+
+  // Lançamentos desta conta que ainda não fecharam com o banco: os do período e os em aberto ou sem data.
+  type ComItens = LinhaTransacao & { itens: { conta_id: string }[] };
+  const dias = [ultimo.inicio, ultimo.fim, ...pendentes.map((p) => p.data)].sort();
+  const daConta = `conta_id.eq.${contaId},conta_destino_id.eq.${contaId}`;
+  const base = () => supabase.from("transacoes").select(`${SELECT_TRANSACAO}, itens:extrato_itens(conta_id)`).or(daConta).neq("status", "cancelado");
+  const primeiro = extratos.filter((e) => e.saldo).at(-1);
+  const [doPeriodo, soltos, doPrimeiro] = await Promise.all([
+    emPaginas<ComItens>((de, ate) =>
+      base()
+        .gte("data", somarDias(dias[0], -10))
+        .lte("data", somarDias(dias.at(-1)!, 10))
+        .order("data", { ascending: false })
+        .order("id")
+        .range(de, ate)
+        .returns<ComItens[]>(),
+    ),
+    base().or("status.in.(pendente,em_revisao,aprovado),data.is.null").order("criado_em", { ascending: false }).limit(1000).returns<ComItens[]>(),
+    // Sem saldo inicial, dá para descobrir pelo extrato mais antigo: saldo do banco menos o que andou no período.
+    !conta.saldoInicial.data && primeiro
+      ? emPaginas<{ valor_centavos: number }>((de, ate) =>
+          supabase
+            .from("extrato_itens")
+            .select("valor_centavos")
+            .eq("conta_id", contaId)
+            .gte("data", primeiro.inicio)
+            .lte("data", primeiro.fim)
+            .order("id")
+            .range(de, ate),
+        )
+      : null,
+  ]);
+  if (soltos.error) throw new Error("Não foi possível carregar os lançamentos da conta.");
+  const livres = new Map([...doPeriodo, ...soltos.data].filter((t) => !t.itens.some((i) => i.conta_id === contaId)).map((t) => [t.id, t]));
+  return {
+    conta,
+    extratos,
+    pendentes: pendentes.map(paraItem),
+    conferidos: conferidos.data.map(paraItem),
+    candidatos: [...livres.values()].map(paraVista),
+    saldoSugerido: doPrimeiro && primeiro ? saldoNoInicio({ ...primeiro, itens: doPrimeiro.map((i) => ({ valorCentavos: Number(i.valor_centavos) })) }) : null,
+  };
+}
+
+export type DadosConciliacao = NonNullable<Awaited<ReturnType<typeof conciliacaoDaConta>>>;
 
 export async function listarRegras(supabase: Cliente): Promise<RegraCategorizacao[]> {
   const { data } = await supabase

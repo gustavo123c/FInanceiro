@@ -510,3 +510,100 @@ describe("anexos", () => {
     expect((await como(D, () => db.query(`select public.arquivos_da_minha_conta()`))).rows).toEqual([]);
   });
 });
+
+describe("saldo por conta e conciliação", () => {
+  const E = "00000000-0000-0000-0000-0000000000e1"; // dono de outra empresa
+  let conta: string;
+  let outra: string;
+  let extrato: string;
+  const um = async (sql: string, p: unknown[] = [], quem = D) => (await como(quem, () => db.query<Record<string, unknown>>(sql, p))).rows[0];
+  const lancar = async (tipo: string, valor: number, data: string | null, extra: Record<string, string> = {}) => {
+    const cols = { tipo, valor_centavos: String(valor), data, conta_id: conta, descricao: "x", descricao_normalizada: "x", chave_dedup: "x", ...extra };
+    const k = Object.keys(cols);
+    return (await um(`insert into public.transacoes (${k}) values (${k.map((_, i) => `$${i + 1}`)}) returning id`, Object.values(cols))).id as string;
+  };
+  const item = async (data: string, valor: number, chave: string) =>
+    (
+      await um(
+        `insert into public.extrato_itens (extrato_id, conta_id, data, valor_centavos, descricao, chave) values ($1, $2, $3, $4, 'PIX', $5) returning id`,
+        [extrato, conta, data, valor, chave],
+      )
+    ).id as string;
+  const saldo = (c = conta) => um(`select * from public.saldos_das_contas('2026-12-20') where conta_id = $1`, [c]);
+  const conciliar = (pares: { item: string; transacao: string }[], quem = D) =>
+    como(quem, () => db.query<{ n: number }>(`select public.conciliar($1::jsonb) n`, [JSON.stringify(pares)]));
+
+  it("soma só o que foi pago, até hoje e desde o saldo inicial; transferência mexe nas duas contas", async () => {
+    conta = (await um(`insert into public.contas (nome, saldo_inicial_centavos, saldo_inicial_data) values ('Itaú', 10000, '2026-12-01') returning id`))
+      .id as string;
+    outra = (await um(`insert into public.contas (nome) values ('Caixa') returning id`)).id as string;
+    await lancar("saida", 9999, "2026-11-30"); // antes do saldo inicial
+    await lancar("saida", 9999, "2026-12-21"); // ainda não aconteceu
+    await lancar("saida", 9999, "2026-12-05", { status: "pendente" });
+    await lancar("saida", 9999, "2026-12-05", { status: "cancelado" });
+    await lancar("saida", 9999, null);
+    await lancar("entrada", 5000, "2026-12-01");
+    await lancar("saida", 2000, "2026-12-05");
+    await lancar("investimento", 1000, "2026-12-06");
+    await lancar("transferencia", 3000, "2026-12-07", { conta_destino_id: outra });
+    expect(await saldo()).toMatchObject({ saldo: 9000, movimentos: 4, banco_saldo: null, a_conferir: 0 });
+    expect(await saldo(outra)).toMatchObject({ saldo: 3000 });
+  });
+
+  it("compara com o saldo do banco no dia dele", async () => {
+    extrato = (
+      await um(
+        `insert into public.extratos (conta_id, nome_arquivo, inicio, fim, saldo_centavos, saldo_data)
+         values ($1, 'e.ofx', '2026-12-01', '2026-12-06', 12000, '2026-12-06') returning id`,
+        [conta],
+      )
+    ).id as string;
+    await item("2026-12-05", -2000, "a");
+    expect(await saldo()).toMatchObject({ banco_saldo: 12000, saldo_no_dia_do_banco: 12000, a_conferir: 1 });
+  });
+
+  it("liga só com a mesma conta e o mesmo valor, tudo ou nada", async () => {
+    const certo = (await um(`select id from public.transacoes where conta_id = $1 and valor_centavos = 2000`, [conta])).id as string;
+    const errado = await lancar("saida", 2001, "2026-12-05");
+    const i = (await um(`select id from public.extrato_itens where chave = 'a'`)).id as string;
+    const j = await item("2026-12-06", -2000, "b");
+    const par = (it: string, transacao: string) => ({ item: it, transacao });
+    await expect(conciliar([par(i, errado)])).rejects.toThrow(/mudou enquanto/);
+    await expect(conciliar([par(i, certo), par(j, errado)])).rejects.toThrow(/mudou enquanto/);
+    await expect(conciliar([par(i, certo), par(j, certo)])).rejects.toThrow();
+    expect(await saldo()).toMatchObject({ a_conferir: 2 });
+    expect((await conciliar([par(i, certo)])).rows[0].n).toBe(1);
+    expect(await saldo()).toMatchObject({ a_conferir: 1 });
+    await expect(conciliar([par(j, certo)])).rejects.toThrow(/extrato_itens_transacao/);
+  });
+
+  it("conta em aberto vira paga na data do banco; excluir o lançamento devolve o item", async () => {
+    const aberta = await lancar("saida", 2000, "2026-11-20", { status: "aprovado", vencimento: "2026-12-06" });
+    const j = (await um(`select id from public.extrato_itens where chave = 'b'`)).id as string;
+    await conciliar([{ item: j, transacao: aberta }]);
+    expect(await um(`select status, data::text from public.transacoes where id = $1`, [aberta])).toEqual({ status: "pago", data: "2026-12-06" });
+    await como(D, () => db.query(`delete from public.transacoes where id = $1`, [aberta]));
+    expect(await um(`select transacao_id, ignorado from public.extrato_itens where id = $1`, [j])).toEqual({ transacao_id: null, ignorado: false });
+  });
+
+  it("o mesmo item não entra duas vezes e o que veio do banco não muda", async () => {
+    await expect(item("2026-12-05", -2000, "a")).rejects.toThrow(/extrato_itens_chave/);
+    await expect(um(`update public.extrato_itens set valor_centavos = 1 returning id`)).rejects.toThrow(/permission denied/);
+    await expect(um(`update public.extratos set saldo_centavos = 1 returning id`)).rejects.toThrow(/permission denied/);
+  });
+
+  it("visualizador só lê; outra empresa não vê nem liga nada", async () => {
+    const j = (await um(`select id from public.extrato_itens where chave = 'b'`)).id as string;
+    const t = await lancar("saida", 2000, "2026-12-06");
+    expect((await como(C, () => db.query(`select 1 from public.extrato_itens`))).rows).toHaveLength(2);
+    await expect(conciliar([{ item: j, transacao: t }], C)).rejects.toThrow(/mudou enquanto/);
+    expect((await como(C, () => db.query(`delete from public.extratos returning id`))).rows).toHaveLength(0);
+    expect((await como(E, () => db.query(`select 1 from public.extratos`))).rows).toHaveLength(0);
+    expect((await como(E, () => db.query(`select 1 from public.saldos_das_contas('2026-12-20') where conta_id = $1`, [conta]))).rows).toHaveLength(0);
+    await expect(conciliar([{ item: j, transacao: t }], E)).rejects.toThrow(/mudou enquanto/);
+    await expect(
+      um(`insert into public.extratos (conta_id, nome_arquivo, inicio, fim) values ($1, 'x', '2026-12-01', '2026-12-02') returning id`, [conta], E),
+    ).rejects.toThrow(/extratos_conta_fk/);
+    await expect(comoAnon(() => db.query(`select public.conciliar('[]')`))).rejects.toThrow(/permission denied/);
+  });
+});

@@ -99,6 +99,8 @@ const TABELAS = [
   "regras_categorizacao",
   "comentarios",
   "anexos",
+  "extratos",
+  "extrato_itens",
   "pix_recebedor",
 ] as const;
 

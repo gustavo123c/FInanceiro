@@ -4,7 +4,7 @@ import { limparPaginasOffline } from "@/lib/fila-offline";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, EyeOff, Eye, FileText, Keyboard, LogOut, Plus, Search, Settings, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Eye, FileText, Keyboard, Landmark, LogOut, Plus, Search, Settings, Sparkles } from "lucide-react";
 import { sair } from "@/app/acoes";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
@@ -153,6 +153,9 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <span className="flex-1">Atalhos de teclado</span>
             <kbd>?</kbd>
           </button>
+          <Link href="/contas" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+            <Landmark className="text-texto-2 size-4" /> Contas
+          </Link>
           <Link href="/documentos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <FileText className="text-texto-2 size-4" /> Documentos
           </Link>

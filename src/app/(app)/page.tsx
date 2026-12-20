@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, ChevronRight, Inbox, Wallet, type LucideIcon } from "lucide-react";
-import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
+import { AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, ChevronRight, Inbox, Landmark, Wallet, type LucideIcon } from "lucide-react";
+import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, saldosDasContas, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
 import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -75,8 +75,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   const { inicio, fim } = limitesDoMes(mes);
   const inicioHistorico = `${deslocarMes(mes, -3)}-01`;
 
-  const [comCanceladas, semDataTodas, recorrencias, { count: totalGeral }, abertosTodos, { data: metasDb }, { data: catsDb }, rotuloFiltro] = await Promise.all(
-    [
+  const [comCanceladas, semDataTodas, recorrencias, { count: totalGeral }, abertosTodos, { data: metasDb }, { data: catsDb }, rotuloFiltro, contas] =
+    await Promise.all([
       transacoesDoPeriodo(supabase, inicioHistorico, fim),
       transacoesSemData(supabase),
       listarRecorrencias(supabase),
@@ -85,8 +85,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
       supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
       supabase.from("categorias").select("id, nome, cor"),
       rotuloDoRecorte(supabase, recorte),
-    ],
-  );
+      filtrado ? [] : saldosDasContas(supabase).catch(() => []),
+    ]);
   const abertos = abertosTodos.filter((t) => noRecorte(t, recorte));
   const semData = semDataTodas.filter((t) => noRecorte(t, recorte));
   // Lançamento cancelado não entra em nenhum total.
@@ -226,6 +226,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   pagamentos.sort((a, b) => a.data.localeCompare(b.data));
   pagamentos.splice(6);
 
+  // Só aparece depois que a pessoa informa o saldo de alguma conta: antes disso o número não quer dizer nada.
+  const comSaldo = contas.filter((c) => c.saldoInicial.data && (c.tipo === "corrente" || c.tipo === "carteira"));
+
   const segmentos = [
     { rotulo: "Gastos", fracao: comp.gasto, cor: "var(--serie-gasto)" },
     { rotulo: "Investido", fracao: comp.investido, cor: "var(--invest)" },
@@ -362,6 +365,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             </div>
           )}
         </section>
+
+        {comSaldo.length > 0 && (
+          <Link href="/contas" className="card group toque flex items-center gap-3 p-4 max-lg:order-2">
+            <Landmark className="text-texto-2 size-5 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-medium">Saldo nas contas</span>
+              <span className="text-texto-3 block truncate text-[12px]">{comSaldo.map((c) => c.nome).join(", ")}</span>
+            </span>
+            <span className="valor shrink-0 text-[16px] font-semibold">{formatarBRL(comSaldo.reduce((s, c) => s + c.saldo, 0))}</span>
+            <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
+          </Link>
+        )}
 
         {risco && (
           <div role="alert" className="card flex gap-3 p-4 text-[13px] max-lg:order-4">

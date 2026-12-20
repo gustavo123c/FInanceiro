@@ -16,6 +16,7 @@ const TABELAS: Record<string, string> = {
   centros_custo: "Centro de custo",
   empreendimentos: "Empreendimento",
   anexos: "Anexo",
+  extratos: "Extrato",
   recorrencias: "Recorrência",
   metas: "Meta",
   membros: "Membro",

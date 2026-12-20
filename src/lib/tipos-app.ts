@@ -66,6 +66,38 @@ export interface Conta {
   tipo: "corrente" | "cartao" | "carteira" | "investimento";
 }
 
+/** Conta com o saldo calculado pelo banco de dados (só o que foi pago, até hoje). */
+export interface ContaComSaldo extends Conta {
+  saldo: number;
+  movimentos: number;
+  /** Quanto a conta tinha no começo do dia; data null: ainda não informado. */
+  saldoInicial: { centavos: number; data: string | null };
+  /** Último saldo que veio num extrato, e quanto o site calculava naquele dia */
+  banco: { saldo: number; data: string; saldoNoDia: number } | null;
+  /** Itens do extrato ainda sem lançamento */
+  aConferir: number;
+}
+
+export interface ItemExtrato {
+  id: string;
+  data: string;
+  /** com sinal: positivo entrou */
+  valorCentavos: number;
+  descricao: string;
+  ignorado: boolean;
+  transacao: TransacaoVista | null;
+}
+
+export interface Extrato {
+  id: string;
+  nomeArquivo: string;
+  contaBanco: string | null;
+  inicio: string;
+  fim: string;
+  saldo: { centavos: number; data: string } | null;
+  criadoEm: string;
+}
+
 export interface TransacaoVista extends Movimento {
   origem: Origem;
   hora: string | null;

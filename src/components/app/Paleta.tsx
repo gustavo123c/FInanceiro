@@ -10,6 +10,7 @@ import {
   EyeOff,
   FileSpreadsheet,
   Home,
+  Landmark,
   Mic,
   Sparkles,
   List,
@@ -91,6 +92,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
       { id: "inicio", rotulo: "Ir para Início", grupo: "Páginas", Icone: Home, executar: ir("/") },
       { id: "transacoes", rotulo: "Ir para Transações", grupo: "Páginas", Icone: List, executar: ir("/transacoes") },
       { id: "resumo", rotulo: "Ir para Resumo", grupo: "Páginas", Icone: BarChart3, executar: ir("/resumo") },
+      { id: "contas", rotulo: "Ir para Contas", grupo: "Páginas", Icone: Landmark, executar: ir("/contas") },
       { id: "documentos", rotulo: "Ir para Documentos", grupo: "Páginas", Icone: FileText, executar: ir("/documentos") },
       { id: "ajustes", rotulo: "Ir para Ajustes", grupo: "Páginas", Icone: Settings, executar: () => router.push("/ajustes") },
     ];

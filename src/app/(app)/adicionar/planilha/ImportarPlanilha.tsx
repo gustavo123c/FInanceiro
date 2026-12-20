@@ -1,6 +1,7 @@
 "use client";
 
 import { ehOFX, lerOFX } from "@/lib/financas/ofx";
+import { lerTexto } from "@/lib/ler-texto";
 import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Undo2, Upload } from "lucide-react";
@@ -72,14 +73,7 @@ async function lerArquivo(file: File): Promise<Arquivo["abas"]> {
     const abas = await lerExcel(await file.arrayBuffer());
     return abas.map((a) => ({ nome: a.sheet, linhas: a.data as Celula[][] }));
   }
-  // CSV / TXT: tenta UTF-8 e, se tiver caracteres quebrados, Windows-1252 (comum em bancos)
-  const buf = await file.arrayBuffer();
-  let texto: string;
-  try {
-    texto = new TextDecoder("utf-8", { fatal: true }).decode(buf);
-  } catch {
-    texto = new TextDecoder("windows-1252").decode(buf);
-  }
+  const texto = await lerTexto(file);
   if (nome.endsWith(".ofx") || nome.endsWith(".qfx") || ehOFX(texto)) return [{ nome: file.name, linhas: lerOFX(texto) }];
   return [{ nome: file.name, linhas: lerCSV(texto) }];
 }
