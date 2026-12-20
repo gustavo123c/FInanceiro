@@ -614,10 +614,18 @@ describe("saldo por conta e conciliação", () => {
   it("conta em aberto vira paga na data do banco; separar devolve a situação de antes; cancelar solta o item", async () => {
     const aberta = await lancar("saida", 2000, "2026-11-20", { status: "aprovado", vencimento: "2026-12-06" });
     const j = (await um(`select id from public.extrato_itens where chave = 'b'`)).id as string;
+    const estado = () => um(`select status, data::text, conferido from public.transacoes where id = $1`, [aberta]);
+    const separar = () => um(`update public.extrato_itens set transacao_id = null where id = $1 returning id`, [j]);
     await conciliar([{ item: j, transacao: aberta }]);
-    expect(await um(`select status, data::text from public.transacoes where id = $1`, [aberta])).toEqual({ status: "pago", data: "2026-12-06" });
-    await um(`update public.extrato_itens set transacao_id = null where id = $1 returning id`, [j]);
-    expect(await um(`select status, data::text from public.transacoes where id = $1`, [aberta])).toEqual({ status: "aprovado", data: "2026-11-20" });
+    expect(await estado()).toEqual({ status: "pago", data: "2026-12-06", conferido: true });
+    await separar();
+    expect(await estado()).toEqual({ status: "aprovado", data: "2026-11-20", conferido: false });
+    // Já pago e já conferido à mão: separar não desmarca o que a pessoa conferiu.
+    await um(`update public.transacoes set status = 'pago', data = '2026-12-06', conferido = true where id = $1 returning id`, [aberta]);
+    await conciliar([{ item: j, transacao: aberta }]);
+    await separar();
+    expect(await estado()).toEqual({ status: "pago", data: "2026-12-06", conferido: true });
+    await um(`update public.transacoes set status = 'aprovado', data = '2026-11-20', conferido = false where id = $1 returning id`, [aberta]);
     await conciliar([{ item: j, transacao: aberta }]);
     await um(`update public.transacoes set status = 'cancelado' where id = $1 returning id`, [aberta]);
     expect(await um(`select status, status_antes from public.transacoes where id = $1`, [aberta])).toEqual({ status: "cancelado", status_antes: "pago" });

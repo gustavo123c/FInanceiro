@@ -14,7 +14,7 @@ export function GraficoFluxo({ faixas, hoje }: { faixas: FaixaFluxo[]; hoje: str
   const [ref, largura, medido] = useLargura<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const comSaldo = faixas.some((f) => f.saldo !== null);
-  const m = { t: 22, r: 8, b: 24, l: 60 };
+  const m = { t: 22, r: 8, b: 24, l: 70 };
   const hSaldo = comSaldo ? 104 : 0;
   const topoBarras = m.t + (comSaldo ? hSaldo + 34 : 0);
   const hBarras = 150;

@@ -87,7 +87,7 @@ export function PendenciasDaConta({ conta, pendentes, candidatos, negados }: Pic
           href={`/contas/${conta.id}`}
           className="text-marca border-borda flex min-h-11 items-center justify-center border-t px-4 text-center text-[13px] font-medium"
         >
-          {soltos.length > 0 ? `Lançar o que falta em ${conta.nome}` : "Ver todas as sugestões"}
+          {pares.length > MOSTRAR ? `Ver as ${pares.length} sugestões e o resto em ${conta.nome}` : `Lançar o que falta em ${conta.nome}`}
         </Link>
       )}
     </section>

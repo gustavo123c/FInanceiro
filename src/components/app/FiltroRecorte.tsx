@@ -46,7 +46,11 @@ export function FiltroRecorte({ className = "", campos = CAMPOS_RECORTE }: { cla
   if (!visiveis.length && !ativo) return null;
 
   return (
-    <div role="group" aria-label="Filtrar por" className={`nao-imprimir trilho flex items-center gap-2 overflow-x-auto ${className}`}>
+    <div
+      role="group"
+      aria-label="Filtrar por"
+      className={`nao-imprimir trilho flex items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible ${className}`}
+    >
       {visiveis.map((f) => (
         <select
           key={f.campo}
@@ -56,7 +60,9 @@ export function FiltroRecorte({ className = "", campos = CAMPOS_RECORTE }: { cla
           value={recorte[f.campo] ?? ""}
           onChange={(e) => mudar(f.campo, e.target.value)}
         >
-          <option value="">{f.rotulo}: todos</option>
+          <option value="">
+            {f.rotulo}: {f.campo === "conta" || f.campo === "categoria" ? "todas" : "todos"}
+          </option>
           {f.opcoes.map((o) => (
             <option key={o.id} value={o.id}>
               {o.nome}

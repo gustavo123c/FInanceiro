@@ -20,9 +20,12 @@ const previsto = (p: Par) => (p.previsto ? `Mais ${formatarBRL(p.previsto)} prev
 function Indicador({ rotulo, valor, detalhe, tom = "" }: { rotulo: string; valor: string; detalhe: string; tom?: string }) {
   return (
     <div className="card min-w-0 p-3.5 md:p-4">
-      <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-      <p className={`valor mt-1 text-[17px] leading-tight font-semibold break-words md:text-[22px] ${tom}`}>{valor}</p>
-      <p className="text-texto-3 mt-1 text-[12px]">{detalhe}</p>
+      {/* O número encolhe com o cartão: um saldo de milhões não pode vazar. */}
+      <div className="@container">
+        <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
+        <p className={`valor mt-1 text-[clamp(13px,10cqi,24px)] leading-tight font-semibold ${tom}`}>{valor}</p>
+        <p className="text-texto-3 mt-1 text-[12px]">{detalhe}</p>
+      </div>
     </div>
   );
 }
@@ -145,7 +148,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       </div>
       <Filtros rota="/painel" lido={lido} />
 
-      <section aria-label="Números do período" className="grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-4">
+      <section aria-label="Números do período" className="grid grid-cols-2 gap-2.5 md:gap-3 xl:grid-cols-4">
         <Indicador
           rotulo="Saldo em caixa hoje"
           valor={d.saldoHoje === null ? "—" : formatarBRL(d.saldoHoje)}

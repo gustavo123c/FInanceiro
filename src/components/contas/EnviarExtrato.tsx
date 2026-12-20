@@ -230,9 +230,10 @@ export function EnviarExtrato({
                       ["Saiu", formatarBRL(-saiu)],
                       ["Saldo no banco", lido.saldo ? formatarBRL(lido.saldo.centavos) : "Não informado"],
                     ].map(([r, v]) => (
-                      <div key={r}>
+                      <div key={r} className="min-w-0">
                         <dt className="text-texto-3 text-[12px]">{r}</dt>
-                        <dd className="valor text-[13.5px] font-medium">{v}</dd>
+                        {/* O período tem duas datas: quebra no "a" em vez de invadir a coluna do lado. */}
+                        <dd className="valor text-[13.5px] font-medium whitespace-normal">{v}</dd>
                       </div>
                     ))}
                   </dl>

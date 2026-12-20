@@ -102,11 +102,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
         ))}
       </nav>
 
-      <section aria-label="Resumo" className="grid grid-cols-3 gap-2.5 md:gap-3">
+      <section aria-label="Resumo" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-3">
         {cartoes.map(([rotulo, ts, cor]) => (
-          <div key={rotulo} className="card p-3 md:p-4">
+          <div key={rotulo} className="card min-w-0 p-3 last:col-span-2 sm:last:col-span-1 md:p-4">
             <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-            <p className={`valor mt-1 text-[15px] font-semibold break-words md:text-[20px] ${cor}`}>{formatarBRL(total(ts))}</p>
+            <p className={`valor mt-1 text-[15px] font-semibold md:text-[20px] ${cor}`}>{formatarBRL(total(ts))}</p>
             <p className="text-texto-3 text-[12px]">
               {ts.length} {ts.length === 1 ? "conta" : "contas"}
             </p>

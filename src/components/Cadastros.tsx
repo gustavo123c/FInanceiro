@@ -111,13 +111,13 @@ export function SecaoTitulares({ titulares }: { titulares: TitularCadastro[] }) 
       ) : (
         <ul className="divide-borda border-borda divide-y rounded-lg border">
           {titulares.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
+            <li key={t.id} className="flex flex-wrap items-center gap-x-3 px-3 py-2.5">
               {t.tipo === "pj" ? (
                 <Building2 className="text-texto-3 size-5 shrink-0" aria-hidden />
               ) : (
                 <UserRound className="text-texto-3 size-5 shrink-0" aria-hidden />
               )}
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 basis-48">
                 <span className={`block truncate text-[14px] font-medium ${t.arquivado ? "text-texto-3" : ""}`}>{t.nome}</span>
                 <span className="text-texto-3 block text-[12.5px]">
                   {[t.tipo === "pj" ? "Empresa" : "Pessoa física", documentoOculto(t.documento), t.contas.length ? t.contas.join(", ") : "Nenhuma conta ligada"]
@@ -251,8 +251,8 @@ export function SecaoClientesFornecedores({ pessoas }: { pessoas: PessoaCadastro
       ) : (
         <ul className="divide-borda border-borda divide-y rounded-lg border">
           {lista.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-              <span className="min-w-0 flex-1">
+            <li key={p.id} className="flex flex-wrap items-center gap-x-3 px-3 py-2.5">
+              <span className="min-w-0 flex-1 basis-48">
                 <span className="block truncate text-[14px] font-medium">{p.nome}</span>
                 <span className="text-texto-3 block text-[12.5px] break-words">
                   {[TIPO_PESSOA[p.tipo], documentoOculto(p.documento), p.email, p.telefone].filter(Boolean).join(" · ")}
