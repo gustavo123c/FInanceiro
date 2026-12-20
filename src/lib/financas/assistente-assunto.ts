@@ -62,6 +62,12 @@ export function assunto(p: string, movs: Movimento[]): Assunto | null {
       if (!candidatos.has(c)) candidatos.set(c, { nome: m.pessoa, filtro: (x) => !!x.pessoa && normalizar(x.pessoa) === c });
     }
   }
+  for (const campo of ["empreendimento", "centroCusto"] as const)
+    for (const m of movs) {
+      const nome = m[campo];
+      const c = nome ? normalizar(nome) : "";
+      if (nome && !candidatos.has(c)) candidatos.set(c, { nome, filtro: (x) => !!x[campo] && normalizar(x[campo]) === c });
+    }
   const fortes = new Set(candidatos.keys());
   for (const m of movs) {
     for (const original of m.descricao.split(/\s+/)) {

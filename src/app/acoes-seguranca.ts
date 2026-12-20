@@ -92,6 +92,7 @@ const TABELAS = [
   "categorias",
   "pessoas",
   "centros_custo",
+  "empreendimentos",
   "transacoes",
   "recorrencias",
   "metas",

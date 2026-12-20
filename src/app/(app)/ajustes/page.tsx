@@ -8,7 +8,7 @@ import { deslocarMes, limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/fina
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoAparencia, SecaoCartao, SecaoConta, SecaoDados, SecaoPerigo } from "@/components/ajustes/Gerais";
 import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes/Listas";
-import { SecaoCentrosCusto, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
+import { SecaoAgrupador, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
 import { SecaoPix } from "@/components/ajustes/Pix";
 import { SecaoNotificacoes } from "@/components/ajustes/Notificacoes";
 import { SecaoSeguranca } from "@/components/ajustes/Seguranca";
@@ -19,6 +19,7 @@ export const metadata: Metadata = { title: "Ajustes" };
 const SECOES = [
   ["empresa", "Empresa"],
   ["equipe", "Equipe e permissões"],
+  ["empreendimentos", "Empreendimentos"],
   ["centros", "Centros de custo"],
   ["conta", "Minha conta"],
   ["seguranca", "Segurança"],
@@ -113,7 +114,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
         <h1 className="titulo-pagina lg:hidden">Ajustes</h1>
         <SecaoEmpresa />
         <SecaoEquipe />
-        <SecaoCentrosCusto />
+        <SecaoAgrupador tabela="empreendimentos" />
+        <SecaoAgrupador tabela="centros_custo" />
         <SecaoConta />
         <SecaoSeguranca duasEtapas={duasEtapas} />
         <SecaoPix />

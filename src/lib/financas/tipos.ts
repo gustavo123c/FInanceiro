@@ -18,4 +18,7 @@ export interface Movimento {
   /** Entrada que devolve parte de um gasto (abate o gasto em vez de ser renda). */
   reembolsoDeId?: string | null;
   contaId?: string | null;
+  /** Nomes do empreendimento (obra, imóvel) e do centro de custo. */
+  empreendimento?: string | null;
+  centroCusto?: string | null;
 }

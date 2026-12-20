@@ -52,7 +52,7 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
         }}
         aria-expanded={aberto}
         aria-haspopup="dialog"
-        className={`hover:bg-superficie-2 alvo-44 h-9 rounded-lg px-2 text-[14px] font-semibold whitespace-nowrap ${compacto ? "min-w-0" : "md:min-w-[132px]"}`}
+        className={`hover:bg-superficie-2 alvo-44 h-9 rounded-lg px-2 text-[14px] font-semibold whitespace-nowrap max-[399px]:px-0 ${compacto ? "min-w-0" : "md:min-w-[132px]"}`}
         aria-label={`Escolher mês: ${rotuloMes(mes)}`}
       >
         {/* Em telas estreitas o mês encurta ("Dez 2026") para o topo caber sem rolagem lateral. */}
@@ -180,7 +180,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
 
   return (
     <header className="nao-imprimir border-borda vidro-barra linha-brilho sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] lg:hidden">
-      <div className="container-app flex h-16 items-center gap-1 md:gap-4">
+      <div className="container-app flex h-16 items-center gap-1 max-[399px]:gap-0 md:gap-4">
         <Link href={link("/")} className="alvo-44 flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
           <span className="logo-marca size-8 rounded-lg">
             <SimboloSaldo className="size-[18px]" />

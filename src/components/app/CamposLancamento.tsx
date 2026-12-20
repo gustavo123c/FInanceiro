@@ -25,6 +25,7 @@ export interface EstadoLancamento {
   responsavelId: string | null;
   vencimento: string | null;
   centroCustoId: string | null;
+  empreendimentoId: string | null;
 }
 
 export const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
@@ -51,6 +52,7 @@ export function estadoVazio(dados: DadosApp, tipo: TipoMovimento, hoje: string):
     responsavelId: null,
     vencimento: null,
     centroCustoId: null,
+    empreendimentoId: null,
   };
 }
 
@@ -71,6 +73,7 @@ export function estadoDe(t: TransacaoVista): EstadoLancamento {
     responsavelId: t.responsavelId,
     vencimento: t.vencimento,
     centroCustoId: t.centroCustoId,
+    empreendimentoId: t.empreendimentoId,
   };
 }
 
@@ -92,6 +95,7 @@ export function paraEnvio(e: EstadoLancamento, dados: DadosApp): DadosLancamento
     responsavelId: e.responsavelId,
     vencimento: e.vencimento,
     centroCustoId: e.centroCustoId,
+    empreendimentoId: e.empreendimentoId,
   };
 }
 

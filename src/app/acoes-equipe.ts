@@ -57,7 +57,13 @@ function erroBanco(error: { code?: string; message?: string } | null, duplicado 
 // ---------------------------------------------------------------- fluxo dos lançamentos
 export async function atualizarFluxo(
   ids: string[],
-  mudanca: { status?: StatusLancamento; prioridade?: Prioridade; responsavelId?: string | null },
+  mudanca: {
+    status?: StatusLancamento;
+    prioridade?: Prioridade;
+    responsavelId?: string | null;
+    centroCustoId?: string | null;
+    empreendimentoId?: string | null;
+  },
 ): Promise<R<{ alterados: number }>> {
   return executar(async (u) => {
     await exigirPapel(u, ["admin", "editor"]);
@@ -66,10 +72,12 @@ export async function atualizarFluxo(
       ...(mudanca.status !== undefined && { status: status.parse(mudanca.status) }),
       ...(mudanca.prioridade !== undefined && { prioridade: prioridade.parse(mudanca.prioridade) }),
       ...(mudanca.responsavelId !== undefined && { responsavel_id: mudanca.responsavelId === null ? null : uuid.parse(mudanca.responsavelId) }),
+      ...(mudanca.centroCustoId !== undefined && { centro_custo_id: uuid.nullable().parse(mudanca.centroCustoId) }),
+      ...(mudanca.empreendimentoId !== undefined && { empreendimento_id: uuid.nullable().parse(mudanca.empreendimentoId) }),
     };
     if (!Object.keys(dados).length) return { ok: true, alterados: 0 };
     const { data, error } = await u.supabase.from("transacoes").update(dados).in("id", lista).select("id");
-    if (error?.code === "23503") throw new Error("Essa pessoa não faz parte da empresa.");
+    if (error?.code === "23503") throw new Error("Essa opção não existe mais na empresa. Atualize a página.");
     erroBanco(error);
     return { ok: true, alterados: data?.length ?? 0 };
   });
@@ -281,23 +289,29 @@ export async function removerMembro(usuarioId: string): Promise<R> {
   });
 }
 
-// ---------------------------------------------------------------- centros de custo
-export async function salvarCentroCusto(e: { id?: string; nome: string; codigo: string }): Promise<R> {
+// ---------------------------------------------------------------- centros de custo e empreendimentos
+const tabelaAgrupador = z.enum(["centros_custo", "empreendimentos"]);
+export type TabelaAgrupador = z.infer<typeof tabelaAgrupador>;
+
+export async function salvarAgrupador(tabela: TabelaAgrupador, e: { id?: string; nome: string; codigo: string }): Promise<R> {
   return executar(async (u) => {
     await exigirPapel(u, ["admin", "editor"]);
+    const t = tabelaAgrupador.parse(tabela);
     const dados = { nome: z.string().trim().min(1, "Digite o nome").max(60).parse(e.nome), codigo: z.string().trim().max(20).parse(e.codigo) || null };
-    const { error } = e.id
-      ? await u.supabase.from("centros_custo").update(dados).eq("id", uuid.parse(e.id))
-      : await u.supabase.from("centros_custo").insert(dados);
-    erroBanco(error, "Já existe um centro de custo com esse nome.");
+    const { error } = e.id ? await u.supabase.from(t).update(dados).eq("id", uuid.parse(e.id)) : await u.supabase.from(t).insert(dados);
+    erroBanco(error, `Já existe um ${t === "empreendimentos" ? "empreendimento" : "centro de custo"} com esse nome (veja também os arquivados).`);
     return { ok: true };
   });
 }
 
-export async function arquivarCentroCusto(id: string): Promise<R> {
+/** Arquivado some das escolhas novas, mas continua nos lançamentos e relatórios antigos. */
+export async function arquivarAgrupador(tabela: TabelaAgrupador, id: string, arquivado: boolean): Promise<R> {
   return executar(async (u) => {
     await exigirPapel(u, ["admin", "editor"]);
-    const { error } = await u.supabase.from("centros_custo").update({ arquivado: true }).eq("id", uuid.parse(id));
+    const { error } = await u.supabase
+      .from(tabelaAgrupador.parse(tabela))
+      .update({ arquivado: z.boolean().parse(arquivado) })
+      .eq("id", uuid.parse(id));
     erroBanco(error);
     return { ok: true };
   });

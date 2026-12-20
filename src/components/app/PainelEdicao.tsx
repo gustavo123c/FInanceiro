@@ -8,7 +8,7 @@ import { hojeISO } from "@/lib/financas/datas";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { AbasTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
-import { Atividade, CamposFluxo } from "./Fluxo";
+import { Atividade, CamposAgrupadores, CamposFluxo } from "./Fluxo";
 import { SeloStatus } from "@/components/ui/Equipe";
 
 const ORIGEM: Record<string, string> = {
@@ -125,7 +125,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
                   abrirRacha(t);
                 }}
               >
-                <Split className="size-[18px]" aria-hidden /> Rachar
+                <Split className="size-[18px]" aria-hidden /> <span className="max-[399px]:sr-only">Rachar</span>
               </button>
             )}
             <div className="flex-1" />
@@ -187,6 +187,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => setEstado({ ...estado, valorCentavos })} />
             <CamposFluxo estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
             <CamposLancamento estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} hoje={hojeISO()} comNota />
+            <CamposAgrupadores estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
           </fieldset>
           {!podeEditar && <p className="text-texto-3 text-[12px]">Seu acesso é de visualização. Use a aba Atividade para comentar.</p>}
           {erro && (

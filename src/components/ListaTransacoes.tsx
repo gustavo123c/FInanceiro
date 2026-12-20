@@ -191,6 +191,8 @@ function Linha({
   const meta = [
     t.tipo === "saida" ? (t.categoria ?? "Sem categoria") : t.tipo === "entrada" ? "Entrada" : t.tipo === "investimento" ? "Investimento" : "Transferência",
     t.pessoa,
+    t.empreendimento,
+    t.centroCusto,
     t.hora,
     t.contaNome,
   ].filter(Boolean);

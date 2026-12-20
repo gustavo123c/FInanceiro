@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import Link from "next/link";
-import { CheckCheck, CircleDot, Download, Inbox, Search, SearchX, Tag, Trash2, UserRound, X } from "lucide-react";
-import type { Prioridade, StatusLancamento } from "@/lib/tipos-app";
-import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS } from "@/lib/atividade";
+import { Building2, CheckCheck, CircleDot, Download, Inbox, Layers, Search, SearchX, Tag, Trash2, UserRound, X } from "lucide-react";
+import type { Agrupador, Prioridade, StatusLancamento } from "@/lib/tipos-app";
+import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS, nomeAgrupador } from "@/lib/atividade";
+import { NENHUM, type Recorte } from "@/lib/financas/recorte";
 import { atualizarFluxo } from "@/app/acoes-equipe";
 import { useMes } from "@/components/app/navegacao";
 import type { TransacaoVista } from "@/lib/tipos-app";
@@ -56,7 +57,7 @@ export function TelaTransacoes({
   modo: ModoCartao;
   rotuloMes: string;
   mes: string;
-  inicial: { q?: string; categoria?: string; pessoa?: string; focar?: boolean };
+  inicial: { q?: string; categoria?: string; pessoa?: string; focar?: boolean; recorte: Recorte };
 }) {
   const { dados, toast, excluir, podeEditar } = useApp();
   const { link } = useMes();
@@ -74,7 +75,10 @@ export function TelaTransacoes({
   const [tipos, setTipos] = useState(new Set<TipoMovimento>());
   const [cats, setCats] = useState(new Set<string>(inicial.categoria ? [inicial.categoria] : []));
   const [pessoas, setPessoas] = useState(new Set<string>(inicial.pessoa ? [inicial.pessoa] : []));
-  const [contas, setContas] = useState(new Set<string>());
+  const conjunto = (v: string | null) => new Set<string>(v ? [v] : []);
+  const [contas, setContas] = useState(() => conjunto(inicial.recorte.conta));
+  const [empreendimentos, setEmpreendimentos] = useState(() => conjunto(inicial.recorte.empreendimento));
+  const [centros, setCentros] = useState(() => conjunto(inicial.recorte.centro));
   const [vmin, setVmin] = useState<number | null>(null);
   const [vmax, setVmax] = useState<number | null>(null);
   const [limite, setLimite] = useState(PAGINA);
@@ -119,13 +123,20 @@ export function TelaTransacoes({
   ];
   const opcoesConta = useMemo(() => dados.contas.map((c) => ({ valor: c.id, rotulo: c.nome })), [dados.contas]);
 
+  const opcoesAgrupador = (l: Agrupador[], vazio: string) =>
+    l.length ? [...l.map((x) => ({ valor: x.id, rotulo: nomeAgrupador(x) })), { valor: NENHUM, rotulo: vazio }] : [];
+  const opcoesEmpreendimento = opcoesAgrupador(dados.empreendimentos, "Sem empreendimento");
+  const opcoesCentro = opcoesAgrupador(dados.centrosCusto, "Sem centro de custo");
+  // Nas ações em massa não dá para escolher um arquivado.
+  const ativos = (l: Agrupador[]) => new Set([NENHUM, ...l.filter((x) => !x.arquivado).map((x) => x.id)]);
+
   const termo = normalizar(q);
   const filtradas = useMemo(
     () =>
       transacoes.filter((t) => {
         if (termo) {
           const alvo = normalizar(
-            `${t.descricao} ${t.categoria ?? ""} ${t.pessoa ?? ""} ${t.observacao ?? ""} ${(t.valorCentavos / 100).toFixed(2).replace(".", ",")}`,
+            `${t.descricao} ${t.categoria ?? ""} ${t.pessoa ?? ""} ${t.empreendimento ?? ""} ${t.centroCusto ?? ""} ${t.observacao ?? ""} ${(t.valorCentavos / 100).toFixed(2).replace(".", ",")}`,
           );
           if (!termo.split(" ").every((p) => alvo.includes(p))) return false;
         }
@@ -133,6 +144,8 @@ export function TelaTransacoes({
         if (cats.size && (t.tipo !== "saida" || !cats.has(t.categoria ?? "Sem categoria"))) return false;
         if (pessoas.size && (!t.pessoa || !pessoas.has(t.pessoa))) return false;
         if (contas.size && (!t.contaId || !contas.has(t.contaId))) return false;
+        if (empreendimentos.size && !empreendimentos.has(t.empreendimentoId ?? NENHUM)) return false;
+        if (centros.size && !centros.has(t.centroCustoId ?? NENHUM)) return false;
         if (vmin !== null && t.valorCentavos < vmin) return false;
         if (vmax !== null && t.valorCentavos > vmax) return false;
         if (status.size && !status.has(t.status)) return false;
@@ -140,7 +153,7 @@ export function TelaTransacoes({
         if (responsaveis.size && !responsaveis.has(t.responsavelId ?? "ninguem")) return false;
         return true;
       }),
-    [transacoes, termo, tipos, cats, pessoas, contas, vmin, vmax, status, prioridades, responsaveis],
+    [transacoes, termo, tipos, cats, pessoas, contas, empreendimentos, centros, vmin, vmax, status, prioridades, responsaveis],
   );
 
   const totais = useMemo(() => {
@@ -154,7 +167,10 @@ export function TelaTransacoes({
   }, [filtradas, modo]);
 
   const temFiltro =
-    !!termo || tipos.size + cats.size + pessoas.size + contas.size + status.size + prioridades.size + responsaveis.size > 0 || vmin !== null || vmax !== null;
+    !!termo ||
+    tipos.size + cats.size + pessoas.size + contas.size + empreendimentos.size + centros.size + status.size + prioridades.size + responsaveis.size > 0 ||
+    vmin !== null ||
+    vmax !== null;
   function limpar() {
     setStatus(new Set());
     setPrioridades(new Set());
@@ -164,6 +180,8 @@ export function TelaTransacoes({
     setCats(new Set());
     setPessoas(new Set());
     setContas(new Set());
+    setEmpreendimentos(new Set());
+    setCentros(new Set());
     setVmin(null);
     setVmax(null);
   }
@@ -263,6 +281,10 @@ export function TelaTransacoes({
         </div>
         <div className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           <FiltroOpcoes rotulo="Status" opcoes={opcoesStatus} marcados={status} onMudar={setStatus} />
+          {opcoesEmpreendimento.length > 0 && (
+            <FiltroOpcoes rotulo="Empreendimento" opcoes={opcoesEmpreendimento} marcados={empreendimentos} onMudar={setEmpreendimentos} />
+          )}
+          {opcoesCentro.length > 0 && <FiltroOpcoes rotulo="Centro de custo" opcoes={opcoesCentro} marcados={centros} onMudar={setCentros} />}
           {dados.equipe.length > 1 && <FiltroOpcoes rotulo="Responsável" opcoes={opcoesResponsavel} marcados={responsaveis} onMudar={setResponsaveis} />}
           <FiltroOpcoes rotulo="Prioridade" opcoes={opcoesPrioridade} marcados={prioridades} onMudar={setPrioridades} />
           <FiltroOpcoes rotulo="Tipo" opcoes={TIPOS} marcados={tipos} onMudar={setTipos} />
@@ -359,9 +381,9 @@ export function TelaTransacoes({
           <div
             role="toolbar"
             aria-label="Ações em massa"
-            className="bg-superficie flex w-full max-w-3xl items-center gap-0.5 overflow-x-auto rounded-xl p-1.5 pl-4 shadow-[var(--sombra-flutuante)]"
+            className="bg-superficie flex w-full max-w-5xl items-center gap-0.5 overflow-x-auto rounded-xl p-1.5 pl-3 shadow-[var(--sombra-flutuante)]"
           >
-            <span className="tabular flex-1 text-[14px] font-medium">
+            <span className="tabular flex-1 pr-2 text-[14px] font-medium whitespace-nowrap">
               {sel.size} {sel.size === 1 ? "selecionada" : "selecionadas"}
             </span>
             {podeEditar && (
@@ -390,6 +412,32 @@ export function TelaTransacoes({
                   esconderNoCelular
                   onEscolher={(v) => mudarFluxo({ prioridade: v as Prioridade }, `Prioridade: ${PRIORIDADE[v as Prioridade].rotulo}`)}
                 />
+                {opcoesEmpreendimento.length > 0 && (
+                  <SeletorMassa
+                    rotulo="Empreendimento"
+                    Icone={Building2}
+                    opcoes={opcoesEmpreendimento.filter((o) => ativos(dados.empreendimentos).has(o.valor))}
+                    onEscolher={(v) =>
+                      mudarFluxo(
+                        { empreendimentoId: v === NENHUM ? null : v },
+                        v === NENHUM ? "Empreendimento removido" : (dados.empreendimentos.find((x) => x.id === v)?.nome ?? "Empreendimento"),
+                      )
+                    }
+                  />
+                )}
+                {opcoesCentro.length > 0 && (
+                  <SeletorMassa
+                    rotulo="Centro de custo"
+                    Icone={Layers}
+                    opcoes={opcoesCentro.filter((o) => ativos(dados.centrosCusto).has(o.valor))}
+                    onEscolher={(v) =>
+                      mudarFluxo(
+                        { centroCustoId: v === NENHUM ? null : v },
+                        v === NENHUM ? "Centro de custo removido" : (dados.centrosCusto.find((x) => x.id === v)?.nome ?? "Centro de custo"),
+                      )
+                    }
+                  />
+                )}
               </>
             )}
             {podeEditar && (
@@ -477,9 +525,9 @@ function SeletorMassa({
   esconderNoCelular?: boolean;
 }) {
   return (
-    <label className={`relative shrink-0 ${esconderNoCelular ? "hidden md:block" : ""}`}>
+    <label title={rotulo} className={`relative shrink-0 ${esconderNoCelular ? "hidden md:block" : ""}`}>
       <span className="btn btn-fantasma btn-sm pointer-events-none">
-        <Icone className="size-4" aria-hidden /> <span className="hidden sm:inline">{rotulo}</span>
+        <Icone className="size-4" aria-hidden /> <span className="hidden lg:inline">{rotulo}</span>
       </span>
       <select
         aria-label={`Mudar ${rotulo.toLowerCase()} das selecionadas`}

@@ -3,6 +3,7 @@ import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import { exigirUsuario, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { hojeISO } from "@/lib/financas/datas";
+import { lerRecorte, paramsDoRecorte } from "@/lib/financas/recorte";
 import { limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo";
 import { TelaTransacoes, type Fila } from "@/components/transacoes/TelaTransacoes";
 
@@ -24,14 +25,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/transacoes
 
   return (
     <TelaTransacoes
-      key={`${fila}|${mes}|${texto(sp.q) ?? ""}|${texto(sp.categoria) ?? ""}|${texto(sp.pessoa) ?? ""}`}
+      key={`${fila}|${mes}|${texto(sp.q) ?? ""}|${texto(sp.categoria) ?? ""}|${texto(sp.pessoa) ?? ""}|${paramsDoRecorte(lerRecorte(sp))}`}
       fila={fila}
       transacoes={[...semData, ...doMes]}
       hoje={hoje}
       modo={perfil.modo_cartao}
       mes={mes}
       rotuloMes={rotuloMes(mes)}
-      inicial={{ q: texto(sp.q), categoria: texto(sp.categoria), pessoa: texto(sp.pessoa), focar: sp.buscar === "1" }}
+      inicial={{ q: texto(sp.q), categoria: texto(sp.categoria), pessoa: texto(sp.pessoa), focar: sp.buscar === "1", recorte: lerRecorte(sp) }}
     />
   );
 }

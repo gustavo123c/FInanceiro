@@ -3,7 +3,7 @@ import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, ChevronRight, Inbox, Wallet, type LucideIcon } from "lucide-react";
-import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
+import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
 import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -14,6 +14,9 @@ import { SaldoVivo } from "@/components/inicio/SaldoVivo";
 import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
+import { FiltroRecorte } from "@/components/app/FiltroRecorte";
+import { ResultadoPorGrupo } from "@/components/ResultadoPorGrupo";
+import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/financas/recorte";
 import { projetarMes } from "@/lib/financas/projecao";
 import { compararCategorias, rotuloComparacao } from "@/lib/financas/comparativo";
 import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
@@ -44,7 +47,7 @@ function Indicador({
   className?: string;
 }) {
   return (
-    <Link href={href} className={`card group toque block overflow-hidden p-4 ${className}`} style={{ "--cor": cor } as React.CSSProperties}>
+    <Link href={href} className={`card group toque relative block overflow-hidden p-4 ${className}`} style={{ "--cor": cor } as React.CSSProperties}>
       <span className="indicador-brilho" aria-hidden />
       <p className="text-texto-2 flex items-center gap-2 text-[12.5px] font-medium">
         <span className="indicador-icone grid size-7 shrink-0 place-items-center rounded-lg">
@@ -64,32 +67,41 @@ const pct = (f: number) => `${Math.round(f * 100)}%`;
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const { supabase, perfil, id, empresa, papel } = await exigirUsuario();
   const hoje = hojeISO();
-  const mes = mesSelecionado((await searchParams).mes, hoje);
+  const sp = await searchParams;
+  const mes = mesSelecionado(sp.mes, hoje);
+  const recorte = lerRecorte(sp);
+  const filtrado = recorteAtivo(recorte);
   const modo = perfil.modo_cartao;
   const { inicio, fim } = limitesDoMes(mes);
   const inicioHistorico = `${deslocarMes(mes, -3)}-01`;
 
-  const [comCanceladas, semData, recorrencias, { count: totalGeral }, abertos, { data: metasDb }, { data: catsDb }] = await Promise.all([
-    transacoesDoPeriodo(supabase, inicioHistorico, fim),
-    transacoesSemData(supabase),
-    listarRecorrencias(supabase),
-    supabase.from("transacoes").select("id", { count: "exact", head: true }),
-    transacoesDaFila(supabase, "abertos", id),
-    supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
-    supabase.from("categorias").select("id, nome, cor"),
-  ]);
+  const [comCanceladas, semDataTodas, recorrencias, { count: totalGeral }, abertosTodos, { data: metasDb }, { data: catsDb }, rotuloFiltro] = await Promise.all(
+    [
+      transacoesDoPeriodo(supabase, inicioHistorico, fim),
+      transacoesSemData(supabase),
+      listarRecorrencias(supabase),
+      supabase.from("transacoes").select("id", { count: "exact", head: true }),
+      transacoesDaFila(supabase, "abertos", id),
+      supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
+      supabase.from("categorias").select("id, nome, cor"),
+      rotuloDoRecorte(supabase, recorte),
+    ],
+  );
+  const abertos = abertosTodos.filter((t) => noRecorte(t, recorte));
+  const semData = semDataTodas.filter((t) => noRecorte(t, recorte));
   // Lançamento cancelado não entra em nenhum total.
-  const todas = comCanceladas.filter((t) => t.status !== "cancelado");
+  const todas = comCanceladas.filter((t) => t.status !== "cancelado" && noRecorte(t, recorte));
   const aPagar = abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento");
   const aReceber = abertos.filter((t) => t.tipo === "entrada");
   const soma = (l: TransacaoVista[]) => l.reduce((acc, t) => acc + t.valorCentavos, 0);
   const vencidos = abertos.filter((t) => t.vencimento && t.vencimento < hoje).length;
   const aguardando = abertos.filter((t) => t.status === "pendente" || t.status === "em_revisao").length;
-  const filaHref = (f: string) => `/transacoes?fila=${f}`;
+  const paramRecorte = paramsDoRecorte(recorte);
+  const filaHref = (f: string) => `/transacoes?fila=${f}${paramRecorte && `&${paramRecorte}`}`;
   const doPeriodo = (i: string, f: string) => filtrarPeriodo(todas, i, f) as TransacaoVista[];
 
   const doMes = doPeriodo(inicio, fim);
-  if (doMes.length === 0 && semData.length === 0) {
+  if (!filtrado && doMes.length === 0 && semData.length === 0) {
     return (
       <>
         <h1 className="sr-only">Início</h1>
@@ -136,9 +148,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
     diaHoje > 0
       ? saldoAteDia
       : Array.from({ length: diasDaLinha }, (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo);
-  const detetive = diaHoje > 0 ? detetiveDeAssinaturas(todas, recorrencias, hoje) : null;
+  // Recorrências, metas, projeção e assinaturas são da empresa toda: com filtro, ficam de fora.
+  const detetive = diaHoje > 0 && !filtrado ? detetiveDeAssinaturas(todas, recorrencias, hoje) : null;
   const projecao =
-    diaHoje > 0
+    diaHoje > 0 && !filtrado
       ? projetarMes({
           mes,
           hoje,
@@ -165,14 +178,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   const cores = new Map(doMes.filter((t) => t.categoria).map((t) => [t.categoria!, t.categoriaCor ?? "var(--texto-3)"]));
   const paramMes = mes === hoje.slice(0, 7) ? "" : `mes=${mes}`;
   const comMes = (href: string, extra?: string) => {
-    const q = [paramMes, extra].filter(Boolean).join("&");
+    const q = [paramMes, paramRecorte, extra].filter(Boolean).join("&");
     return q ? `${href}?${q}` : href;
   };
 
   // Próximos 30 dias: contas da equipe em aberto + recorrências ativas + vencimento do cartão
   const limite = somarDias(hoje, 30);
   const pagamentos: Pagamento[] = recorrencias
-    .filter((x) => x.ativa && x.proximaData <= limite && x.tipo !== "entrada")
+    .filter((x) => !filtrado && x.ativa && x.proximaData <= limite && x.tipo !== "entrada")
     .slice(0, 5)
     .map((x) => ({
       id: x.id,
@@ -182,7 +195,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
       valorCentavos: x.valorCentavos,
       tipo: "recorrencia",
     }));
-  if (perfil.cartao_dia_vencimento) {
+  if (perfil.cartao_dia_vencimento && !filtrado) {
     const d = perfil.cartao_dia_vencimento;
     const noMes = (m: string) => `${m}-${String(Math.min(d, diasNoMes(m))).padStart(2, "0")}`;
     let alvo = noMes(hoje.slice(0, 7));
@@ -226,6 +239,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           <h1 className="titulo-pagina">Visão geral</h1>
           <p className="text-texto-2 text-[13px]">
             {empresa.nome} · {rotuloMes(mes)}
+            {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -236,6 +250,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             </Link>
           )}
         </div>
+        <FiltroRecorte className="-mx-4 w-[calc(100%+2rem)] px-4 lg:mx-0 lg:w-full lg:px-0" />
       </header>
 
       {/* No celular o saldo já está no cartão principal; os outros indicadores viram um trilho que desliza de lado. */}
@@ -364,17 +379,30 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           <AlertaSemData itens={semData} />
         </div>
 
-        <div className="empty:hidden max-lg:order-4">
-          <MetasDoMes
-            previsao={previsao}
-            projecao={projecao}
-            diaHoje={diaHoje}
-            metas={metas}
-            nomeDoMes={nomeMes(mes).toLowerCase()}
-            podeEditar={papel !== "visualizador"}
-            mes={mes}
+        {!filtrado && (
+          <div className="empty:hidden max-lg:order-4">
+            <MetasDoMes
+              previsao={previsao}
+              projecao={projecao}
+              diaHoje={diaHoje}
+              metas={metas}
+              nomeDoMes={nomeMes(mes).toLowerCase()}
+              podeEditar={papel !== "visualizador"}
+              mes={mes}
+            />
+          </div>
+        )}
+
+        {!recorte.empreendimento && (
+          <ResultadoPorGrupo
+            por="empreendimento"
+            movs={doMes}
+            modo={modo}
+            limite={5}
+            link={(id) => comMes("/", `empreendimento=${id}`)}
+            className="max-lg:order-4"
           />
-        </div>
+        )}
 
         {detetive && (detetive.aumentos.length > 0 || detetive.parecidas.length > 0) && (
           <section className="card p-4 max-lg:order-4" aria-label="Avisos sobre assinaturas">
@@ -491,9 +519,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           </section>
         )}
 
-        <div className="empty:hidden max-lg:order-6">
-          <ProximosPagamentos itens={pagamentos} />
-        </div>
+        <div className="empty:hidden max-lg:order-6">{(!filtrado || pagamentos.length > 0) && <ProximosPagamentos itens={pagamentos} />}</div>
       </div>
 
       {/* Últimos lançamentos */}
@@ -507,7 +533,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         {doMes.length ? (
           <ListaTransacoes transacoes={doMes.slice(0, 10)} hoje={hoje} modo={modo} />
         ) : (
-          <p className="text-texto-2 px-3 text-[14px]">Nenhum lançamento com data em {nomeMes(mes)}.</p>
+          <p className="text-texto-2 px-3 text-[14px]">
+            Nenhum lançamento com data em {nomeMes(mes)}
+            {filtrado ? " com esse filtro" : ""}.
+          </p>
         )}
         {doMes.length > 0 && (
           <Link href={comMes("/transacoes")} className="btn btn-fantasma mt-3 w-full">

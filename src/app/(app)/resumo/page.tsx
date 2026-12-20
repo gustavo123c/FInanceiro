@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Lightbulb } from "lucide-react";
-import { exigirUsuario, listarRecorrencias, transacoesDoPeriodo } from "@/lib/dados";
+import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, transacoesDoPeriodo } from "@/lib/dados";
+import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/financas/recorte";
+import { FiltroRecorte } from "@/components/app/FiltroRecorte";
+import { ResultadoPorGrupo } from "@/components/ResultadoPorGrupo";
 import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
 import { BotaoPerguntar } from "@/components/app/Assistente";
 import { CartaoAssinaturas } from "@/components/inicio/Detetive";
@@ -26,7 +29,7 @@ const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
 function Variacao({ atual, anterior, rotulo, bomSubir }: { atual: number; anterior: number; rotulo: string; bomSubir?: boolean }) {
   const v = variacaoPercentual(atual, anterior);
-  if (v === null) return <p className="text-texto-3 mt-1 text-[12px]">Sem dados de {rotulo}</p>;
+  if (v === null) return <p className="text-texto-3 mt-1 text-[12px]">Sem dados {rotulo.startsWith("o ") ? `d${rotulo}` : `de ${rotulo}`}</p>;
   const cor = v === 0 ? "text-texto-3" : bomSubir && v > 0 ? "text-entrada" : "text-texto-2";
   return (
     <p className={`mt-1 text-[12px] ${cor}`}>
@@ -44,6 +47,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const de = typeof sp.de === "string" ? sp.de : undefined;
   const ate = typeof sp.ate === "string" ? sp.ate : undefined;
   const modo = perfil.modo_cartao;
+  const recorte = lerRecorte(sp);
+  const filtrado = recorteAtivo(recorte);
 
   const atual = intervaloDoPeriodo(periodo, mes, de, ate);
   const anterior = intervaloAnterior(atual);
@@ -52,12 +57,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const inicioBusca = [anterior.inicio, `${mesesBarras[0]}-01`].sort()[0];
   // O detetive olha sempre os últimos 6 meses até hoje, qualquer que seja o período escolhido.
   const inicioDetetive = `${deslocarMes(hoje.slice(0, 7), -6)}-01`;
-  const [comCanceladas, recorrencias] = await Promise.all([
+  const [comCanceladas, recorrencias, rotuloFiltro] = await Promise.all([
     transacoesDoPeriodo(supabase, [inicioBusca, inicioDetetive].sort()[0], [atual.fim, hoje].sort()[1]),
     listarRecorrencias(supabase),
+    rotuloDoRecorte(supabase, recorte),
   ]);
-  const todas = comCanceladas.filter((t) => t.status !== "cancelado");
-  const detetive = detetiveDeAssinaturas(todas, recorrencias, hoje);
+  const todas = comCanceladas.filter((t) => t.status !== "cancelado" && noRecorte(t, recorte));
+  // Assinaturas e contas fixas são da empresa toda: não fazem sentido dentro de um filtro.
+  const detetive = filtrado ? null : detetiveDeAssinaturas(todas, recorrencias, hoje);
   const doAtual = filtrarPeriodo(todas, atual.inicio, atual.fim) as TransacaoVista[];
   const doAnterior = filtrarPeriodo(todas, anterior.inicio, anterior.fim) as TransacaoVista[];
 
@@ -86,14 +93,22 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       : periodo === "personalizado" && atual.inicio === de
         ? `${dataBR(atual.inicio)} a ${dataBR(atual.fim)}`
         : `${rotuloMes(atual.meses[0])} a ${rotuloMes(atual.meses[atual.meses.length - 1])}`;
-  const link = (p: Periodo) => {
-    const q = new URLSearchParams();
+  const link = (p: Periodo, extra?: Record<string, string>) => {
+    const q = new URLSearchParams(paramsDoRecorte(recorte));
     if (typeof sp.mes === "string") q.set("mes", sp.mes);
     if (p !== "mes") q.set("periodo", p);
+    if (p === "personalizado" && extra) {
+      q.set("de", atual.inicio);
+      q.set("ate", atual.fim);
+    }
+    Object.entries(extra ?? {}).forEach(([k, v]) => q.set(k, v));
     const s = q.toString();
     return `/resumo${s ? `?${s}` : ""}`;
   };
-  const paramMes = typeof sp.mes === "string" ? `mes=${sp.mes}&` : "";
+  const paramMes = [typeof sp.mes === "string" ? `mes=${sp.mes}` : "", paramsDoRecorte(recorte)]
+    .filter(Boolean)
+    .map((x) => `${x}&`)
+    .join("");
 
   return (
     <div className="space-y-5 md:space-y-6">
@@ -102,6 +117,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           <h1 className="titulo-pagina">Relatórios</h1>
           <p className="text-texto-2 text-[13px]">
             {empresa.nome} · {tituloPeriodo}
+            {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
           </p>
         </div>
         <div className="nao-imprimir flex gap-2">
@@ -122,12 +138,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
             </Link>
           ))}
         </nav>
+        <FiltroRecorte className="-mx-4 w-full px-4 md:mx-0 md:px-0" />
       </div>
 
       {periodo === "personalizado" && (
         <form className="card flex flex-wrap items-end gap-3 p-4" action="/resumo">
           {typeof sp.mes === "string" && <input type="hidden" name="mes" value={sp.mes} />}
           <input type="hidden" name="periodo" value="personalizado" />
+          {[...new URLSearchParams(paramsDoRecorte(recorte))].map(([k, v]) => (
+            <input key={k} type="hidden" name={k} value={v} />
+          ))}
           <label className="rotulo">
             De
             <input type="date" name="de" defaultValue={atual.inicio} className="campo mt-1 w-44" required />
@@ -184,7 +204,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         <GraficoMensal meses={mensal} />
       </section>
 
-      <CartaoAssinaturas d={detetive} />
+      {/* Filtrado por um, o próprio quadro dele teria uma linha só: some. */}
+      <div className="grid grid-cols-1 items-start gap-6 empty:hidden lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+        {!recorte.empreendimento && <ResultadoPorGrupo por="empreendimento" movs={doAtual} modo={modo} link={(id) => link(periodo, { empreendimento: id })} />}
+        {!recorte.centro && <ResultadoPorGrupo por="centro" movs={doAtual} modo={modo} link={(id) => link(periodo, { centro: id })} />}
+      </div>
+
+      {detetive && <CartaoAssinaturas d={detetive} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section aria-labelledby="titulo-cats" className="card min-w-0 p-5 lg:col-span-7">

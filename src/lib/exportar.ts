@@ -2,7 +2,7 @@
 import type { TransacaoVista } from "@/lib/tipos-app";
 
 const TIPO: Record<string, string> = { entrada: "Entrada", saida: "Gasto", investimento: "Investimento", transferencia: "Transferência" };
-const COLUNAS = ["Data", "Hora", "Descrição", "Tipo", "Categoria", "Pessoa", "Conta", "Valor", "Nota"];
+const COLUNAS = ["Data", "Hora", "Descrição", "Tipo", "Categoria", "Pessoa", "Conta", "Empreendimento", "Centro de custo", "Valor", "Nota"];
 
 /**
  * Neutraliza fórmulas em textos vindos do usuário ou de extratos importados
@@ -22,6 +22,8 @@ function linha(t: TransacaoVista) {
     categoria: textoSeguro(t.categoria ?? ""),
     pessoa: textoSeguro(t.pessoa ?? ""),
     conta: textoSeguro(t.contaNome ?? ""),
+    empreendimento: textoSeguro(t.empreendimento ?? ""),
+    centro: textoSeguro(t.centroCusto ?? ""),
     valor,
     nota: textoSeguro(t.observacao ?? ""),
   };
@@ -33,7 +35,9 @@ export function paraCSV(ts: TransacaoVista[]): string {
   const corpo = ts.map((t) => {
     const l = linha(t);
     const valor = (l.valor / 100).toFixed(2).replace(".", ",");
-    return [l.data, l.hora, l.descricao, l.tipo, l.categoria, l.pessoa, l.conta, valor, l.nota].map((v) => celula(String(v))).join(";");
+    return [l.data, l.hora, l.descricao, l.tipo, l.categoria, l.pessoa, l.conta, l.empreendimento, l.centro, valor, l.nota]
+      .map((v) => celula(String(v)))
+      .join(";");
   });
   return "﻿" + [COLUNAS.join(";"), ...corpo].join("\r\n");
 }
@@ -51,13 +55,27 @@ export async function paraXLSX(ts: TransacaoVista[]): Promise<Blob> {
       { value: l.categoria },
       { value: l.pessoa },
       { value: l.conta },
+      { value: l.empreendimento },
+      { value: l.centro },
       { value: l.valor / 100, type: Number, format: "#,##0.00" },
       { value: l.nota },
     ];
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return escrever([cab, ...linhas] as any, {
-    columns: [{ width: 12 }, { width: 7 }, { width: 36 }, { width: 14 }, { width: 22 }, { width: 16 }, { width: 16 }, { width: 12 }, { width: 30 }],
+    columns: [
+      { width: 12 },
+      { width: 7 },
+      { width: 36 },
+      { width: 14 },
+      { width: 22 },
+      { width: 16 },
+      { width: 16 },
+      { width: 24 },
+      { width: 18 },
+      { width: 12 },
+      { width: 30 },
+    ],
   }).toBlob();
 }
 

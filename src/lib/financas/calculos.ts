@@ -91,6 +91,30 @@ export function calcularResumo(movs: Movimento[], modo: ModoCartao): Resumo {
   };
 }
 
+export interface ResultadoGrupo extends Pick<Resumo, "entradas" | "saidas" | "investido" | "saldo"> {
+  /** null = lançamentos sem grupo */
+  id: string | null;
+}
+
+/** Resultado de cada grupo (empreendimento, centro de custo). A soma dos grupos é igual ao resumo geral. */
+export function resultadoPorGrupo<T extends Movimento>(movs: T[], grupo: (m: T) => string | null, modo: ModoCartao): ResultadoGrupo[] {
+  const grupos = new Map<string | null, T[]>();
+  for (const m of movs) {
+    const g = grupo(m);
+    const lista = grupos.get(g);
+    if (lista) lista.push(m);
+    else grupos.set(g, [m]);
+  }
+  const volume = (g: ResultadoGrupo) => g.entradas + Math.abs(g.saidas) + g.investido;
+  return [...grupos]
+    .map(([id, itens]) => {
+      const { entradas, saidas, investido, saldo } = calcularResumo(itens, modo);
+      return { id, entradas, saidas, investido, saldo };
+    })
+    .filter((g) => volume(g) > 0)
+    .sort((a, b) => Number(a.id === null) - Number(b.id === null) || volume(b) - volume(a));
+}
+
 export interface Estabelecimento {
   nome: string;
   quantidade: number;

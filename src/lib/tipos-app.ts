@@ -37,10 +37,12 @@ export interface Membro {
   eu: boolean;
 }
 
-export interface CentroCusto {
+/** Centro de custo ou empreendimento: duas listas com o mesmo formato. */
+export interface Agrupador {
   id: string;
   nome: string;
   codigo: string | null;
+  arquivado: boolean;
 }
 
 export interface Categoria {
@@ -79,6 +81,7 @@ export interface TransacaoVista extends Movimento {
   responsavelId: string | null;
   vencimento: string | null;
   centroCustoId: string | null;
+  empreendimentoId: string | null;
 }
 
 export interface DadosApp {
@@ -89,7 +92,9 @@ export interface DadosApp {
   empresas: { id: string; nome: string; papel: Papel }[];
   papel: Papel;
   equipe: Membro[];
-  centrosCusto: CentroCusto[];
+  /** Com os arquivados (o nome ainda aparece em lançamentos antigos). */
+  centrosCusto: Agrupador[];
+  empreendimentos: Agrupador[];
   /** Contadores das filas da navegação lateral */
   /** vencidos: contas com vencimento que já passou e ainda não pagas (contador no ícone do app). */
   contagens: { revisao: number; meus: number; espera: number; vencidos: number };

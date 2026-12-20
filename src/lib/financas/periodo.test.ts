@@ -46,6 +46,6 @@ describe("exportação CSV", () => {
     } as unknown as TransacaoVista;
     const csv = paraCSV([t]);
     expect(csv.startsWith("﻿Data;Hora;Descrição")).toBe(true);
-    expect(csv).toContain('03/12/2026;;"Uber; ""centro""";Gasto;Transporte;;Conta principal;-20,93;');
+    expect(csv).toContain('03/12/2026;;"Uber; ""centro""";Gasto;Transporte;;Conta principal;;;-20,93;');
   });
 });

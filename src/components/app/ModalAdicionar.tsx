@@ -24,7 +24,7 @@ import { normalizar } from "@/lib/financas/texto";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import { AbasTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
-import { CamposFluxo } from "./Fluxo";
+import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
 import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
 
 export function ModalAdicionar({
@@ -319,6 +319,7 @@ export function ModalAdicionar({
         )}
 
         <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
+        <CamposAgrupadores estado={estado} mudar={mudar} dados={dados} />
         <details className="group">
           <summary className="text-texto-2 hover:text-texto flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium select-none md:min-h-0">
             <span className="transition-transform group-open:rotate-90" aria-hidden>

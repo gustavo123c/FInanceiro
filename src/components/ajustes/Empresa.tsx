@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, Building2, Plus, Users } from "lucide-react";
-import { arquivarCentroCusto, salvarCentroCusto, salvarEmpresa } from "@/app/acoes-equipe";
+import { Archive, ArchiveRestore, Building2, Pencil, Plus, Users } from "lucide-react";
+import { arquivarAgrupador, salvarAgrupador, salvarEmpresa, type TabelaAgrupador } from "@/app/acoes-equipe";
 import { PAPEIS } from "@/lib/atividade";
 import { useApp } from "@/components/app/contexto";
 import { PilhaAvatares } from "@/components/ui/Equipe";
@@ -114,42 +114,120 @@ export function SecaoEquipe() {
   );
 }
 
-export function SecaoCentrosCusto() {
+const AGRUPADORES = {
+  empreendimentos: {
+    id: "empreendimentos",
+    titulo: "Empreendimentos",
+    descricao: "Cada obra, imóvel ou projeto. Os relatórios mostram quanto entrou, quanto saiu e o resultado de cada um.",
+    vazio: "Nenhum empreendimento",
+    exemplos: "Exemplos: Residencial Vila Nova, Edifício Central, Loteamento Norte.",
+    campo: "Nome do empreendimento",
+    criado: "Empreendimento criado",
+  },
+  centros_custo: {
+    id: "centros",
+    titulo: "Centros de custo",
+    descricao: "A área que gerou o gasto. Um lançamento pode ter empreendimento e centro de custo ao mesmo tempo.",
+    vazio: "Nenhum centro de custo",
+    exemplos: "Exemplos: Comercial, Marketing, Administrativo, Jurídico.",
+    campo: "Nome do centro de custo",
+    criado: "Centro de custo criado",
+  },
+} as const;
+
+/** Cadastro de empreendimentos ou de centros de custo: criar, renomear, arquivar e reativar. */
+export function SecaoAgrupador({ tabela }: { tabela: TabelaAgrupador }) {
   const { dados, podeEditar } = useApp();
+  const t = AGRUPADORES[tabela];
+  const lista = tabela === "empreendimentos" ? dados.empreendimentos : dados.centrosCusto;
+  const ordenada = [...lista].sort((a, b) => Number(a.arquivado) - Number(b.arquivado));
   const [nome, setNome] = useState("");
   const [codigo, setCodigo] = useState("");
+  const [editando, setEditando] = useState<{ id: string; nome: string; codigo: string } | null>(null);
   const { pendente, rodar } = useAcao();
 
   return (
-    <Secao id="centros" titulo="Centros de custo" descricao="Agrupe lançamentos por área, projeto ou filial para os relatórios.">
-      {dados.centrosCusto.length === 0 ? (
+    <Secao id={t.id} titulo={t.titulo} descricao={t.descricao}>
+      {lista.length === 0 ? (
         <div className="vazio py-6">
           <span className="vazio-icone">
             <Building2 className="size-5" aria-hidden />
           </span>
-          <p className="font-medium">Nenhum centro de custo</p>
-          <p className="text-texto-2 text-[13px]">Exemplos: Comercial, Operações, Obra Vila Nova, Filial Campinas.</p>
+          <p className="font-medium">{t.vazio}</p>
+          <p className="text-texto-2 text-[13px]">{t.exemplos}</p>
         </div>
       ) : (
         <ul className="divide-borda border-borda mb-4 divide-y rounded-lg border">
-          {dados.centrosCusto.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 px-3 py-2">
-              {c.codigo && <span className="valor text-texto-3 w-16 text-[12px]">{c.codigo}</span>}
-              <span className="flex-1 text-[13.5px]">{c.nome}</span>
-              {podeEditar && (
-                <button
-                  type="button"
-                  className="btn btn-fantasma btn-icone size-8"
-                  aria-label={`Arquivar ${c.nome}`}
-                  data-dica="Arquivar"
-                  disabled={pendente}
-                  onClick={() => rodar(() => arquivarCentroCusto(c.id), `${c.nome} arquivado`)}
+          {ordenada.map((c) =>
+            editando?.id === c.id ? (
+              <li key={c.id} className="px-3 py-2">
+                <form
+                  className="flex flex-wrap gap-2"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    rodar(
+                      () => salvarAgrupador(tabela, editando),
+                      "Alteração salva",
+                      () => setEditando(null),
+                    );
+                  }}
                 >
-                  <Archive className="size-4" />
-                </button>
-              )}
-            </li>
-          ))}
+                  <input
+                    className="campo w-24 font-mono"
+                    value={editando.codigo}
+                    onChange={(e) => setEditando({ ...editando, codigo: e.target.value })}
+                    placeholder="Código"
+                    maxLength={20}
+                    aria-label={`Código de ${c.nome}`}
+                  />
+                  <input
+                    className="campo min-w-40 flex-1"
+                    value={editando.nome}
+                    onChange={(e) => setEditando({ ...editando, nome: e.target.value })}
+                    maxLength={60}
+                    aria-label={`Nome de ${c.nome}`}
+                    autoFocus
+                  />
+                  <button className="btn btn-primario" disabled={pendente || !editando.nome.trim()}>
+                    Salvar
+                  </button>
+                  <button type="button" className="btn btn-fantasma" onClick={() => setEditando(null)}>
+                    Cancelar
+                  </button>
+                </form>
+              </li>
+            ) : (
+              <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+                {c.codigo && <span className="valor text-texto-3 w-16 shrink-0 truncate text-[12px]">{c.codigo}</span>}
+                <span className={`min-w-0 flex-1 truncate text-[13.5px] ${c.arquivado ? "text-texto-3" : ""}`}>{c.nome}</span>
+                {c.arquivado && <span className="selo">Arquivado</span>}
+                {podeEditar && !c.arquivado && (
+                  <button
+                    type="button"
+                    className="btn btn-fantasma btn-icone size-11 md:size-8"
+                    aria-label={`Editar ${c.nome}`}
+                    data-dica="Editar"
+                    disabled={pendente}
+                    onClick={() => setEditando({ id: c.id, nome: c.nome, codigo: c.codigo ?? "" })}
+                  >
+                    <Pencil className="size-4" />
+                  </button>
+                )}
+                {podeEditar && (
+                  <button
+                    type="button"
+                    className="btn btn-fantasma btn-icone size-11 md:size-8"
+                    aria-label={`${c.arquivado ? "Reativar" : "Arquivar"} ${c.nome}`}
+                    data-dica={c.arquivado ? "Reativar" : "Arquivar"}
+                    disabled={pendente}
+                    onClick={() => rodar(() => arquivarAgrupador(tabela, c.id, !c.arquivado), `${c.nome} ${c.arquivado ? "reativado" : "arquivado"}`)}
+                  >
+                    {c.arquivado ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+                  </button>
+                )}
+              </li>
+            ),
+          )}
         </ul>
       )}
       {podeEditar && (
@@ -158,8 +236,8 @@ export function SecaoCentrosCusto() {
           onSubmit={(ev) => {
             ev.preventDefault();
             rodar(
-              () => salvarCentroCusto({ nome, codigo }),
-              "Centro de custo criado",
+              () => salvarAgrupador(tabela, { nome, codigo }),
+              t.criado,
               () => {
                 setNome("");
                 setCodigo("");
@@ -173,15 +251,15 @@ export function SecaoCentrosCusto() {
             onChange={(e) => setCodigo(e.target.value)}
             placeholder="Código"
             maxLength={20}
-            aria-label="Código"
+            aria-label="Código (opcional)"
           />
           <input
             className="campo min-w-40 flex-1"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder="Nome do centro de custo"
+            placeholder={t.campo}
             maxLength={60}
-            aria-label="Nome"
+            aria-label={t.campo}
           />
           <button className="btn btn-secundario" disabled={pendente || !nome.trim()}>
             <Plus className="size-4" aria-hidden /> Adicionar

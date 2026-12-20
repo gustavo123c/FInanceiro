@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { atalhosFrequentes } from "@/lib/financas/atalhos";
 import { hojeISO } from "@/lib/financas/datas";
+import { NENHUM, recorteAtivo, type Recorte } from "@/lib/financas/recorte";
 import type { FormaPagamento, ModoCartao, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import type {
   Categoria,
-  CentroCusto,
+  Agrupador,
   Conta,
   DadosApp,
   Empresa,
@@ -26,8 +27,9 @@ export type { Categoria, Conta, DadosApp, Pessoa, Perfil, TransacaoVista };
 
 const SELECT_TRANSACAO = `id, tipo, valor_centavos, data, hora, descricao, forma_pagamento, origem, observacao,
   eh_pagamento_fatura, reembolso_de_id, conta_id, conta_destino_id, categoria_id, pessoa_id, criado_em,
-  status, prioridade, responsavel_id, vencimento, centro_custo_id,
-  categoria:categorias(nome, cor, icone), pessoa:pessoas(nome), conta:contas!transacoes_conta_fk(nome)`;
+  status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id,
+  categoria:categorias(nome, cor, icone), pessoa:pessoas(nome), conta:contas!transacoes_conta_fk(nome),
+  centro:centros_custo(nome), empreendimento:empreendimentos(nome)`;
 
 type LinhaTransacao = {
   id: string;
@@ -51,6 +53,9 @@ type LinhaTransacao = {
   responsavel_id: string | null;
   vencimento: string | null;
   centro_custo_id: string | null;
+  empreendimento_id: string | null;
+  centro: { nome: string } | null;
+  empreendimento: { nome: string } | null;
   categoria: { nome: string; cor: string; icone: string } | null;
   pessoa: { nome: string } | null;
   conta: { nome: string } | null;
@@ -84,6 +89,9 @@ function paraVista(l: LinhaTransacao): TransacaoVista {
     responsavelId: l.responsavel_id,
     vencimento: l.vencimento,
     centroCustoId: l.centro_custo_id,
+    centroCusto: l.centro?.nome ?? null,
+    empreendimentoId: l.empreendimento_id,
+    empreendimento: l.empreendimento?.nome ?? null,
   };
 }
 
@@ -127,6 +135,7 @@ export async function transacoesDoPeriodo(supabase: Cliente, inicio: string, fim
       .order("data", { ascending: false })
       .order("hora", { ascending: false, nullsFirst: false })
       .order("criado_em", { ascending: false })
+      .order("id")
       .range(de, de + 999)
       .returns<LinhaTransacao[]>();
     if (error) throw new Error("Não foi possível carregar os lançamentos.");
@@ -146,6 +155,7 @@ export async function transacoesDaFila(supabase: Cliente, fila: "revisao" | "meu
   const { data, error } = await q
     .order("data", { ascending: false, nullsFirst: true })
     .order("criado_em", { ascending: false })
+    .order("id")
     .limit(1000)
     .returns<LinhaTransacao[]>();
   if (error) throw new Error("Não foi possível carregar a fila.");
@@ -158,6 +168,7 @@ export async function transacoesSemData(supabase: Cliente) {
     .select(SELECT_TRANSACAO)
     .is("data", null)
     .order("criado_em", { ascending: false })
+    .order("id")
     .returns<LinhaTransacao[]>();
   return (data ?? []).map(paraVista);
 }
@@ -185,7 +196,7 @@ export async function listarCategorias(supabase: Cliente, incluirArquivadas = fa
 /** Tudo o que o "casco" do site precisa: header, modal de adicionar, ⌘K. */
 export async function carregarDadosApp(): Promise<DadosApp> {
   const { supabase, perfil, email, empresa, papel, id } = await exigirUsuario();
-  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, revisao, meus, espera, pix, vencidos] = await Promise.all([
+  const [cats, pessoas, contas, regras, usos, equipe, minhas, centros, empreendimentos, revisao, meus, espera, pix, vencidos] = await Promise.all([
     listarCategorias(supabase),
     supabase.from("pessoas").select("id, nome").order("nome"),
     supabase.from("contas").select("id, nome, tipo, arquivada").eq("arquivada", false).order("criado_em"),
@@ -198,7 +209,8 @@ export async function carregarDadosApp(): Promise<DadosApp> {
       .limit(500),
     listarEquipe(supabase, empresa.id, id),
     supabase.from("membros").select("papel, empresa:empresas(id, nome)").eq("usuario_id", id),
-    supabase.from("centros_custo").select("id, nome, codigo").eq("arquivado", false).order("nome"),
+    supabase.from("centros_custo").select("id, nome, codigo, arquivado").order("nome"),
+    supabase.from("empreendimentos").select("id, nome, codigo, arquivado").order("nome"),
     supabase.from("transacoes").select("id", { count: "exact", head: true }).in("status", ["pendente", "em_revisao"]),
     supabase.from("transacoes").select("id", { count: "exact", head: true }).eq("responsavel_id", id).in("status", ["pendente", "em_revisao", "aprovado"]),
     supabase.from("transacoes").select("id", { count: "exact", head: true }).is("data", null).neq("status", "cancelado"),
@@ -217,7 +229,8 @@ export async function carregarDadosApp(): Promise<DadosApp> {
       .filter((m) => m.empresa)
       .map((m) => ({ id: m.empresa!.id, nome: m.empresa!.nome, papel: m.papel }))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-    centrosCusto: (centros.data ?? []) as CentroCusto[],
+    centrosCusto: (centros.data ?? []) as Agrupador[],
+    empreendimentos: (empreendimentos.data ?? []) as Agrupador[],
     contagens: { revisao: revisao.count ?? 0, meus: meus.count ?? 0, espera: espera.count ?? 0, vencidos: vencidos.count ?? 0 },
     categorias: cats.map((c) => ({ ...c, usos: contagem.get(c.id) ?? 0 })),
     pessoas: (pessoas.data ?? []) as Pessoa[],
@@ -226,6 +239,23 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     atalhos: atalhosFrequentes(usos.data ?? []),
     pix: (pix.data as PixRecebedor | null) ?? null,
   };
+}
+
+/** Nome do que está filtrado em Início e Relatórios ("Obra Vila Nova · Marketing"); null sem filtro. */
+export async function rotuloDoRecorte(supabase: Cliente, r: Recorte): Promise<string | null> {
+  if (!recorteAtivo(r)) return null;
+  const nome = async (tabela: "empreendimentos" | "centros_custo" | "contas", id: string | null, vazio: string) => {
+    if (!id) return null;
+    if (id === NENHUM) return vazio;
+    const { data } = await supabase.from(tabela).select("nome").eq("id", id).maybeSingle<{ nome: string }>();
+    return data?.nome ?? "filtro desconhecido";
+  };
+  const nomes = await Promise.all([
+    nome("empreendimentos", r.empreendimento, "Sem empreendimento"),
+    nome("centros_custo", r.centro, "Sem centro de custo"),
+    nome("contas", r.conta, "Sem conta"),
+  ]);
+  return nomes.filter(Boolean).join(" · ");
 }
 
 export function paraMovimentos(ts: TransacaoVista[]): Movimento[] {

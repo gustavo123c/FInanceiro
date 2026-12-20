@@ -1,5 +1,5 @@
 // Rótulos do fluxo de equipe e leitura do log de auditoria (puro: servidor e navegador).
-import type { Papel, Prioridade, StatusLancamento } from "./tipos-app";
+import type { Agrupador, Papel, Prioridade, StatusLancamento } from "./tipos-app";
 import { formatarBRL } from "./financas/dinheiro";
 
 export const STATUS: Record<StatusLancamento, { rotulo: string; tom: "neutro" | "info" | "alerta" | "ok" | "apagado" }> = {
@@ -35,6 +35,7 @@ const CAMPOS: Record<string, string> = {
   descricao: "Descrição",
   categoria_id: "Categoria",
   centro_custo_id: "Centro de custo",
+  empreendimento_id: "Empreendimento",
   conta_id: "Conta",
   conta_destino_id: "Conta de destino",
   pessoa_id: "Pessoa",
@@ -76,6 +77,9 @@ export function descreverMudancas(antes: Record<string, unknown>, depois: Record
   const colunas = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].filter((c) => c in CAMPOS);
   return colunas.map((c) => ({ campo: CAMPOS[c], coluna: c, de: legivel(c, antes[c]), para: legivel(c, depois[c]) }));
 }
+
+/** "OBR-01 · Obra Vila Nova (arquivado)" */
+export const nomeAgrupador = (a: Agrupador) => `${a.codigo ? `${a.codigo} · ` : ""}${a.nome}${a.arquivado ? " (arquivado)" : ""}`;
 
 export function iniciais(nome: string): string {
   const partes = nome.trim().split(/\s+/).filter(Boolean);

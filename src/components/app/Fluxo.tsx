@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRight, MessageSquare, Send, Trash2 } from "lucide-react";
 import { atividadeDoLancamento, comentar, excluirComentario, type ItemAtividade } from "@/app/acoes-equipe";
-import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS } from "@/lib/atividade";
+import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS, nomeAgrupador } from "@/lib/atividade";
 import { Avatar } from "@/components/ui/Equipe";
 import type { DadosApp } from "@/lib/tipos-app";
 import type { EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
 
-/** Campos do fluxo de equipe: status, prioridade, responsável, vencimento e centro de custo. */
+/** Campos do fluxo de equipe: status, prioridade, responsável e vencimento. */
 export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento; mudar: (p: Partial<EstadoLancamento>) => void; dados: DadosApp }) {
   const emAberto = estado.status !== "pago" && estado.status !== "cancelado";
   return (
@@ -54,20 +54,34 @@ export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento
         <span className="rotulo">Vencimento{emAberto ? "" : " (opcional)"}</span>
         <input type="date" className="campo h-11 md:h-9" value={estado.vencimento ?? ""} onChange={(e) => mudar({ vencimento: e.target.value || null })} />
       </label>
-      {dados.centrosCusto.length > 0 && (
-        <label className="col-span-2 block space-y-1">
-          <span className="rotulo">Centro de custo</span>
-          <select className="campo h-11 md:h-9" value={estado.centroCustoId ?? ""} onChange={(e) => mudar({ centroCustoId: e.target.value || null })}>
+    </div>
+  );
+}
+
+/** Empreendimento e centro de custo. Cada um só aparece se a empresa já cadastrou algum em Ajustes. */
+export function CamposAgrupadores({ estado, mudar, dados }: { estado: EstadoLancamento; mudar: (p: Partial<EstadoLancamento>) => void; dados: DadosApp }) {
+  const campos = [
+    { rotulo: "Empreendimento", campo: "empreendimentoId", lista: dados.empreendimentos },
+    { rotulo: "Centro de custo", campo: "centroCustoId", lista: dados.centrosCusto },
+  ] as const;
+  // O arquivado só aparece no lançamento que já o usa.
+  const visiveis = campos.map((c) => ({ ...c, opcoes: c.lista.filter((o) => !o.arquivado || o.id === estado[c.campo]) })).filter((c) => c.opcoes.length > 0);
+  if (!visiveis.length) return null;
+  return (
+    <div className={`grid gap-3 ${visiveis.length > 1 ? "sm:grid-cols-2" : ""}`}>
+      {visiveis.map((c) => (
+        <label key={c.campo} className="block min-w-0 space-y-1">
+          <span className="rotulo">{c.rotulo}</span>
+          <select className="campo h-11 md:h-9" value={estado[c.campo] ?? ""} onChange={(e) => mudar({ [c.campo]: e.target.value || null })}>
             <option value="">Nenhum</option>
-            {dados.centrosCusto.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.codigo ? `${c.codigo} · ` : ""}
-                {c.nome}
+            {c.opcoes.map((o) => (
+              <option key={o.id} value={o.id}>
+                {nomeAgrupador(o)}
               </option>
             ))}
           </select>
         </label>
-      )}
+      ))}
     </div>
   );
 }
@@ -113,7 +127,10 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
     };
   }, [transacaoId, versao, onContagem]);
 
-  useEffect(() => fim.current?.scrollIntoView({ block: "nearest" }), [itens]);
+  // Com chaves: em navegadores novos o scrollIntoView devolve uma Promise, e o React quebra se o efeito a devolver.
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: "nearest" });
+  }, [itens]);
 
   const nomeDe = (id: string | null) => membro(id)?.nome ?? (id ? "Ex-membro" : "Sistema");
   const traduzir = (coluna: string, v: string | null) => {
@@ -121,6 +138,7 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
     if (coluna === "responsavel_id") return membro(v)?.nome ?? "Ex-membro";
     if (coluna === "categoria_id") return dados.categorias.find((c) => c.id === v)?.nome ?? "outra categoria";
     if (coluna === "centro_custo_id") return dados.centrosCusto.find((c) => c.id === v)?.nome ?? "outro centro";
+    if (coluna === "empreendimento_id") return dados.empreendimentos.find((c) => c.id === v)?.nome ?? "outro empreendimento";
     if (coluna === "conta_id" || coluna === "conta_destino_id") return dados.contas.find((c) => c.id === v)?.nome ?? "outra conta";
     if (coluna === "pessoa_id") return dados.pessoas.find((c) => c.id === v)?.nome ?? "outra pessoa";
     return v;

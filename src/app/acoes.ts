@@ -39,6 +39,7 @@ const esquemaLancamento = z.object({
   responsavelId: uuid.nullable().optional(),
   vencimento: dataISO.nullable().optional(),
   centroCustoId: uuid.nullable().optional(),
+  empreendimentoId: uuid.nullable().optional(),
 });
 
 export type DadosLancamento = z.infer<typeof esquemaLancamento>;
@@ -121,6 +122,7 @@ async function montarLinha(supabase: Cliente, t: DadosLancamento) {
       ...(t.responsavelId !== undefined && { responsavel_id: t.responsavelId }),
       ...(t.vencimento !== undefined && { vencimento: t.vencimento }),
       ...(t.centroCustoId !== undefined && { centro_custo_id: t.centroCustoId }),
+      ...(t.empreendimentoId !== undefined && { empreendimento_id: t.empreendimentoId }),
     },
     descricao,
   };
@@ -243,7 +245,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
   const { data: antes } = await supabase
     .from("transacoes")
     .select(
-      "tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, status, prioridade, responsavel_id, vencimento, centro_custo_id, pessoa:pessoas(nome)",
+      "tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id, pessoa:pessoas(nome)",
     )
     .eq("id", uuid.parse(id))
     .single<{
@@ -261,6 +263,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
       responsavel_id: string | null;
       vencimento: string | null;
       centro_custo_id: string | null;
+      empreendimento_id: string | null;
       pessoa: { nome: string } | null;
     }>();
   if (!antes) return { ok: false, erro: "Lançamento não encontrado." };
@@ -287,6 +290,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
         responsavelId: antes.responsavel_id,
         vencimento: antes.vencimento,
         centroCustoId: antes.centro_custo_id,
+        empreendimentoId: antes.empreendimento_id,
       },
     };
   } catch (e) {
@@ -334,7 +338,7 @@ export async function aplicarCategoriaSemelhantes(id: string, categoriaId: strin
 
 // ---------------------------------------------------------------- excluir / desfazer
 const COLUNAS_RESTAURAVEIS =
-  "id, tipo, valor_centavos, data, hora, descricao, descricao_normalizada, conta_id, conta_destino_id, categoria_id, pessoa_id, forma_pagamento, origem, importacao_id, reembolso_de_id, eh_pagamento_fatura, recorrencia_id, chave_dedup, confianca, observacao, criado_em, status, prioridade, responsavel_id, vencimento, centro_custo_id";
+  "id, tipo, valor_centavos, data, hora, descricao, descricao_normalizada, conta_id, conta_destino_id, categoria_id, pessoa_id, forma_pagamento, origem, importacao_id, reembolso_de_id, eh_pagamento_fatura, recorrencia_id, chave_dedup, confianca, observacao, criado_em, status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id";
 
 export type LinhaRestauravel = Record<string, unknown>;
 
