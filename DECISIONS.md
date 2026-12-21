@@ -120,3 +120,5 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 
 - **`scripts/local.mjs`** força o Supabase local em `dev:local`, `build:local`, `seed` e `permissoes` e se recusa a rodar contra outro endereço. O site local usa a porta 3002 para não brigar com o de sempre.
 - **Cópia de segurança** (`npm run backup` / `npm run restaurar`) leva só dados e arquivos; a estrutura vem das migrations. A restauração regrava o tipo dos arquivos, que o Storage local guarda em atributos do arquivo e a cópia perderia.
+- **Tudo no Docker** (`npm run docker`): o site em container usa o Supabase local por `SUPABASE_URL_INTERNO`, e o navegador continua com o endereço público, que é o que vale nos links assinados e no cookie de sessão. O compose para com erro se faltar endereço ou chave, porque o código cairia no projeto publicado. A porta abre só em 127.0.0.1.
+- **`upgrade-insecure-requests`** sai da política de segurança só quando o Supabase é `http` (local): com ele o navegador pedia os anexos em `https` e não os abria. Em produção nada muda.

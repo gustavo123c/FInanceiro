@@ -1,21 +1,30 @@
-# Sobe o site em http://localhost:3000.
-# Banco: use o Supabase local (npx supabase start) ou um projeto do Supabase na nuvem.
-# As variáveis vêm do arquivo .env (copie de .env.example).
+# Site em container: http://localhost:3000
+#
+# Com o Supabase local (npx supabase start), use `npm run docker`: ele descobre o endereço e as chaves locais sozinho.
+# Com outro Supabase, copie .env.example para .env, preencha e rode `docker compose up -d --build`.
+# Sem endereço e chave o compose para com erro, em vez de usar o projeto padrão do código (o publicado).
+name: saldo
 services:
   app:
+    image: saldo
+    container_name: saldo-app
     build:
       context: .
       args:
-        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?use npm run docker ou preencha o .env}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?use npm run docker ou preencha o .env}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
         NEXT_PUBLIC_GOOGLE_ATIVO: ${NEXT_PUBLIC_GOOGLE_ATIVO:-}
+    # Só esta máquina abre o site: os usuários de demonstração têm senha conhecida.
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
-    # Supabase local roda no host (porta 54321): dentro do container ele é host.docker.internal
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      # Endereço do Supabase visto de dentro do container (vazio = o mesmo do navegador).
+      SUPABASE_URL_INTERNO: ${SUPABASE_URL_INTERNO:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

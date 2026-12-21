@@ -1,5 +1,6 @@
 // Roda um comando do projeto contra o Supabase LOCAL (Docker), nunca contra o banco publicado.
 // Uso: node scripts/local.mjs next dev -p 3002   |   node scripts/local.mjs tsx scripts/seed.ts
+//      node scripts/local.mjs docker up -d --build   (docker compose com o site apontando para o Supabase local)
 //
 // Os valores do ambiente local vêm do próprio `supabase status` e valem mais que os do .env.local.
 // Se o endereço não for desta máquina, nada roda.
@@ -10,8 +11,9 @@ import path from "node:path";
 const require = createRequire(import.meta.url);
 const [programa, ...args] = process.argv.slice(2);
 const PROGRAMAS = {
-  next: () => require.resolve("next/dist/bin/next"),
-  tsx: () => path.join(path.dirname(require.resolve("tsx/package.json")), "dist/cli.mjs"),
+  next: () => [process.execPath, require.resolve("next/dist/bin/next")],
+  tsx: () => [process.execPath, path.join(path.dirname(require.resolve("tsx/package.json")), "dist/cli.mjs")],
+  docker: () => ["docker", "compose"],
 };
 if (!PROGRAMAS[programa]) {
   console.error(`Use: node scripts/local.mjs <${Object.keys(PROGRAMAS).join("|")}> ...`);
@@ -36,6 +38,8 @@ const env = {
   NEXT_PUBLIC_SUPABASE_URL: local.API_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.PUBLISHABLE_KEY ?? local.ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY: local.SERVICE_ROLE_KEY,
+  // De dentro de um container, esta máquina se chama host.docker.internal.
+  SUPABASE_URL_INTERNO: programa === "docker" ? local.API_URL.replace(/127\.0\.0\.1|localhost/, "host.docker.internal") : "",
   NEXT_PUBLIC_SITE_URL: `http://localhost:${args.includes("-p") ? porta : 3000}`,
   NEXT_DIST_DIR: process.env.NEXT_DIST_DIR || ".next-local",
   // Entrada rápida em /auth/dev com um usuário de demonstração (só fora de produção).
@@ -49,6 +53,7 @@ const env = {
   VAPID_PRIVATE_KEY: "",
   VERCEL_OIDC_TOKEN: "",
 };
-const filho = spawn(process.execPath, [PROGRAMAS[programa](), ...args], { env, stdio: "inherit" });
+const [comando, ...inicio] = PROGRAMAS[programa]();
+const filho = spawn(comando, [...inicio, ...args], { env, stdio: "inherit" });
 for (const sinal of ["SIGINT", "SIGTERM"]) process.on(sinal, () => filho.kill(sinal));
 filho.on("exit", (codigo) => process.exit(codigo ?? 1));

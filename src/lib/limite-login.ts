@@ -2,13 +2,14 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
+import { REDE, SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
 // Limite de tentativas de login por aparelho (8 erros em 15 min → espera). Guardado no banco porque
 // o servidor da Vercel não tem memória entre requisições. Só o hash do IP é gravado.
 
 export function cliente() {
   return createClient(SUPABASE_URL, SUPABASE_CHAVE, {
+    ...REDE,
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

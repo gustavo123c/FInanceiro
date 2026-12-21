@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { aparelhoDoNavegador } from "./aparelho";
 import { enviarPush, pushDisponivel, type InscricaoPush } from "./push";
-import { SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
+import { REDE, SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
 /**
  * Avisa nos aparelhos com notificação ligada que alguém entrou na conta.
@@ -12,6 +12,7 @@ export async function alertarNovoAcesso(usuarioId: string, userAgent: string | n
   const segredo = process.env.CRON_SECRET;
   if (!segredo || !pushDisponivel()) return;
   const db = createClient(SUPABASE_URL, SUPABASE_CHAVE, {
+    ...REDE,
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data } = await db.rpc("inscricoes_do_usuario", { p_segredo: segredo, p_usuario: usuarioId });

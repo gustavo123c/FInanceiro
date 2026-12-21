@@ -2,7 +2,8 @@
 .github
 node_modules
 .next
-.next-build
+.next-*
+backups
 docs
 coverage
 .env
@@ -10,3 +11,4 @@ coverage
 !.env.example
 *.tsbuildinfo
 supabase/.temp
+.vercel

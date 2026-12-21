@@ -24,6 +24,25 @@ outro banco, `dev:local`, `build:local`, `seed` e `permissoes` usam só o banco 
 Para rodar com outro Supabase, copie `.env.example` para `.env.local`, preencha e use `npm run dev`. O arquivo de exemplo
 não tem valores reais, e nenhum segredo fica no código.
 
+### Tudo no Docker
+
+Para usar o site sem servidor de desenvolvimento, com banco e site em containers:
+
+```sh
+# banco local só com o que o site usa (sem painel de administração, métricas e e-mail de teste)
+npx supabase start -x studio,logflare,vector,realtime,edge-runtime,mailpit,postgres-meta
+npm run seed           # só na primeira vez: recria a empresa de demonstração
+npm run docker         # monta a imagem e sobe o site em http://localhost:3000
+npm run docker:parar   # para o site; depois, npx supabase stop para o banco (os dados ficam)
+```
+
+`npm run docker` usa sempre o Supabase **local**. O `docker compose` sozinho para com erro se não houver endereço e
+chave no `.env`, em vez de usar o projeto publicado. O site só abre nesta máquina (127.0.0.1), porque os usuários de
+demonstração têm senha conhecida. Depois de mudar o código, rode `npm run docker` de novo. O build pede memória: com
+2 GB no Docker ele pode levar vários minutos.
+
+Dentro do container o banco tem outro endereço (`SUPABASE_URL_INTERNO`), e o navegador continua usando o público.
+
 ### Usuários da demonstração
 
 Todos com a senha `saldo-demo-2026` (para mudar, defina `SEED_SENHA` antes do seed). Pessoas, empresas, documentos e

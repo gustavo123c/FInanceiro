@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { registrarErro } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { atalhosFrequentes } from "@/lib/financas/atalhos";
 import { saldoNoInicio } from "@/lib/financas/conciliacao";
@@ -255,7 +256,10 @@ export async function saldosDasContas(supabase: Cliente, contaId?: string, opcoe
     contaId ? q.eq("id", contaId) : opcoes.arquivadas ? q : q.eq("arquivada", false),
     supabase.rpc("saldos_das_contas", { p_hoje: opcoes.data ?? hojeISO() }).returns<LinhaSaldo[]>(),
   ]);
-  if (contas.error || saldos.error) throw new Error("Não foi possível calcular o saldo das contas.");
+  if (contas.error || saldos.error) {
+    registrarErro("saldo das contas", contas.error ?? saldos.error);
+    throw new Error("Não foi possível calcular o saldo das contas.");
+  }
   const porConta = new Map((saldos.data as LinhaSaldo[]).map((s) => [s.conta_id, s]));
   return contas.data.map((c) => {
     const s = porConta.get(c.id);

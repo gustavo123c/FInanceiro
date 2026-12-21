@@ -42,7 +42,8 @@ export function cabecalhosSeguranca(opcoes: { supabaseUrl?: string; dev?: boolea
     "object-src 'none'",
     // O login com Google sai do formulário para o Supabase e depois para o Google.
     `form-action 'self' ${supabase} https://accounts.google.com`.trim(),
-    ...(opcoes.dev ? [] : ["upgrade-insecure-requests"]),
+    // Com o Supabase local (http, no Docker), forçar https impediria o navegador de abrir os anexos.
+    ...(opcoes.dev || supabase.startsWith("http:") ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
   const lista = [
     { key: "Content-Security-Policy", value: csp },

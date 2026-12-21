@@ -61,3 +61,11 @@ describe("erroSemDados", () => {
     expect(erroSemDados(null)).toBe("erro sem mensagem");
   });
 });
+
+describe("https forçado", () => {
+  const csp = (supabaseUrl: string) => cabecalhosSeguranca({ supabaseUrl }).find((c) => c.key === "Content-Security-Policy")!.value;
+  it("vale com o Supabase em https e fica de fora só com o Supabase local", () => {
+    expect(csp("https://exemplo.supabase.co")).toContain("upgrade-insecure-requests");
+    expect(csp("http://127.0.0.1:54321")).not.toContain("upgrade-insecure-requests");
+  });
+});

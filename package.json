@@ -13,6 +13,8 @@
     "test": "vitest run",
     "dev:local": "node scripts/local.mjs next dev -p 3002",
     "build:local": "node scripts/local.mjs next build",
+    "docker": "node scripts/local.mjs docker up -d --build --wait",
+    "docker:parar": "node scripts/local.mjs docker down",
     "seed": "node scripts/local.mjs tsx scripts/seed.ts",
     "permissoes": "node scripts/local.mjs tsx scripts/permissoes.ts",
     "backup": "node scripts/backup.mjs",
