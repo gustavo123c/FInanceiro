@@ -67,7 +67,7 @@ O pedido era decidir sem perguntar. Abaixo, o que foi decidido e por quê. Dados
 ## O que ficou de fora (de propósito)
 
 - **PWA, offline e "instalar app":** você pediu um **site**, não um app. Sem service worker e sem manifest de instalação.
-- **Anexo no lançamento:** não há armazenamento de arquivos configurado (Supabase Storage). Ligar isso envolve política de privacidade dos arquivos (LGPD). O campo "Nota" cobre o caso mais comum.
+- **Anexo no lançamento:** ficou de fora no redesign; depois entrou com o Supabase Storage (bucket privado `anexos`). Ver "Módulo financeiro, fase 1" abaixo.
 - **Print com IA e extrato em PDF:** continuam fora da interface até existir a chave da IA. Nenhum botão "em breve" aparece. OFX, CSV e Excel funcionam.
 - **Exportar Excel** usa `write-excel-file` (gera `.xlsx` no navegador). O CSV usa `;` e vírgula decimal, com BOM, para abrir certo no Excel em português.
 
@@ -78,3 +78,45 @@ O pedido era decidir sem perguntar. Abaixo, o que foi decidido e por quê. Dados
 - **`hora`** é gravada só quando o lançamento é de hoje e digitado na hora. Importados e lançamentos de outros dias não ganham hora inventada.
 - **`NEXT_DIST_DIR`** permite rodar `next build` numa pasta separada sem derrubar o servidor de desenvolvimento.
 - **Capturas** antes e depois em `docs/screenshots/antes` e `docs/screenshots/depois` (1440 px e 390 px).
+
+# Módulo financeiro, fase 1
+
+Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já existia está marcado com **(mudou)**.
+
+## Acesso e histórico
+
+- **Perfis:** o papel que já existia em `membros` (`admin`, `editor`, `visualizador`) aparece como Administrador, Financeiro e Consulta. Sem tabela nova.
+- **(mudou) Comentar exige perfil de edição.** Antes, quem só lia podia comentar. Agora o perfil de consulta não escreve nada.
+- **(mudou) Excluir lançamento virou cancelar.** O lançamento fica com situação "cancelado" e guarda a situação anterior (`status_antes`), e "Desfazer" volta a ela. O comando DELETE foi revogado em lançamentos, contas, titulares, centros de custo, empreendimentos, importações, conexões, extratos e sincronizações.
+- **Juntar categorias ou pessoas** continua apagando a de origem (os lançamentos vão para a de destino). Anexos podem ser apagados; o histórico registra.
+- **Histórico de alterações** (`auditoria`) é gravado por gatilho, guarda só os campos que mudaram (antes e depois) e não aceita alteração nem remoção, nem por função do banco.
+- **(mudou) "Adicionar pessoa" na Equipe falhava sempre:** a função `criar_membro` corrigiu isso. O plano gratuito permite 2 pessoas, o "equipe" 10, o "empresa" sem limite.
+
+## Regras de dinheiro
+
+- **Data de referência:** pago usa a data do pagamento; em aberto usa o vencimento (ou a data, se não houver vencimento). Sem nenhuma das duas, fica fora de qualquer período.
+- **Realizado** é o que foi pago até hoje. **Previsto** é o que está em aberto, ou pago com data futura (parcela).
+- **Conta vencida e não paga entra no fluxo de caixa no dia de hoje**, não no passado: o dinheiro ainda não saiu.
+- **Caixa** são as contas correntes e carteiras (ou a conta filtrada). Transferência entre elas não muda o total. Com filtro de categoria, centro de custo ou empreendimento o saldo não aparece: saldo é da conta inteira, e mostrar parte dele enganaria.
+- **Titular de um lançamento** é o titular da conta dele. Entradas também podem ter categoria.
+- **Painel e relatórios** leem pela mesma função e com os mesmos filtros; um teste confere que as somas do CSV são as do resumo.
+- **Fôlego do caixa** (no painel): simula os próximos 60 dias com o que está lançado, em três cenários de atraso dos clientes (0, 15 e 30 dias), e mostra o menor saldo e o dia em que faltaria dinheiro. É só leitura do que já existe; não move dinheiro.
+
+## Extratos, provedor e conciliação
+
+- **Uma porta de entrada:** OFX, CSV e provedor viram o mesmo formato e entram por `importar_extrato`. A chave do item é data, valor e descrição, numerados dentro do dia, por conta.
+- **O FITID do OFX não é usado como chave.** Bancos repetem e reaproveitam o FITID entre arquivos, e com ele reimportar podia duplicar. Duas transações iguais no mesmo dia continuam duas pela numeração.
+- **Provedor simulado:** na primeira sincronização busca 90 dias; depois, a partir do fim do último extrato daquela origem, com 7 dias de folga. Os códigos das transações não dependem da conexão, então reconectar não duplica. Bancos fictícios: Aurora (2 contas), Horizonte e "Instável" (sempre falha, para ver o erro no histórico).
+- **(mudou) Conciliar marca o lançamento como conferido.** Separar (o "Desfazer") devolve a situação, a data e a marcação de conferido que ele tinha antes (migration `20261221000003`). Os já conciliados passaram a conferidos.
+- **Nada é conciliado sozinho.** A tela sugere por valor igual, data próxima e descrição parecida; a pessoa confirma ou recusa. "Não é este" vale para toda a equipe.
+- **Histórico de sincronizações:** a tabela de erros planejada (`sincronizacao_erros`) virou uma coluna JSON (`sincronizacoes.erros`), com linha e motivo, sem dados do extrato.
+
+## Documentos
+
+- **Armazenamento:** o Supabase Storage que o projeto já usava (bucket privado `anexos`). Trocar o destino depois exige mexer só em `src/app/acoes-anexos.ts` e na rota `/api/anexos/[id]`.
+- **Um documento liga a um registro** (lançamento, conta, titular, cliente/fornecedor ou empreendimento) e segue a permissão dele. Tipos novos: extrato e relatório; `.ofx` é aceito.
+
+## Ambiente local e cópias
+
+- **`scripts/local.mjs`** força o Supabase local em `dev:local`, `build:local`, `seed` e `permissoes` e se recusa a rodar contra outro endereço. O site local usa a porta 3002 para não brigar com o de sempre.
+- **Cópia de segurança** (`npm run backup` / `npm run restaurar`) leva só dados e arquivos; a estrutura vem das migrations. A restauração regrava o tipo dos arquivos, que o Storage local guarda em atributos do arquivo e a cópia perderia.

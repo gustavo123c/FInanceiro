@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { ComprovanteLido } from "@/lib/financas/comprovante";
+import { registrarErro } from "@/lib/seguranca";
 
 /**
  * Recursos com IA (Claude): ler foto/PDF de comprovante e responder perguntas abertas.
@@ -82,7 +83,7 @@ export async function lerComprovanteComIA(arquivo: { dados: Buffer; tipo: string
       pessoa: c.pessoa?.trim() || null,
     };
   } catch (e) {
-    console.error("Falha ao ler comprovante com IA", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+    registrarErro("ler comprovante com IA", e);
     return null;
   }
 }
@@ -111,7 +112,7 @@ export async function responderComIA(pergunta: string, contexto: string, hoje: s
     if (r.stop_reason === "refusal") return null;
     return textoDa(r).trim() || null;
   } catch (e) {
-    console.error("Falha ao responder com IA", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+    registrarErro("responder com IA", e);
     return null;
   }
 }

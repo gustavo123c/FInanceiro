@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cabecalhosSeguranca, cookieSeguro, destinoSeguro } from "./seguranca";
+import { cabecalhosSeguranca, cookieSeguro, destinoSeguro, erroSemDados } from "./seguranca";
 
 describe("destinoSeguro", () => {
   it("aceita caminhos internos", () => {
@@ -43,5 +43,21 @@ describe("cookieSeguro", () => {
   it("força httpOnly, SameSite e Secure em produção", () => {
     expect(cookieSeguro({ maxAge: 10, httpOnly: false }, true)).toEqual({ maxAge: 10, httpOnly: true, sameSite: "lax", secure: true, path: "/" });
     expect(cookieSeguro(undefined, false).secure).toBe(false);
+  });
+});
+
+describe("erroSemDados", () => {
+  it("tira do log os valores que o Postgres repete, mas deixa código e nomes de restrição", () => {
+    const pg = {
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "extrato_itens_chave"',
+      details: "Key (conta_id, chave)=(c1, 2026-12-20|-750|tarifa teste|1) already exists.",
+    };
+    expect(erroSemDados(pg)).toBe('23505 duplicate key value violates unique constraint "extrato_itens_chave"');
+    expect(erroSemDados({ code: "22P02", message: 'invalid input syntax for type uuid: "PAGTO ENERGIA 12345-6"' })).toBe(
+      '22P02 invalid input syntax for type uuid: "…"',
+    );
+    expect(erroSemDados(new Error("conta 0001234-5 do CPF 52998224725 com 'Mercado'"))).toBe("conta …-5 do CPF … com '…'");
+    expect(erroSemDados(null)).toBe("erro sem mensagem");
   });
 });

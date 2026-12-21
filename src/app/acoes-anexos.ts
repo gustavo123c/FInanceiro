@@ -22,7 +22,7 @@ import {
   type Vinculo,
 } from "@/lib/anexos";
 import { COLUNAS_ANEXO, paraAnexo, type LinhaAnexo } from "@/lib/anexos-banco";
-import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
+import { ErroVisivel, mensagemSegura, registrarErro } from "@/lib/seguranca";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
 type Sessao = NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>;
@@ -131,7 +131,7 @@ export async function excluirAnexo(id: string): Promise<R> {
     const caminhos = data.map((a) => a.caminho as string | null).filter((c): c is string => !!c);
     if (caminhos.length) {
       const { error: sobrou } = await u.supabase.storage.from(BUCKET).remove(caminhos);
-      if (sobrou) console.error("anexo: registro apagado, mas o arquivo ficou", sobrou.message);
+      if (sobrou) registrarErro("anexo apagado, arquivo ficou", sobrou);
     }
     revalidatePath("/", "layout");
     return { ok: true };

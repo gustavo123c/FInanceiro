@@ -15,7 +15,7 @@ import { forcaSenha } from "@/lib/senha";
 import { MAX_PARCELAS, parcelar } from "@/lib/financas/parcelas";
 import { foraDoNormal } from "@/lib/financas/comparativo";
 import { anotarLogin, cliente as clienteSemLogin, esperaLogin, tempoDeEspera } from "@/lib/limite-login";
-import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
+import { ErroVisivel, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
 import type { StatusLancamento, TipoPessoa } from "@/lib/tipos-app";
 
@@ -597,7 +597,7 @@ export async function criarConta(_: EstadoEntrar, form: FormData): Promise<Estad
   if (error) {
     const codigo = Object.keys(ERROS_CADASTRO).find((k) => error.message.includes(k));
     if (codigo) return { ok: false, mensagem: ERROS_CADASTRO[codigo] };
-    console.error(error);
+    registrarErro("cadastro", error);
     return { ok: false, mensagem: "Não foi possível criar a conta agora. Tente de novo." };
   }
   await anotarLogin(limite.chave, false);

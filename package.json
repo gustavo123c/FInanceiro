@@ -14,7 +14,9 @@
     "dev:local": "node scripts/local.mjs next dev -p 3002",
     "build:local": "node scripts/local.mjs next build",
     "seed": "node scripts/local.mjs tsx scripts/seed.ts",
-    "permissoes": "node scripts/local.mjs tsx scripts/permissoes.ts"
+    "permissoes": "node scripts/local.mjs tsx scripts/permissoes.ts",
+    "backup": "node scripts/backup.mjs",
+    "restaurar": "node scripts/backup.mjs restaurar"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

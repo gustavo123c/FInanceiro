@@ -73,6 +73,36 @@ export class ErroVisivel extends Error {}
 /** Mensagem que pode ir para o navegador: a do ErroVisivel ou a genérica (o detalhe fica só no log do servidor). */
 export function mensagemSegura(e: unknown, generica: string): string {
   if (e instanceof ErroVisivel) return e.message;
-  console.error(e);
+  registrarErro("ação", e);
   return generica;
+}
+
+/**
+ * Texto de um erro sem os dados que vieram nele. Erros do Postgres repetem valores da linha (no detalhe e entre aspas
+ * na mensagem): descrição de extrato, número de conta, CPF. O log fica com o código, a mensagem sem os valores e os
+ * nomes de restrições e colunas, que ajudam a achar o problema.
+ */
+export function erroSemDados(e: unknown): string {
+  const limpar = (s: string) =>
+    s
+      .replace(/"([^"]*)"/g, (_, x: string) => (/^[a-z_][a-z0-9_.]*$/i.test(x) ? `"${x}"` : '"…"'))
+      .replace(/'[^']*'/g, "'…'")
+      .replace(/=\([^)]*\)/g, "=(…)")
+      .replace(/\d{4,}/g, "…")
+      .slice(0, 300);
+  if (e && typeof e === "object") {
+    const { code, message, name } = e as { code?: unknown; message?: unknown; name?: unknown };
+    const partes = [
+      typeof name === "string" && name !== "Error" ? name : "",
+      typeof code === "string" ? code : "",
+      typeof message === "string" ? limpar(message) : "",
+    ];
+    return partes.filter(Boolean).join(" ") || "erro sem mensagem";
+  }
+  return typeof e === "string" ? limpar(e) : "erro sem mensagem";
+}
+
+/** O único jeito de registrar erro no servidor: nunca o objeto inteiro, que pode trazer dados do extrato ou documentos. */
+export function registrarErro(onde: string, e: unknown) {
+  console.error(`[${onde}] ${erroSemDados(e)}`);
 }
