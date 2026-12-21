@@ -55,6 +55,7 @@ valores são inventados.
 | `beatriz` | Financeiro     | O mesmo que o Rafael                                                         |
 | `tiago`   | Consulta       | Só ler: painel, relatórios, listas, documentos (abrir e baixar)             |
 | `camila`  | Consulta       | O mesmo que o Tiago                                                          |
+| `teste` | Administrador | O mesmo que a Marina, para experimentar à vontade |
 
 Rodar `npm run seed` de novo apaga e recria só a empresa e os usuários da demonstração.
 

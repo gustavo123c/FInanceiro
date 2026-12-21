@@ -25,6 +25,7 @@ const EQUIPE: { usuario: string; nome: string; papel: Papel; cargo: string }[] =
   { usuario: "beatriz", nome: "Beatriz Alves", papel: "editor", cargo: "Analista financeira" },
   { usuario: "tiago", nome: "Tiago Moreira", papel: "visualizador", cargo: "Diretor de operações" },
   { usuario: "camila", nome: "Camila Rocha", papel: "visualizador", cargo: "Contadora (externa)" },
+  { usuario: "teste", nome: "Conta de teste", papel: "admin", cargo: "Testes" },
 ];
 
 const CATEGORIAS = [
