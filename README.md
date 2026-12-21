@@ -162,11 +162,13 @@ Excel, OFX e CSV; até 20 MB cada e 500 MB por empresa). Um documento pode estar
 titular, cliente ou fornecedor e empreendimento, e segue as permissões do registro ligado. Os arquivos abrem por um
 endereço do site que confere o acesso e gera um link do Storage válido por 1 minuto.
 
-## Antes de publicar
+## Publicação
 
-Nada desta fase foi publicado. Para levar a produção, aplique antes, no banco de produção, as migrations
-`20261221000001_modulo_financeiro.sql`, `20261221000002_equipe.sql` e `20261221000003_conciliado_conferido.sql`. O código
-novo depende delas.
+Esta fase foi publicada em 21/12/2026. As migrations `20261221000001_modulo_financeiro.sql`,
+`20261221000002_equipe.sql` e `20261221000003_conciliado_conferido.sql` foram aplicadas no banco de produção antes do
+envio do código (o código novo depende delas). Antes disso, cópias de todas as tabelas foram guardadas no próprio banco,
+nos schemas fechados `backup_20261221` e `backup_20261221_b`, que a API não enxerga. Podem ser apagados quando não forem
+mais necessários.
 
 ## Fora desta fase
 
