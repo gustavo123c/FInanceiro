@@ -431,8 +431,8 @@ async function main() {
       valor: l.tipo === "entrada" ? l.valor_centavos : -l.valor_centavos,
       descricao: `PAGTO ${l.descricao}`.toUpperCase(),
     })),
-    { data: dia(hoje, -4), valor: -1890, descricao: "TARIFA PIX" },
-    { data: dia(hoje, -4), valor: -1890, descricao: "TARIFA PIX" },
+    { data: dia(hoje, -4), valor: -2240, descricao: "TARIFA PIX" },
+    { data: dia(hoje, -4), valor: -2240, descricao: "TARIFA PIX" },
     { data: dia(hoje, -2), valor: -1275000, descricao: "BOLETO LOCADORA PRIME" },
     { data: dia(hoje, -1), valor: 250000, descricao: "PIX RECEBIDO DEVOLUCAO CAUCAO" },
   ].map((i) => ({ ...i, descricao: i.descricao.slice(0, 120), base: `${i.data}|${i.valor}|${normalizar(i.descricao.slice(0, 120))}` }));

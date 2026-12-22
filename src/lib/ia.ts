@@ -13,6 +13,16 @@ export function iaDisponivel() {
   return !!process.env.ANTHROPIC_API_KEY;
 }
 
+/**
+ * Reserva um uso de IA para quem está logado: 40 por dia por pessoa e 500 no site. O banco conta (public.usar_ia).
+ * Se a contagem falhar, não usa a IA: cada chamada custa dinheiro.
+ */
+export async function reservarIA(supabase: { rpc: (f: "usar_ia") => PromiseLike<{ data: unknown; error: unknown }> }): Promise<boolean> {
+  const { data, error } = await supabase.rpc("usar_ia");
+  if (error) registrarErro("limite da IA", error);
+  return !error && data === true;
+}
+
 const MODELO = "claude-opus-5-5";
 let cliente: Anthropic | null = null;
 const claude = () => (cliente ??= new Anthropic());

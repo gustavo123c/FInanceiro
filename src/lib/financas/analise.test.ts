@@ -49,33 +49,33 @@ describe("Início", () => {
   it("composição do mês: gasto + investido + sobra = 100% do recebido", () => {
     const c = composicao(r);
     expect(c.gasto + c.investido + c.sobra).toBeCloseTo(1, 10);
-    expect(c.gasto).toBeCloseTo(56086 / 120400, 10);
+    expect(c.gasto).toBeCloseTo(57775 / 182300, 10);
     expect(c.excedente).toBe(0);
   });
   it("gasto por dia soma o total gasto do mês", () => {
     const dias = gastoPorDia(DEZ, "2026-12", MODO_CARTAO_SEED);
-    expect(dias.reduce((a, b) => a + b, 0)).toBe(56086);
-    expect(dias[5]).toBe(8000 + 8000 + 5870 + 3538 + 1290 + 5000 + 5600 + 1890); // dia 6
+    expect(dias.reduce((a, b) => a + b, 0)).toBe(57775);
+    expect(dias[5]).toBe(9500 + 7000 + 4230 + 3120 + 2190 + 3500 + 4860 + 2240); // dia 6
   });
   it("ritmo sem histórico não inventa comparação", () => {
     const rt = ritmoDoMes(DEZ, "2026-12", [{ mes: "2026-11", movs: [] }], HOJE, MODO_CARTAO_SEED);
     expect(rt.media).toBeNull();
     expect(rt.atual).toHaveLength(8);
-    expect(rt.atual[7]).toBe(56086);
+    expect(rt.atual[7]).toBe(57775);
     expect(fraseRitmo(rt)).toMatch(/Ainda não há meses anteriores/);
   });
   it("ritmo compara com a média dos meses anteriores no mesmo dia", () => {
-    const nov: Movimento[] = [{ id: "n", tipo: "saida", valorCentavos: 60000, data: "2026-11-03", descricao: "Aluguel" }];
+    const nov: Movimento[] = [{ id: "n", tipo: "saida", valorCentavos: 62000, data: "2026-11-03", descricao: "Aluguel" }];
     const rt = ritmoDoMes(DEZ, "2026-12", [{ mes: "2026-11", movs: nov }], HOJE, MODO_CARTAO_SEED);
     expect(rt.mesesComparados).toBe(1);
-    expect(rt.variacao).toBeCloseTo((56086 - 60000) / 60000, 10);
+    expect(rt.variacao).toBeCloseTo((57775 - 62000) / 62000, 10);
     expect(fraseRitmo(rt)).toBe("Você está 7% abaixo do seu ritmo normal.");
     expect(fraseRitmo({ ...rt, variacao: 2 })).toBe("Você está gastando 3× o seu ritmo normal.");
     expect(fraseRitmo({ ...rt, variacao: 1.5 })).toBe("Você está gastando 2,5× o seu ritmo normal.");
     expect(fraseRitmo({ ...rt, variacao: 20.43 })).toBe("Você está gastando 21× o seu ritmo normal.");
   });
   it("frase de comparação do saldo", () => {
-    expect(fraseComparacaoSaldo(57924, 45924, "2026-11")).toBe("R$ 120,00 a mais que novembro");
+    expect(fraseComparacaoSaldo(114475, 102475, "2026-11")).toBe("R$ 120,00 a mais que novembro");
     expect(fraseComparacaoSaldo(100, 200, "2026-11")).toBe("R$ 1,00 a menos que novembro");
     expect(fraseComparacaoSaldo(100, null, "2026-11")).toBeNull();
   });
@@ -85,10 +85,10 @@ describe("Resumo", () => {
   it("resumo por mês bate com o resumo do mês", () => {
     const [nov, dez] = resumoPorMes(SEED_DEZEMBRO, ["2026-11", "2026-12"], MODO_CARTAO_SEED);
     expect(nov).toMatchObject({ entradas: 0, saidas: 0 });
-    expect(dez).toMatchObject({ entradas: 120400, saidas: 56086, investido: 0 }); // investimento sem data fica fora
+    expect(dez).toMatchObject({ entradas: 182300, saidas: 57775, investido: 0 }); // investimento sem data fica fora
   });
   it("taxa de economia", () => {
-    expect(taxaDeEconomia(r)).toBeCloseTo((120400 - 56086) / 120400, 10);
+    expect(taxaDeEconomia(r)).toBeCloseTo((182300 - 57775) / 182300, 10);
     expect(taxaDeEconomia(calcularResumo([], "por_compra"))).toBeNull();
   });
   it("comparação por categoria com o mês anterior", () => {
@@ -96,19 +96,19 @@ describe("Resumo", () => {
     const c = compararCategorias(r, calcularResumo(nov, MODO_CARTAO_SEED));
     const t = c.find((x) => x.categoria === "Transporte")!;
     expect(t.anterior).toBe(7000);
-    expect(t.variacao).toBeCloseTo((10474 - 7000) / 7000, 10);
+    expect(t.variacao).toBeCloseTo((11880 - 7000) / 7000, 10);
     expect(c.find((x) => x.categoria === "Lazer")!.variacao).toBeNull();
     expect(c.reduce((s, x) => s + x.participacao, 0)).toBeCloseTo(1, 10);
   });
   it("insights usam só números reais (no máximo 3)", () => {
     const ins = gerarInsights(DEZ, [], MODO_CARTAO_SEED, "novembro");
     expect(ins.length).toBeLessThanOrEqual(3);
-    expect(ins).toContain("Uber: 6 vezes, R$ 104,74 no total, média de R$ 17,46.");
-    expect(ins).toContain("Seu maior gasto foi Gasolina, R$ 80,00.");
+    expect(ins).toContain("Uber: 6 vezes, R$ 118,80 no total, média de R$ 19,80.");
+    expect(ins).toContain("Seu maior gasto foi Gasolina, R$ 95,00.");
     expect(gerarInsights([], [], MODO_CARTAO_SEED, "novembro")).toEqual([]);
   });
   it("valores curtos para eixos", () => {
-    expect(formatarCurto(120400)).toBe("R$ 1,2 mil");
+    expect(formatarCurto(182300)).toBe("R$ 1,8 mil");
     expect(formatarCurto(98000)).toBe("R$ 980");
     expect(formatarCurto(1500000)).toBe("R$ 15 mil");
     expect(formatarCurto(100000)).toBe("R$ 1 mil");
@@ -118,12 +118,12 @@ describe("Resumo", () => {
 describe("recorrências detectadas", () => {
   it("mesmo valor, mesma descrição, dia parecido em meses diferentes", () => {
     const movs: Movimento[] = [
-      { id: "1", tipo: "saida", valorCentavos: 1290, data: "2026-10-06", descricao: "Spotify" },
-      { id: "2", tipo: "saida", valorCentavos: 1290, data: "2026-11-07", descricao: "spotify" },
-      { id: "3", tipo: "saida", valorCentavos: 1290, data: "2026-12-06", descricao: "Spotify" },
-      { id: "4", tipo: "saida", valorCentavos: 2093, data: "2026-12-04", descricao: "Uber" },
+      { id: "1", tipo: "saida", valorCentavos: 2190, data: "2026-10-06", descricao: "Spotify" },
+      { id: "2", tipo: "saida", valorCentavos: 2190, data: "2026-11-07", descricao: "spotify" },
+      { id: "3", tipo: "saida", valorCentavos: 2190, data: "2026-12-06", descricao: "Spotify" },
+      { id: "4", tipo: "saida", valorCentavos: 2450, data: "2026-12-04", descricao: "Uber" },
     ];
-    expect(detectarRecorrencias(movs)).toEqual([{ descricao: "Spotify", valorCentavos: 1290, dia: 6, meses: 3, tipo: "saida" }]);
+    expect(detectarRecorrencias(movs)).toEqual([{ descricao: "Spotify", valorCentavos: 2190, dia: 6, meses: 3, tipo: "saida" }]);
     expect(detectarRecorrencias(movs, ["Spotify"])).toEqual([]);
   });
 });
@@ -132,13 +132,13 @@ describe("OFX", () => {
   it("lê transações do extrato", () => {
     const ofx = `OFXHEADER:100
 <OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>
-<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261204120000[-3:BRT]<TRNAMT>-20.93<FITID>1<MEMO>UBER *TRIP</STMTTRN>
-<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261205<TRNAMT>65.00<FITID>2<NAME>PIX ZECA</STMTTRN>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261204120000[-3:BRT]<TRNAMT>-24.50<FITID>1<MEMO>UBER *TRIP</STMTTRN>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261205<TRNAMT>65.00<FITID>2<NAME>PIX CAIO</STMTTRN>
 </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
     expect(lerOFX(ofx)).toEqual([
       ["Data", "Descrição", "Valor"],
-      ["2026-12-04", "UBER *TRIP", -20.93],
-      ["2026-12-05", "PIX ZECA", 65],
+      ["2026-12-04", "UBER *TRIP", -24.5],
+      ["2026-12-05", "PIX CAIO", 65],
     ]);
   });
 });

@@ -5,7 +5,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor, usuarioAtual } from "@/lib/supabase/server";
-import { anotarLogin, esperaLogin, tempoDeEspera } from "@/lib/limite-login";
+import { tempoDeEspera, tentar } from "@/lib/limite-login";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
 type Cliente = Awaited<ReturnType<typeof criarClienteServidor>>;
@@ -18,13 +18,15 @@ async function fatorAtivo(supabase: Cliente) {
   return (data?.all ?? []).find((f) => f.factor_type === "totp" && f.status === "verified") ?? null;
 }
 
-/** Confere o código com limite de tentativas por aparelho (8 erros em 15 minutos). */
+/** Confere o código com limite de tentativas por aparelho (8 em 15 minutos) e por conta (10, somando todos). */
 async function conferirCodigo(supabase: Cliente, factorId: string, codigo: string): Promise<string | null> {
   if (!CODIGO.test(codigo)) return "Digite os 6 números do app.";
-  const limite = await esperaLogin("codigo");
+  const { data: sessao } = await supabase.auth.getClaims();
+  if (!sessao?.claims?.sub) return "Sua sessão expirou. Entre de novo.";
+  const limite = await tentar("codigo", sessao.claims.sub);
   if (limite.segundos > 0) return `Muitos códigos errados. Espere ${tempoDeEspera(limite.segundos)} e tente de novo.`;
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: codigo });
-  await anotarLogin(limite.chave, !error);
+  if (!error) await limite.acertou();
   return error ? "Código errado ou vencido. Confira o app e digite o número que está aparecendo agora." : null;
 }
 

@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { KeyRound } from "lucide-react";
+import { comoTrocarSenha } from "@/lib/senha";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { FormNovaSenha } from "./FormNovaSenha";
 
 async function Conteudo() {
   const u = await usuarioAtual();
   if (!u) redirect("/entrar?erro=link");
-  return <FormNovaSenha />;
+  const { data } = await u.supabase.auth.getClaims();
+  return <FormNovaSenha pedirAtual={comoTrocarSenha(data?.claims?.amr) === "pedir-atual"} />;
 }
 
 export default function NovaSenha() {
@@ -18,7 +20,7 @@ export default function NovaSenha() {
           <KeyRound className="size-6" />
         </span>
         <h1 className="text-3xl font-bold tracking-tight">Escolha sua senha</h1>
-        <p className="text-texto-2">Daqui em diante, você entra com seu e-mail e esta senha, sem precisar de link.</p>
+        <p className="text-texto-2">Daqui em diante, você entra com esta senha. Os outros aparelhos conectados vão precisar entrar de novo.</p>
       </div>
       <Suspense>
         <Conteudo />

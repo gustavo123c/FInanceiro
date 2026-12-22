@@ -8,15 +8,15 @@ describe("racha", () => {
     expect(dividirIgual(0, 3)).toEqual([]);
   });
   it("você fica com o centavo que sobra", () => {
-    expect(partesDoRacha(1000, ["Malu", "Zeca"], true)).toEqual([
-      { pessoa: "Malu", valorCentavos: 333 },
-      { pessoa: "Zeca", valorCentavos: 333 },
+    expect(partesDoRacha(1000, ["Nina", "Caio"], true)).toEqual([
+      { pessoa: "Nina", valorCentavos: 333 },
+      { pessoa: "Caio", valorCentavos: 333 },
     ]);
   });
   it("sem você, tudo vai para os outros", () => {
-    expect(partesDoRacha(5000, ["Malu", " ", "Zeca"], false)).toEqual([
-      { pessoa: "Malu", valorCentavos: 2500 },
-      { pessoa: "Zeca", valorCentavos: 2500 },
+    expect(partesDoRacha(5000, ["Nina", " ", "Caio"], false)).toEqual([
+      { pessoa: "Nina", valorCentavos: 2500 },
+      { pessoa: "Caio", valorCentavos: 2500 },
     ]);
   });
 });

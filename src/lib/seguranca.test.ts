@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cabecalhosSeguranca, cookieSeguro, destinoSeguro, erroSemDados } from "./seguranca";
+import { cabecalhosSeguranca, cookieSeguro, destinoSeguro, erroDoBanco, erroSemDados, servicoDePush } from "./seguranca";
 
 describe("destinoSeguro", () => {
   it("aceita caminhos internos", () => {
@@ -67,5 +67,37 @@ describe("https forçado", () => {
   it("vale com o Supabase em https e fica de fora só com o Supabase local", () => {
     expect(csp("https://exemplo.supabase.co")).toContain("upgrade-insecure-requests");
     expect(csp("http://127.0.0.1:54321")).not.toContain("upgrade-insecure-requests");
+  });
+});
+
+describe("servicoDePush", () => {
+  it("aceita os serviços dos navegadores", () => {
+    for (const ok of [
+      "https://fcm.googleapis.com/fcm/send/abc:123",
+      "https://updates.push.services.mozilla.com/wpush/v2/x",
+      "https://web.push.apple.com/Q1",
+      "https://wns2-par02p.notify.windows.com/w/?token=x",
+    ])
+      expect(servicoDePush(ok)).toBe(true);
+  });
+  it("recusa qualquer outro endereço, inclusive os que imitam", () => {
+    for (const ruim of [
+      "http://fcm.googleapis.com/x",
+      "https://fcm.googleapis.com.mal.com/x",
+      "https://fcm.googleapis.com@mal.com/x",
+      "https://mal.com/https://fcm.googleapis.com/",
+      "https://malpush.apple.com/x",
+      "https://169.254.169.254/latest",
+      "https://localhost/",
+    ])
+      expect(servicoDePush(ruim)).toBe(false);
+  });
+});
+
+describe("erroDoBanco", () => {
+  it("só mostra as frases das nossas funções", () => {
+    expect(erroDoBanco({ code: "P0001", message: "Limite do plano." }, "x")).toBe("Limite do plano.");
+    expect(erroDoBanco({ code: "23514", message: "violates check (12345)" }, "x")).toBe("x");
+    expect(erroDoBanco(null, "x")).toBe("x");
   });
 });

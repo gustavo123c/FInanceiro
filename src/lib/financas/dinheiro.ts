@@ -1,6 +1,6 @@
 // Valores sempre em centavos (inteiro). Nunca usar float para dinheiro.
 
-/** Formata centavos no padrão brasileiro: 120400 → "R$ 1.204,00". */
+/** Formata centavos no padrão brasileiro: 182300 → "R$ 1.823,00". */
 export function formatarBRL(centavos: number, opcoes: { sinal?: boolean } = {}): string {
   if (!Number.isInteger(centavos)) throw new Error("valor em centavos deve ser inteiro");
   const negativo = centavos < 0;
@@ -16,7 +16,7 @@ export function formatarBRL(centavos: number, opcoes: { sinal?: boolean } = {}):
 
 /**
  * Converte texto de valor em centavos.
- * Aceita "20,93", "R$ 1.204,00", "80", "1204.5", "1.204". Retorna null se não for valor.
+ * Aceita "24,50", "R$ 1.823,00", "80", "1204.5", "1.204". Retorna null se não for valor.
  */
 export function parseValorBR(texto: string): number | null {
   let t = texto
@@ -34,7 +34,7 @@ export function parseValorBR(texto: string): number | null {
     if (inteiro.includes(".") && !/^\d{1,3}(\.\d{3})+$/.test(inteiro)) return null;
     t = inteiro.replace(/\./g, "") + "." + dec.padEnd(2, "0");
   } else if (t.includes(".")) {
-    // Só pontos: "1.204" (milhar) ou "20.93" (decimal no estilo americano).
+    // Só pontos: "1.204" (milhar) ou "24.50" (decimal no estilo americano).
     if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
     else if (!/^\d+\.\d{1,2}$/.test(t)) return null;
   }

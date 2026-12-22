@@ -65,7 +65,7 @@ const RECURSOS = [
   { icone: BellRing, texto: "Aviso antes de estourar" },
 ];
 
-const EXEMPLOS = ["🚗 uber 20,93", "🛒 mercado 187,40", "💸 pix da Ana 50", "☕ café 8,50", "⛽ gasolina 150", "🍕 ifood 54,90", "📱 celular 3× 400"];
+const EXEMPLOS = ["🚗 uber 24,50", "🛒 mercado 187,40", "💸 pix da Ana 50", "☕ café 8,50", "⛽ gasolina 150", "🍕 ifood 54,90", "📱 celular 3× 400"];
 
 export default function Entrar({ searchParams }: PageProps<"/entrar">) {
   const google = process.env.NEXT_PUBLIC_GOOGLE_ATIVO === "1";
@@ -91,7 +91,7 @@ export default function Entrar({ searchParams }: PageProps<"/entrar">) {
               <span className="texto-gradiente">sem planilha.</span>
             </h1>
             <p className="login-surge text-texto-2 max-w-md sm:text-lg" style={{ "--atraso": "160ms" } as React.CSSProperties}>
-              Mande o print do Pix, o extrato ou digite “uber 20,93”. O site organiza o resto.
+              Mande o print do Pix, o extrato ou digite “uber 24,50”. O site organiza o resto.
             </p>
           </div>
 

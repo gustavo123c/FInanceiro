@@ -5,6 +5,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { PADRAO_USUARIO } from "@/lib/login";
 import { capitalizar } from "@/lib/financas/texto";
@@ -28,7 +29,7 @@ async function executar<T extends object>(f: (u: Sessao) => Promise<R<T>>): Prom
     return r;
   } catch (e) {
     if (e instanceof z.ZodError) return { ok: false, erro: e.issues[0]?.message ?? "Dados inválidos" };
-    return { ok: false, erro: e instanceof Error ? e.message : "Algo deu errado" };
+    return { ok: false, erro: mensagemSegura(e, "Algo deu errado. Tente de novo.") };
   }
 }
 
@@ -40,17 +41,17 @@ async function papelAtual(u: Sessao): Promise<Papel | null> {
 async function exigirPapel(u: Sessao, permitidos: Papel[]) {
   const p = await papelAtual(u);
   if (!p || !permitidos.includes(p)) {
-    throw new Error(permitidos.includes("editor") ? "Seu acesso é só de leitura nesta empresa." : "Só administradores podem fazer isso.");
+    throw new ErroVisivel(permitidos.includes("editor") ? "Seu acesso é só de leitura nesta empresa." : "Só administradores podem fazer isso.");
   }
   return p;
 }
 
 function erroBanco(error: { code?: string; message?: string } | null, duplicado = "Já existe um item com esse nome.") {
   if (!error) return;
-  if (error.code === "23505") throw new Error(duplicado);
-  if (error.code === "P0001" && error.message) throw new Error(error.message); // mensagens das nossas funções SQL
-  if (error.code === "42501") throw new Error("Você não tem permissão para isso.");
-  throw new Error("Não foi possível salvar.");
+  if (error.code === "23505") throw new ErroVisivel(duplicado);
+  if (error.code === "P0001" && error.message) throw new ErroVisivel(error.message); // mensagens das nossas funções SQL
+  if (error.code === "42501") throw new ErroVisivel("Você não tem permissão para isso.");
+  throw new ErroVisivel("Não foi possível salvar.");
 }
 
 // ---------------------------------------------------------------- fluxo dos lançamentos
@@ -85,7 +86,7 @@ export async function atualizarFluxo(
         .update(dados)
         .in("id", lista.slice(i, i + 200))
         .select("id");
-      if (error?.code === "23503") throw new Error("Essa opção não existe mais na empresa. Atualize a página.");
+      if (error?.code === "23503") throw new ErroVisivel("Essa opção não existe mais na empresa. Atualize a página.");
       erroBanco(error);
       alterados += data?.length ?? 0;
     }
@@ -108,7 +109,7 @@ export async function excluirComentario(id: string): Promise<R> {
   return executar(async (u) => {
     const { data, error } = await u.supabase.from("comentarios").delete().eq("id", uuid.parse(id)).select("id");
     erroBanco(error);
-    if (!data?.length) throw new Error("Só quem escreveu (ou um admin) pode apagar.");
+    if (!data?.length) throw new ErroVisivel("Só quem escreveu (ou um admin) pode apagar.");
     return { ok: true };
   });
 }
@@ -232,7 +233,7 @@ export async function salvarEmpresa(e: { nome: string; documento: string; logoUr
 export async function trocarEmpresa(empresaId: string): Promise<R> {
   return executar(async (u) => {
     const { error } = await u.supabase.rpc("trocar_empresa", { empresa: uuid.parse(empresaId) });
-    if (error) throw new Error("Você não faz parte dessa empresa.");
+    if (error) throw new ErroVisivel("Você não faz parte dessa empresa.");
     return { ok: true };
   });
 }
@@ -273,10 +274,11 @@ export async function adicionarMembro(entrada: z.input<typeof esquemaMembro>): P
       p_cargo: m.cargo,
     });
     if (error) {
-      if (error.message.includes("usuario_existe")) throw new Error("Esse usuário já existe. Escolha outro nome de usuário.");
-      if (error.message.includes("limite_do_plano")) throw new Error("O plano da empresa não permite mais pessoas.");
-      if (error.code === "42501") throw new Error("Só administradores podem fazer isso.");
-      throw new Error("Não foi possível criar a conta agora.");
+      if (error.message.includes("usuario_existe")) throw new ErroVisivel("Esse usuário já existe. Escolha outro nome de usuário.");
+      if (error.message.includes("senha_fraca")) throw new ErroVisivel("Essa senha é fácil de adivinhar. Misture palavras, números ou símbolos.");
+      if (error.message.includes("limite_do_plano")) throw new ErroVisivel("O plano da empresa não permite mais pessoas.");
+      if (error.code === "42501") throw new ErroVisivel("Só administradores podem fazer isso.");
+      throw new ErroVisivel("Não foi possível criar a conta agora.");
     }
     return { ok: true };
   });
@@ -303,7 +305,7 @@ export async function alterarMembro(usuarioId: string, mudanca: { papel?: Papel;
 export async function removerMembro(usuarioId: string): Promise<R> {
   return executar(async (u) => {
     await exigirPapel(u, ["admin"]);
-    if (usuarioId === u.id) throw new Error("Para sair da empresa, peça a outro administrador.");
+    if (usuarioId === u.id) throw new ErroVisivel("Para sair da empresa, peça a outro administrador.");
     const { data: empresaId } = await u.supabase.rpc("empresa_atual");
     const { error } = await u.supabase
       .from("membros")

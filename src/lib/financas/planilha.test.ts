@@ -16,12 +16,12 @@ function ler(linhas: Celula[][]) {
 
 describe("valores e datas", () => {
   it("lê valores com sinal", () => {
-    expect(lerValor("-20,93")).toBe(-2093);
-    expect(lerValor("R$ 1.204,00")).toBe(120400);
+    expect(lerValor("-24,50")).toBe(-2450);
+    expect(lerValor("R$ 1.823,00")).toBe(182300);
     expect(lerValor("(50,00)")).toBe(-5000);
     expect(lerValor("80,00 D")).toBe(-8000);
     expect(lerValor("1,234.56")).toBe(123456);
-    expect(lerValor(-14.96)).toBe(-1496);
+    expect(lerValor(-17.3)).toBe(-1730);
     expect(lerValor("abc")).toBeNull();
   });
   it("lê datas", () => {
@@ -39,13 +39,13 @@ describe("planilhas de banco", () => {
   it("extrato de conta Nubank (CSV): negativo = saída", () => {
     const csv = `Data,Valor,Identificador,Descrição
 04/12/2026,800.00,a1,Transferência recebida pelo Pix - TRABALHO LTDA
-04/12/2026,-20.93,a2,Compra no débito - Uber
-05/12/2026,65.00,a3,Transferência recebida pelo Pix - ZECA
+04/12/2026,-24.50,a2,Compra no débito - Uber
+05/12/2026,65.00,a3,Transferência recebida pelo Pix - CAIO
 06/12/2026,-80.00,a4,Compra no débito - Posto Shell`;
     const itens = ler(lerCSV(csv));
     expect(itens.map((i) => [i.tipo, i.valorCentavos, i.data])).toEqual([
       ["entrada", 80000, "2026-12-04"],
-      ["saida", 2093, "2026-12-04"],
+      ["saida", 2450, "2026-12-04"],
       ["entrada", 6500, "2026-12-05"],
       ["saida", 8000, "2026-12-06"],
     ]);
@@ -82,19 +82,19 @@ describe("planilha feita à mão", () => {
       ["Entradas"],
       ["Data", "Descrição", "Valor", "Categoria"],
       ["04/12", "Salário", 800, ""],
-      ["05/12", "Zeca", 65, ""],
+      ["05/12", "Caio", 65, ""],
       [],
       ["Saídas"],
       ["Data", "Descrição", "Valor", "Categoria"],
-      ["04/12", "Fatura cartão", 62.02, "Cartão"],
+      ["04/12", "Fatura cartão", 88.75, "Cartão"],
       ["05/12", "Bar", 50, "Bar"],
-      ["05/12", "Uber", "14,96", "uber"],
+      ["05/12", "Uber", "17,30", "uber"],
       ["06/12", "Gasolina", "", "Combustível"],
     ];
     const itens = ler(linhas);
     expect(itens.map((i) => [i.descricao, i.tipo, i.categoria])).toEqual([
       ["Salário", "entrada", null],
-      ["Zeca", "entrada", null],
+      ["Caio", "entrada", null],
       ["Fatura cartão", "saida", "Cartão de crédito"],
       ["Bar", "saida", "Lazer"],
       ["Uber", "saida", "Transporte"],
@@ -107,34 +107,34 @@ describe("planilha feita à mão", () => {
   it("coluna de tipo e linha sem data", () => {
     const linhas: Celula[][] = [
       ["Tipo", "O que", "Valor", "Data"],
-      ["investimento", "Tesouro", "63,90", ""],
-      ["entrada", "Claudia", "320", "07/12/2026"],
+      ["investimento", "Tesouro", "100,50", ""],
+      ["entrada", "Renata", "320", "07/12/2026"],
     ];
     const itens = ler(linhas);
-    expect(itens[0]).toMatchObject({ tipo: "investimento", valorCentavos: 6390, data: null });
+    expect(itens[0]).toMatchObject({ tipo: "investimento", valorCentavos: 10050, data: null });
     expect(itens[0].avisos).toContain("data_nao_encontrada");
     expect(itens[1]).toMatchObject({ tipo: "entrada", valorCentavos: 32000 });
   });
 
   it("sem cabeçalho: adivinha as colunas", () => {
     const linhas: Celula[][] = [
-      ["04/12/2026", "Uber", "20,93"],
+      ["04/12/2026", "Uber", "24,50"],
       ["05/12/2026", "Bar", "50,00"],
-      ["06/12/2026", "Spotify", "12,90"],
+      ["06/12/2026", "Spotify", "21,90"],
     ];
     const itens = ler(linhas);
     expect(itens.map((i) => [i.descricao, i.valorCentavos])).toEqual([
-      ["Uber", 2093],
+      ["Uber", 2450],
       ["Bar", 5000],
-      ["Spotify", 1290],
+      ["Spotify", 2190],
     ]);
   });
 
   it("marca linhas repetidas na própria planilha", () => {
     const linhas: Celula[][] = [
       ["Data", "Descrição", "Valor"],
-      ["04/12/2026", "Uber", "20,93"],
-      ["04/12/2026", "uber", "20,93"],
+      ["04/12/2026", "Uber", "24,50"],
+      ["04/12/2026", "uber", "24,50"],
     ];
     const itens = ler(linhas);
     expect(itens[0].avisos).not.toContain("duplicata_no_arquivo");
@@ -144,34 +144,34 @@ describe("planilha feita à mão", () => {
   it("a planilha de dezembro inteira chega aos totais esperados", () => {
     const linhas: Celula[][] = [
       ["Data", "Descrição", "Valor", "Tipo", "Categoria", "Pessoa"],
-      ["04/12/2026", "Salário", "800,00", "entrada", "", ""],
-      ["05/12/2026", "Zeca", "65,00", "entrada", "", "Zeca"],
-      ["07/12/2026", "Heitor", "19,00", "entrada", "", "Heitor"],
-      ["07/12/2026", "Claudia", "320,00", "entrada", "", "Claudia"],
-      ["04/12/2026", "Fatura cartão de crédito", "62,02", "saída", "Cartão de crédito", ""],
-      ["04/12/2026", "Uber", "20,93", "saída", "Transporte", ""],
-      ["05/12/2026", "Bar", "50,00", "saída", "Lazer", ""],
-      ["05/12/2026", "Uber", "14,96", "saída", "Transporte", ""],
-      ["06/12/2026", "Gasolina", "80,00", "saída", "Combustível", ""],
-      ["06/12/2026", "Malu", "80,00", "saída", "", "Malu"],
-      ["06/12/2026", "Malu", "58,70", "saída", "", "Malu"],
-      ["06/12/2026", "Uber", "35,38", "saída", "Transporte", ""],
-      ["06/12/2026", "Spotify", "12,90", "saída", "Assinaturas", ""],
-      ["06/12/2026", "Malu", "50,00", "saída", "", "Malu"],
-      ["06/12/2026", "Comida", "56,00", "saída", "Alimentação", ""],
-      ["06/12/2026", "Uber", "18,90", "saída", "Transporte", ""],
-      ["07/12/2026", "Comida", "6,50", "saída", "Alimentação", ""],
-      ["07/12/2026", "Uber", "3,87", "saída", "Transporte", ""],
-      ["07/12/2026", "Uber", "10,70", "saída", "Transporte", ""],
-      ["", "Investimento", "63,90", "investimento", "", ""],
+      ["04/12/2026", "Salário", "1.500,00", "entrada", "", ""],
+      ["05/12/2026", "Caio", "55,00", "entrada", "", "Caio"],
+      ["07/12/2026", "Igor", "28,00", "entrada", "", "Igor"],
+      ["07/12/2026", "Renata", "240,00", "entrada", "", "Renata"],
+      ["04/12/2026", "Fatura cartão de crédito", "88,75", "saída", "Cartão de crédito", ""],
+      ["04/12/2026", "Uber", "24,50", "saída", "Transporte", ""],
+      ["05/12/2026", "Bar", "45,00", "saída", "Lazer", ""],
+      ["05/12/2026", "Uber", "17,30", "saída", "Transporte", ""],
+      ["06/12/2026", "Gasolina", "95,00", "saída", "Combustível", ""],
+      ["06/12/2026", "Nina", "70,00", "saída", "", "Nina"],
+      ["06/12/2026", "Nina", "42,30", "saída", "", "Nina"],
+      ["06/12/2026", "Uber", "31,20", "saída", "Transporte", ""],
+      ["06/12/2026", "Spotify", "21,90", "saída", "Assinaturas", ""],
+      ["06/12/2026", "Nina", "35,00", "saída", "", "Nina"],
+      ["06/12/2026", "Comida", "48,60", "saída", "Alimentação", ""],
+      ["06/12/2026", "Uber", "22,40", "saída", "Transporte", ""],
+      ["07/12/2026", "Comida", "12,40", "saída", "Alimentação", ""],
+      ["07/12/2026", "Uber", "9,60", "saída", "Transporte", ""],
+      ["07/12/2026", "Uber", "13,80", "saída", "Transporte", ""],
+      ["", "Investimento", "100,50", "investimento", "", ""],
     ];
     const itens = ler(linhas);
     const movs = itens.map((it, i) => ({ id: String(i), ...it, valorCentavos: it.valorCentavos! }));
     const r = calcularResumo(movs, "so_fatura");
-    expect(formatarBRL(r.entradas)).toBe("R$ 1.204,00");
-    expect(formatarBRL(r.saidas)).toBe("R$ 560,86");
-    expect(formatarBRL(r.investido)).toBe("R$ 63,90");
-    expect(formatarBRL(r.saldo)).toBe("R$ 579,24");
-    expect(r.porCategoria[0]).toEqual({ categoria: "Transferência para pessoas", total: 18870 });
+    expect(formatarBRL(r.entradas)).toBe("R$ 1.823,00");
+    expect(formatarBRL(r.saidas)).toBe("R$ 577,75");
+    expect(formatarBRL(r.investido)).toBe("R$ 100,50");
+    expect(formatarBRL(r.saldo)).toBe("R$ 1.144,75");
+    expect(r.porCategoria[0]).toEqual({ categoria: "Transferência para pessoas", total: 14730 });
   });
 });

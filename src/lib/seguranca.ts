@@ -68,6 +68,16 @@ export function cookieSeguro<T extends object>(opcoes: T | undefined, producao =
   return { ...opcoes, httpOnly: true, sameSite: "lax" as const, secure: producao, path: "/" };
 }
 
+/**
+ * O endereço é de um serviço de notificação de navegador (Chrome, Firefox, Safari, Edge)? O servidor envia pedidos para ele,
+ * então nunca pode ser um endereço qualquer. O banco repete a lista em registrar_inscricao_push.
+ */
+export function servicoDePush(endereco: string): boolean {
+  return /^https:\/\/(fcm\.googleapis\.com|android\.googleapis\.com|([a-z0-9-]+\.)+push\.services\.mozilla\.com|([a-z0-9-]+\.)+push\.apple\.com|([a-z0-9-]+\.)+notify\.windows\.com)\//.test(
+    endereco,
+  );
+}
+
 /** Erro com mensagem feita para a pessoa ler. Qualquer outro erro vira uma mensagem genérica. */
 export class ErroVisivel extends Error {}
 
@@ -76,6 +86,11 @@ export function mensagemSegura(e: unknown, generica: string): string {
   if (e instanceof ErroVisivel) return e.message;
   registrarErro("ação", e);
   return generica;
+}
+
+/** As nossas funções SQL recusam com P0001 e uma frase feita para a pessoa ler (ex.: limite do plano). O resto fica genérico. */
+export function erroDoBanco(error: { code?: string; message?: string } | null | undefined, generica: string): string {
+  return error?.code === "P0001" && error.message ? error.message : generica;
 }
 
 /**

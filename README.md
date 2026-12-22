@@ -170,6 +170,10 @@ envio do código (o código novo depende delas). Antes disso, cópias de todas a
 nos schemas fechados `backup_20261221` e `backup_20261221_b`, que a API não enxerga. Podem ser apagados quando não forem
 mais necessários.
 
+Em 22/12/2026 foi publicada a migration `20261222000001_protecoes.sql`, com as correções da auditoria de segurança (veja
+"Segurança" em `DECISIONS.md`). Em toda hospedagem do site, defina o mesmo `CRON_SECRET`; a chave de serviço do Supabase
+não é usada pelo site e não deve estar nas variáveis da hospedagem.
+
 ## Fora desta fase
 
 Open Finance real (Pluggy, XP, BTG e consentimento bancário), Google Drive, WhatsApp, aplicativo iOS, pagamentos ou

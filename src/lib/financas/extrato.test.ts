@@ -22,8 +22,8 @@ describe("normalização", () => {
     expect(normalizarTransacao({ data: "2026-02-28", valorCentavos: 0, descricao: "" })).toBe("Valor zerado");
   });
   it("OFX e CSV da mesma transação chegam à mesma base", () => {
-    const [o] = lerExtratos("<OFX><STMTRS><STMTTRN><DTPOSTED>20261204<TRNAMT>-18.90<MEMO>Tarifa  PIX</STMTTRN></STMTRS></OFX>");
-    const c = ler("Data;Histórico;Valor\n04/12/2026;TARIFA PIX;-18,90")!;
+    const [o] = lerExtratos("<OFX><STMTRS><STMTTRN><DTPOSTED>20261204<TRNAMT>-22.40<MEMO>Tarifa  PIX</STMTTRN></STMTRS></OFX>");
+    const c = ler("Data;Histórico;Valor\n04/12/2026;TARIFA PIX;-22,40")!;
     expect(baseDoItem(o.itens[0])).toBe(baseDoItem(c.itens[0]));
   });
 });

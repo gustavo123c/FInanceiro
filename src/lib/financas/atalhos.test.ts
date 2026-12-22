@@ -31,7 +31,7 @@ describe("atalhos do novo lançamento", () => {
   });
 
   it("separa entrada e gasto com a mesma descrição", () => {
-    const a = atalhosFrequentes([l("Zeca", 100, null, "entrada"), l("Zeca", 100, null, "entrada"), l("Zeca", 50), l("Zeca", 50)]);
+    const a = atalhosFrequentes([l("Caio", 100, null, "entrada"), l("Caio", 100, null, "entrada"), l("Caio", 50), l("Caio", 50)]);
     expect(a.map((x) => x.tipo)).toEqual(["entrada", "saida"]);
   });
 });

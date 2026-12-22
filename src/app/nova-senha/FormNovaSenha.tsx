@@ -5,13 +5,19 @@ import { useActionState, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { definirSenha } from "../acoes";
 
-export function FormNovaSenha() {
+export function FormNovaSenha({ pedirAtual }: { pedirAtual: boolean }) {
   const [estado, acao, salvando] = useActionState(definirSenha, null);
   const [ver, setVer] = useState(false);
   const tipo = ver ? "text" : "password";
 
   return (
     <form action={acao} className="space-y-3">
+      {pedirAtual && (
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">Senha atual</span>
+          <input className="campo" type={tipo} name="atual" autoComplete="current-password" maxLength={200} required />
+        </label>
+      )}
       <label className="block space-y-1.5">
         <span className="text-sm font-medium">Nova senha</span>
         <span className="relative block">

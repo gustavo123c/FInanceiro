@@ -1,5 +1,5 @@
-// Entende lançamentos digitados em português: "uber 20,93", "recebi 65 do zeca ontem",
-// "investi 63,90", "gasolina 80 sábado". Roda no navegador, sem IA e sem rede.
+// Entende lançamentos digitados em português: "uber 24,50", "recebi 65 do caio ontem",
+// "investi 100,50", "gasolina 80 sábado". Roda no navegador, sem IA e sem rede.
 import type { FormaPagamento, TipoMovimento } from "./tipos";
 import { parseValorBR } from "./dinheiro";
 import { somarDias, ultimoDiaDaSemana } from "./datas";
@@ -163,7 +163,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     })
     .filter((t) => t.n !== "__remover__");
 
-  // 5) Pessoa: "do Zeca" (entrada) / "para a Malu", "pra Malu" (saída)
+  // 5) Pessoa: "do Caio" (entrada) / "para a Nina", "pra Nina" (saída)
   let pessoa: string | null = null;
   const marcadores = tipo === "entrada" ? ["do", "da", "de"] : ["para", "pra", "pro"];
   for (let i = 0; i < tokens.length; i++) {

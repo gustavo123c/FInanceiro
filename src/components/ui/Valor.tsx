@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 
-/** Valor de uma transação: gasto "− R$ 20,93" na cor do texto; entrada "+ R$ 65,00" verde. */
+/** Valor de uma transação: gasto "− R$ 24,50" na cor do texto; entrada "+ R$ 65,00" verde. */
 export function ValorTransacao({ tipo, centavos, className = "" }: { tipo: TipoMovimento; centavos: number; className?: string }) {
   const txt = tipo === "entrada" ? formatarBRL(centavos, { sinal: true }) : tipo === "saida" ? formatarBRL(-centavos) : formatarBRL(centavos);
   const cor = tipo === "entrada" ? "text-entrada" : tipo === "saida" ? "text-texto" : "text-texto-2";

@@ -85,7 +85,7 @@ beforeAll(async () => {
   await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@teste.test');`);
   await como(A, () =>
     db.query(`insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup)
-              values ('saida', 2093, '2026-12-04', 'Uber', 'uber', 'x')`),
+              values ('saida', 2450, '2026-12-04', 'Uber', 'uber', 'x')`),
   );
 
   for (const f of novas) await db.exec(readFileSync(join(dir, f), "utf8"));
@@ -146,7 +146,8 @@ describe("pix e notificações", () => {
   });
 
   it("inscrição de notificação passa para quem está logado no aparelho", async () => {
-    const reg = (u: string) => como(u, () => db.query(`select public.registrar_inscricao_push('https://push.exemplo/1', 'chave-p256dh', 'auth1', 'teste')`));
+    const reg = (u: string) =>
+      como(u, () => db.query(`select public.registrar_inscricao_push('https://fcm.googleapis.com/fcm/send/1', 'chave-p256dh', 'auth1', 'teste')`));
     await reg(A);
     expect((await como(A, () => db.query(`select * from public.inscricoes_push`))).rows).toHaveLength(1);
     await reg(B);
@@ -276,7 +277,7 @@ describe("comentários e auditoria", () => {
     );
     expect(log.rows).toHaveLength(1);
     expect(log.rows[0].usuario_id).toBe(D);
-    expect(log.rows[0].antes).toEqual({ status: "pago", valor_centavos: 2093 });
+    expect(log.rows[0].antes).toEqual({ status: "pago", valor_centavos: 2450 });
     expect(log.rows[0].depois).toEqual({ status: "aprovado", valor_centavos: 2100 });
   });
 
@@ -825,5 +826,98 @@ describe("cadastros, conferência e documentos", () => {
     await expect(recusar()).rejects.toThrow(/rejeicoes_par/);
     await expect(recusar(C)).rejects.toThrow(/row-level security/);
     await expect(recusar(E)).rejects.toThrow(/rejeicoes_(item|transacao)_fk|rejeicoes_par/);
+  });
+});
+
+describe("proteções da auditoria", () => {
+  it("tentativas: contam antes da senha, por aparelho e por conta, e só com o segredo", async () => {
+    await db.exec(`insert into privado.config values ('hash_cron', encode(sha256(convert_to('segredo-teste', 'UTF8')), 'hex')) on conflict do nothing`);
+    const tentar = async (aparelho: string, conta: string) =>
+      (await comoAnon(() => db.query<{ s: number }>(`select public.login_tentar('segredo-teste', array[$1, $2], array[3, 5]) s`, [aparelho, conta]))).rows[0].s;
+    for (let i = 0; i < 3; i++) expect(await tentar("ap1", "vitima")).toBe(0);
+    expect(await tentar("ap1", "vitima")).toBeGreaterThan(800);
+    // Outro aparelho: sobram só duas tentativas contra a mesma conta.
+    expect(await tentar("ap2", "vitima")).toBe(0);
+    expect(await tentar("ap3", "vitima")).toBe(0);
+    expect(await tentar("ap4", "vitima")).toBeGreaterThan(800);
+    // Acertar a própria conta não devolve os palpites já gastos pelo aparelho.
+    expect(await tentar("ap2", "minha")).toBe(0);
+    await comoAnon(() => db.query(`select public.login_acertou('segredo-teste', 'ap2', 'minha')`));
+    const n = await db.query(`select 1 from privado.tentativas_login where chave = 'ap2'`);
+    expect(n.rows).toHaveLength(1);
+    await expect(comoAnon(() => db.query(`select public.login_tentar('errado', array['x'], array[1])`))).rejects.toThrow(/não autorizado/);
+    await expect(comoAnon(() => db.query(`select public.login_acertou('errado', 'ap1', 'vitima')`))).rejects.toThrow(/não autorizado/);
+  });
+
+  it("cadastro direto no banco: recusa senha óbvia e limita perguntar quais usuários existem", async () => {
+    await db.exec(`delete from privado.cadastros_sem_segredo`);
+    const criar = (usuario: string, senha: string) =>
+      comoAnon(() => db.query<{ id: string | null }>(`select public.criar_conta('', $1, $2, 'X') id`, [usuario, senha]));
+    for (const ruim of ["12345678", "aaaaaaaa", "xfulano.novox"]) await expect(criar("fulano.novo", ruim)).rejects.toThrow(/senha_fraca/);
+    expect((await criar("fulano.novo", "banana-azul-77")).rows[0].id).toBeTruthy();
+    for (let i = 0; i < 29; i++) expect((await criar("fulano.novo", "banana-azul-77")).rows[0].id).toBeNull();
+    await expect(criar("fulano.novo", "banana-azul-77")).rejects.toThrow(/muitos_cadastros/);
+    await db.exec(`delete from privado.cadastros_sem_segredo`);
+  });
+
+  it("administrador não troca quem é o membro, só papel e cargo", async () => {
+    await expect(
+      como(A, () => db.query(`update public.membros set usuario_id = '${B}' where usuario_id = '${C}' and empresa_id = '${empresaA}'`)),
+    ).rejects.toThrow(/permission denied/);
+    const r = await como(A, () =>
+      db.query(`update public.membros set cargo = 'Contadora' where usuario_id = '${C}' and empresa_id = '${empresaA}' returning cargo`),
+    );
+    expect(r.rows).toEqual([{ cargo: "Contadora" }]);
+  });
+
+  describe("limites de uso e de valor", () => {
+    const E = "00000000-0000-0000-0000-0000000000f1";
+    beforeAll(async () => {
+      await db.exec(`insert into privado.config values ('cadastro_aberto', 'sim') on conflict (chave) do update set valor = 'sim';
+        insert into auth.users (id, email) values ('${E}', 'limites@x.test');
+        delete from privado.config where chave = 'cadastro_aberto';`);
+    });
+    const varios = (n: number) =>
+      como(E, () =>
+        db.query(`insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup)
+          select 'saida', 1, '2026-12-05', 'x', 'x', 'x' from generate_series(1, ${n})`),
+      );
+
+    it("plano gratuito para em 300 lançamentos no mês, tudo ou nada; plano sem limite continua", async () => {
+      await varios(290);
+      await expect(varios(11)).rejects.toThrow(/permite 300 lançamentos novos por mês. Restam 10/);
+      await varios(10);
+      await expect(varios(1)).rejects.toThrow(/Restam 0/);
+      await db.query(`update public.empresas set plano_id = 'equipe' where id = (select empresa_atual_id from public.usuarios where id = '${E}')`);
+      await varios(50);
+    });
+
+    it("no máximo 5 empresas por administrador", async () => {
+      for (let i = 0; i < 4; i++) await como(E, () => db.query(`select public.criar_empresa('Empresa ${i}')`));
+      await expect(como(E, () => db.query(`select public.criar_empresa('Mais uma')`))).rejects.toThrow(/máximo/);
+    });
+
+    it("valor acima do teto não entra", async () => {
+      await expect(como(E, () => inserirTransacao().then(() => db.query(`update public.transacoes set valor_centavos = 10000000001`)))).rejects.toThrow(
+        /valor_teto/,
+      );
+      await expect(como(E, () => db.query(`insert into public.metas (tipo, valor_centavos) values ('guardar', 10000000001)`))).rejects.toThrow(/valor_teto/);
+    });
+
+    it("IA: 40 usos por pessoa por dia, e ninguém mexe no contador", async () => {
+      const usar = async () => (await como(E, () => db.query<{ ok: boolean }>(`select public.usar_ia() ok`))).rows[0].ok;
+      for (let i = 0; i < 40; i++) expect(await usar()).toBe(true);
+      expect(await usar()).toBe(false);
+      await expect(como(E, () => db.query(`delete from privado.uso_ia`))).rejects.toThrow(/permission denied/);
+      await expect(comoAnon(() => db.query(`select public.usar_ia()`))).rejects.toThrow(/permission denied/);
+    });
+
+    it("notificação só para os serviços dos navegadores", async () => {
+      const reg = (url: string) => como(E, () => db.query(`select public.registrar_inscricao_push($1, 'chave-p256dh', 'auth1', 'x')`, [url]));
+      for (const ruim of ["https://mal.com/x", "https://fcm.googleapis.com.mal.com/x", "https://fcm.googleapis.com@mal.com/x"]) {
+        await expect(reg(ruim)).rejects.toThrow(/endereco_invalido/);
+      }
+      await reg("https://web.push.apple.com/abc");
+    });
   });
 });

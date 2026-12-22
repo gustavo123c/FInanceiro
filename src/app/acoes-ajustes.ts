@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { capitalizar, normalizar } from "@/lib/financas/texto";
 import { transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
@@ -10,6 +11,8 @@ const uuid = z.uuid();
 const nome = z.string().trim().min(1, "Digite um nome").max(60);
 const cor = z.string().regex(/^#[0-9a-f]{6}$/i);
 const dia = z.number().int().min(1).max(31).nullable();
+/** O mesmo teto dos lançamentos; o banco repete. */
+const valor = z.number().int().positive("Digite o valor").max(100_000_000_00, "Valor alto demais");
 const dataISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 type R = { ok: true } | { ok: false; erro: string };
@@ -23,13 +26,13 @@ async function comUsuario<T>(f: (u: NonNullable<Awaited<ReturnType<typeof usuari
     return r;
   } catch (e) {
     if (e instanceof z.ZodError) return { ok: false, erro: e.issues[0]?.message ?? "Dados inválidos" };
-    return { ok: false, erro: e instanceof Error ? e.message : "Algo deu errado" };
+    return { ok: false, erro: mensagemSegura(e, "Algo deu errado. Tente de novo.") };
   }
 }
 
 function falhou(error: { code?: string } | null, duplicado = "Já existe um item com esse nome.") {
   if (!error) return;
-  throw new Error(error.code === "23505" ? duplicado : "Não foi possível salvar.");
+  throw new ErroVisivel(error.code === "23505" ? duplicado : "Não foi possível salvar.");
 }
 
 // ---------------------------------------------------------------- conta e cartão
@@ -83,7 +86,7 @@ export async function arquivarCategoria(id: string, arquivada: boolean): Promise
 export async function juntarCategorias(origemId: string, destinoId: string): Promise<R & { movidas?: number }> {
   return comUsuario(async (u) => {
     const [o, d] = [uuid.parse(origemId), uuid.parse(destinoId)];
-    if (o === d) throw new Error("Escolha uma categoria diferente.");
+    if (o === d) throw new ErroVisivel("Escolha uma categoria diferente.");
     const { data } = await u.supabase.from("transacoes").update({ categoria_id: d }).eq("categoria_id", o).select("id");
     await u.supabase.from("recorrencias").update({ categoria_id: d }).eq("categoria_id", o);
     await u.supabase.from("regras_categorizacao").update({ categoria_id: d }).eq("categoria_id", o);
@@ -124,7 +127,7 @@ export async function salvarConta(e: {
 export async function arquivarConta(id: string): Promise<R> {
   return comUsuario(async (u) => {
     const { count } = await u.supabase.from("contas").select("id", { count: "exact", head: true }).eq("arquivada", false);
-    if ((count ?? 0) <= 1) throw new Error("Você precisa de pelo menos uma conta ativa.");
+    if ((count ?? 0) <= 1) throw new ErroVisivel("Você precisa de pelo menos uma conta ativa.");
     falhou((await u.supabase.from("contas").update({ arquivada: true }).eq("id", uuid.parse(id))).error);
     return { ok: true } as const;
   });
@@ -146,7 +149,7 @@ export async function renomearPessoa(id: string, novo: string): Promise<R> {
 export async function juntarPessoas(origemId: string, destinoId: string): Promise<R> {
   return comUsuario(async (u) => {
     const [o, d] = [uuid.parse(origemId), uuid.parse(destinoId)];
-    if (o === d) throw new Error("Escolha uma pessoa diferente.");
+    if (o === d) throw new ErroVisivel("Escolha uma pessoa diferente.");
     await u.supabase.from("transacoes").update({ pessoa_id: d }).eq("pessoa_id", o);
     await u.supabase.from("recorrencias").update({ pessoa_id: d }).eq("pessoa_id", o);
     falhou((await u.supabase.from("pessoas").delete().eq("id", o)).error);
@@ -168,7 +171,7 @@ export async function salvarRecorrencia(e: {
     const { error } = await u.supabase.from("recorrencias").insert({
       descricao: z.string().trim().min(1, "Digite a descrição").max(120).parse(e.descricao),
       tipo: z.enum(["entrada", "saida", "investimento"]).parse(e.tipo),
-      valor_centavos: z.number().int().positive("Digite o valor").parse(e.valorCentavos),
+      valor_centavos: valor.parse(e.valorCentavos),
       categoria_id: e.tipo === "saida" && e.categoriaId ? uuid.parse(e.categoriaId) : null,
       frequencia: z.enum(["semanal", "mensal", "anual"]).parse(e.frequencia),
       dia: Number(data.slice(8)),
@@ -203,12 +206,12 @@ export async function salvarMeta(e: {
 }): Promise<R> {
   return comUsuario(async (u) => {
     const tipo = z.enum(["limite_categoria", "guardar", "investir"]).parse(e.tipo);
-    if (tipo === "limite_categoria" && !e.categoriaId) throw new Error("Escolha a categoria.");
+    if (tipo === "limite_categoria" && !e.categoriaId) throw new ErroVisivel("Escolha a categoria.");
     const { error } = await u.supabase.from("metas").insert({
       nome: z.string().trim().max(60).parse(e.nome) || null,
       tipo,
       categoria_id: tipo === "limite_categoria" ? uuid.parse(e.categoriaId) : null,
-      valor_centavos: z.number().int().positive("Digite o valor").parse(e.valorCentavos),
+      valor_centavos: valor.parse(e.valorCentavos),
       prazo: e.prazo ? dataISO.parse(e.prazo) : null,
     });
     falhou(error);

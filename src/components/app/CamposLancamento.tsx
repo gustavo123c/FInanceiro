@@ -289,7 +289,7 @@ export function CamposLancamento({
               value={estado.pessoa}
               onChange={(e) => mudar({ pessoa: e.target.value })}
               className="campo mt-1"
-              placeholder="Ex.: Zeca"
+              placeholder="Ex.: Caio"
               autoComplete="off"
             />
             <datalist id={ids.lista}>

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { erroDoBanco } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { padronizarCategoria } from "@/lib/financas/categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "@/lib/financas/texto";
@@ -121,7 +122,7 @@ export async function importarPlanilha(entrada: { nomeArquivo: string; totalLido
   const { error: et } = await supabase.from("transacoes").insert(linhas);
   if (et) {
     await supabase.from("importacoes").update({ status: "erro", erro: "falha ao salvar" }).eq("id", imp.id);
-    return { ok: false, erro: "Não foi possível salvar os lançamentos. Nada foi gravado." };
+    return { ok: false, erro: erroDoBanco(et, "Não foi possível salvar os lançamentos. Nada foi gravado.") };
   }
   await supabase.from("importacoes").update({ status: "concluido", itens_salvos: linhas.length }).eq("id", imp.id);
   revalidatePath("/", "layout");

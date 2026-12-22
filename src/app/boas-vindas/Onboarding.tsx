@@ -93,7 +93,7 @@ export function Onboarding({ categorias }: { categorias: Categoria[] }) {
           <div className="space-y-2">
             <h1 className="text-2xl font-bold">Tudo pronto!</h1>
             <p className="text-texto-2">
-              Agora faça seu primeiro lançamento. É só escrever do seu jeito, como <b>“uber 20,93”</b> ou <b>“recebi 65 do zeca ontem”</b>.
+              Agora faça seu primeiro lançamento. É só escrever do seu jeito, como <b>“uber 24,50”</b> ou <b>“recebi 65 do caio ontem”</b>.
             </p>
           </div>
           <button

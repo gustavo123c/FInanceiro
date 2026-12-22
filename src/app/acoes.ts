@@ -11,11 +11,11 @@ import { chaveDuplicata, capitalizar, normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO, FUSO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { emailDoUsuario, PADRAO_USUARIO } from "@/lib/login";
-import { forcaSenha } from "@/lib/senha";
+import { comoTrocarSenha, forcaSenha } from "@/lib/senha";
 import { MAX_PARCELAS, parcelar } from "@/lib/financas/parcelas";
 import { foraDoNormal } from "@/lib/financas/comparativo";
-import { anotarLogin, cliente as clienteSemLogin, esperaLogin, tempoDeEspera } from "@/lib/limite-login";
-import { ErroVisivel, mensagemSegura, registrarErro } from "@/lib/seguranca";
+import { cliente as clienteSemLogin, tempoDeEspera, tentar } from "@/lib/limite-login";
+import { ErroVisivel, erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
 import type { StatusLancamento, TipoPessoa } from "@/lib/tipos-app";
 
@@ -190,7 +190,7 @@ export async function criarLancamento(
         )
         .select("id, data")
         .order("data");
-      if (error || !criadas?.length) return { ok: false, erro: "Não foi possível salvar as parcelas. Tente de novo." };
+      if (error || !criadas?.length) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar as parcelas. Tente de novo.") };
       revalidar();
       const ids = criadas.map((c) => c.id as string);
       const iguais = partes.every((p) => p.valorCentavos === partes[0].valorCentavos);
@@ -206,7 +206,7 @@ export async function criarLancamento(
       .insert({ ...linha, hora, origem: "manual" })
       .select("id")
       .single();
-    if (error) return { ok: false, erro: "Não foi possível salvar. Tente de novo." };
+    if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar. Tente de novo.") };
 
     // Aprende: usuário trocou a categoria sugerida → próximas iguais já vêm certas.
     if (t.tipo === "saida" && t.categoriaId && entrada.categoriaSugeridaId !== t.categoriaId && linha.descricao_normalizada) {
@@ -408,7 +408,7 @@ export async function duplicarLancamento(id: string): Promise<Resultado<{ id: st
     chave_dedup: chaveDuplicata({ data: hoje, valorCentavos: Number(t.valor_centavos), descricao: String(t.descricao), contaId: t.conta_id as string | null }),
   };
   const { data, error } = await u.supabase.from("transacoes").insert(nova).select("id").single();
-  if (error) return { ok: false, erro: "Não foi possível duplicar." };
+  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível duplicar.") };
   revalidar();
   return { ok: true, id: data.id };
 }
@@ -499,7 +499,7 @@ export async function lancarRecorrencia(id: string): Promise<Resultado<{ mensage
     recorrencia_id: r.id,
     chave_dedup: chaveDuplicata({ data: r.proxima_data, valorCentavos: Number(r.valor_centavos), descricao: r.descricao, contaId }),
   });
-  if (error) return { ok: false, erro: "Não foi possível lançar." };
+  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível lançar.") };
   const prox = new Date(`${r.proxima_data}T12:00:00Z`);
   if (r.frequencia === "semanal") prox.setUTCDate(prox.getUTCDate() + 7);
   else if (r.frequencia === "anual") prox.setUTCFullYear(prox.getUTCFullYear() + 1);
@@ -542,16 +542,14 @@ export async function entrarComSenha(_: EstadoEntrar, form: FormData): Promise<E
   const senha = String(form.get("senha") ?? "");
   if (!usuario || !senha) return { ok: false, mensagem: "Digite usuário e senha." };
   if (usuario.length > 120 || senha.length > 200) return { ok: false, mensagem: "Usuário ou senha incorretos." };
-  const limite = await esperaLogin();
+  const email = emailDoUsuario(usuario);
+  const limite = await tentar("login", email);
   if (limite.segundos > 0) {
     return { ok: false, mensagem: `Muitas tentativas erradas. Por segurança, espere ${tempoDeEspera(limite.segundos)} e tente de novo.` };
   }
-  const email = emailDoUsuario(usuario);
   const supabase = await criarClienteServidor();
   const { data: entrou, error } = await supabase.auth.signInWithPassword({ email, password: senha });
-  // Acerto zera o contador; só senha errada conta como tentativa (falha do Supabase não pune ninguém).
-  if (!error) await anotarLogin(limite.chave, true);
-  else if (error.code === "invalid_credentials") await anotarLogin(limite.chave, false);
+  if (!error) await limite.acertou();
   if (error) {
     if (error.code === "invalid_credentials") {
       // Um pouco de espera a cada erro deixa adivinhar senhas bem mais lento.
@@ -573,6 +571,7 @@ const ERROS_CADASTRO: Record<string, string> = {
   usuario_reservado: "Esse nome de usuário é reservado. Escolha outro.",
   usuario_invalido: "Use de 3 a 40 letras minúsculas, números, ponto, hífen ou sublinhado, sem espaços.",
   senha_invalida: "A senha precisa ter pelo menos 8 caracteres.",
+  senha_fraca: "Essa senha é fácil de adivinhar. Misture palavras, números ou símbolos.",
   muitos_cadastros: "Muitas contas novas foram criadas agora. Espere um pouco e tente de novo.",
 };
 
@@ -588,19 +587,25 @@ export async function criarConta(_: EstadoEntrar, form: FormData): Promise<Estad
   if (!PADRAO_USUARIO.test(usuario)) return { ok: false, mensagem: ERROS_CADASTRO.usuario_invalido };
   if (senha.length < 8 || senha.length > 72) return { ok: false, mensagem: ERROS_CADASTRO.senha_invalida };
   if (senha.toLowerCase().includes(usuario)) return { ok: false, mensagem: "A senha não pode conter o nome de usuário." };
-  if (forcaSenha(senha, usuario).nivel < 2) return { ok: false, mensagem: "Essa senha é fácil de adivinhar. Misture palavras, números ou símbolos." };
-  // No máximo 8 contas novas a cada 15 minutos por aparelho (contra robôs).
-  const limite = await esperaLogin("cadastro");
-  if (limite.segundos > 0) return { ok: false, mensagem: `Muitas contas criadas daqui. Espere ${tempoDeEspera(limite.segundos)} e tente de novo.` };
+  if (forcaSenha(senha, usuario).nivel < 2) return { ok: false, mensagem: ERROS_CADASTRO.senha_fraca };
+  // No máximo 15 tentativas de cadastro a cada 15 minutos por aparelho, contando as que falham (contra robôs).
+  const limite = await tentar("cadastro");
+  if (limite.segundos > 0) return { ok: false, mensagem: `Muitas tentativas de cadastro daqui. Espere ${tempoDeEspera(limite.segundos)} e tente de novo.` };
 
-  const { error } = await clienteSemLogin().rpc("criar_conta", { p_segredo: process.env.CRON_SECRET ?? "", p_usuario: usuario, p_senha: senha, p_nome: nome });
+  const { data: criada, error } = await clienteSemLogin().rpc("criar_conta", {
+    p_segredo: process.env.CRON_SECRET ?? "",
+    p_usuario: usuario,
+    p_senha: senha,
+    p_nome: nome,
+  });
   if (error) {
     const codigo = Object.keys(ERROS_CADASTRO).find((k) => error.message.includes(k));
     if (codigo) return { ok: false, mensagem: ERROS_CADASTRO[codigo] };
     registrarErro("cadastro", error);
     return { ok: false, mensagem: "Não foi possível criar a conta agora. Tente de novo." };
   }
-  await anotarLogin(limite.chave, false);
+  // Sem o segredo do servidor, o banco responde "usuário repetido" com null (assim consegue contar a tentativa).
+  if (!criada) return { ok: false, mensagem: ERROS_CADASTRO.usuario_existe };
 
   const supabase = await criarClienteServidor();
   const { error: erroEntrar } = await supabase.auth.signInWithPassword({ email: emailDoUsuario(usuario), password: senha });
@@ -608,13 +613,36 @@ export async function criarConta(_: EstadoEntrar, form: FormData): Promise<Estad
   redirect("/boas-vindas");
 }
 
-/** Define a senha de quem já está logado (vindo do e-mail de recuperação ou dos Ajustes). */
+/** Troca a senha de quem já está logado. Pede a atual: quem pegou só o aparelho aberto não toma a conta. */
 export async function definirSenha(_: EstadoEntrar, form: FormData): Promise<EstadoEntrar> {
   const senha = String(form.get("senha") ?? "");
   const confirmacao = String(form.get("confirmacao") ?? "");
   if (senha.length < 8) return { ok: false, mensagem: "A senha precisa ter pelo menos 8 caracteres." };
+  if (senha.length > 72) return { ok: false, mensagem: "A senha pode ter no máximo 72 caracteres." };
   if (senha !== confirmacao) return { ok: false, mensagem: "As duas senhas não são iguais." };
   const supabase = await criarClienteServidor();
+  const { data: sessao } = await supabase.auth.getClaims();
+  const email = sessao?.claims?.email as string | undefined;
+  if (!email) return { ok: false, mensagem: "Sua sessão expirou. Entre de novo." };
+  if (forcaSenha(senha, email.split("@")[0]).nivel < 2) return { ok: false, mensagem: ERROS_CADASTRO.senha_fraca };
+  const modo = comoTrocarSenha(sessao!.claims.amr);
+  if (modo === "entrar-de-novo") return { ok: false, mensagem: "Por segurança, saia e entre de novo antes de trocar a senha." };
+  if (modo === "pedir-atual") {
+    const atual = String(form.get("atual") ?? "");
+    if (!atual || atual.length > 200) return { ok: false, mensagem: "Digite a sua senha atual." };
+    const limite = await tentar("login", email);
+    if (limite.segundos > 0) return { ok: false, mensagem: `Muitas tentativas erradas. Espere ${tempoDeEspera(limite.segundos)} e tente de novo.` };
+    // Um cliente à parte, para não mexer na sessão em uso; a sessão criada só para conferir é encerrada em seguida.
+    const conferencia = clienteSemLogin();
+    const { error: errada } = await conferencia.auth.signInWithPassword({ email, password: atual });
+    if (errada) {
+      return {
+        ok: false,
+        mensagem: errada.code === "invalid_credentials" ? "A senha atual não confere." : "Não foi possível conferir a senha agora. Tente de novo.",
+      };
+    }
+    await Promise.all([limite.acertou(), conferencia.auth.signOut({ scope: "local" })]);
+  }
   const { error } = await supabase.auth.updateUser({ password: senha });
   if (error) {
     if (error.code === "same_password") return { ok: false, mensagem: "Essa já é a sua senha atual. Escolha outra." };
@@ -622,6 +650,8 @@ export async function definirSenha(_: EstadoEntrar, form: FormData): Promise<Est
     if (error.code === "reauthentication_needed") return { ok: false, mensagem: "Por segurança, saia e entre de novo antes de trocar a senha." };
     return { ok: false, mensagem: "Não foi possível salvar a senha. Tente de novo." };
   }
+  // Quem estava com a senha antiga em outro aparelho precisa entrar de novo.
+  await supabase.auth.signOut({ scope: "others" });
   redirect("/");
 }
 
@@ -706,7 +736,7 @@ export async function receberDaEspera(
     })
     .select("id")
     .single();
-  if (error) return { ok: false, erro: "Não foi possível salvar agora." };
+  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar agora.") };
   const restante = total - valor;
   await u.supabase
     .from("transacoes")
@@ -757,7 +787,7 @@ export async function desfazerRecebimento(id: string, novoId: string | null, val
   const { data: t } = await u.supabase.from("transacoes").select("descricao, conta_id").eq("id", uuid.parse(id)).single();
   if (!t) return { ok: false };
   if (novoId) await u.supabase.from("transacoes").update({ status: "cancelado" }).eq("id", uuid.parse(novoId));
-  const valor = z.number().int().positive().parse(valorAntes);
+  const valor = z.number().int().positive().max(100_000_000_00).parse(valorAntes);
   await u.supabase
     .from("transacoes")
     .update({
@@ -812,7 +842,7 @@ export async function racharLancamento(entrada: z.infer<typeof esquemaRacha>): P
       linhas.push({ ...linha, origem: "manual" as const, chave_dedup: `${linha.chave_dedup}|racha|${original.id}|${normalizar(parte.pessoa)}` });
     }
     const { data, error } = await supabase.from("transacoes").insert(linhas).select("id");
-    if (error) return { ok: false, erro: "Não foi possível salvar a divisão. Tente de novo." };
+    if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar a divisão. Tente de novo.") };
     revalidar();
     const nomes = p.data.partes.map((x) => capitalizar(x.pessoa).split(/\s+/)[0]);
     const quem = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;

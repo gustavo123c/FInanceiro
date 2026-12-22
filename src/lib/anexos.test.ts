@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abreNoNavegador, categoriaPeloNome, nomeLimpo, problemaDoArquivo, tamanhoLegivel, tipoDoArquivo } from "./anexos";
+import { abreNoNavegador, categoriaPeloNome, conteudoConfere, nomeLimpo, problemaDoArquivo, tamanhoLegivel, tipoDoArquivo } from "./anexos";
 
 describe("anexos", () => {
   it("reconhece o tipo pela extensão e recusa o que pode rodar no navegador", () => {
@@ -39,5 +39,29 @@ describe("anexos", () => {
   it("só abre no navegador PDF e imagem", () => {
     expect(abreNoNavegador("application/pdf")).toBe(true);
     expect(abreNoNavegador("application/xml")).toBe(false);
+  });
+});
+
+describe("conteudoConfere", () => {
+  const txt = (s: string) => new TextEncoder().encode(s);
+  const zip = new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]);
+  it("aceita o conteúdo certo de cada tipo", () => {
+    expect(conteudoConfere(txt("%PDF-1.7"), "pdf")).toBe(true);
+    expect(conteudoConfere(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), "jpg")).toBe(true);
+    expect(conteudoConfere(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), "png")).toBe(true);
+    expect(conteudoConfere(txt("RIFF0000WEBP"), "webp")).toBe(true);
+    expect(conteudoConfere(txt("0000ftypheic"), "heic")).toBe(true);
+    expect(conteudoConfere(zip, "xlsx")).toBe(true);
+    expect(conteudoConfere(txt("<table><tr><td>1</td></tr></table>"), "xls")).toBe(true);
+    expect(conteudoConfere(txt("OFXHEADER:100"), "ofx")).toBe(true);
+    expect(conteudoConfere(new Uint8Array([0xff, 0xfe, 0x41, 0]), "csv")).toBe(true);
+  });
+  it("recusa conteúdo trocado e programas", () => {
+    expect(conteudoConfere(txt("<html><script>alert(1)</script>"), "pdf")).toBe(false);
+    expect(conteudoConfere(txt("<svg onload=alert(1)>"), "png")).toBe(false);
+    expect(conteudoConfere(txt("PK"), "docx")).toBe(false);
+    expect(conteudoConfere(zip, "txt")).toBe(false);
+    for (const ext of ["pdf", "jpg", "xls", "txt", "xml"]) expect(conteudoConfere(txt("MZ programa"), ext)).toBe(false);
+    expect(conteudoConfere(new Uint8Array(), "txt")).toBe(false);
   });
 });

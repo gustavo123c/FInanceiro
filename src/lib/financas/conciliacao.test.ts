@@ -9,11 +9,11 @@ const ofx = (corpo: string, saldo = "<LEDGERBAL><BALAMT>1500.00<DTASOF>20261210<
 
 describe("leitura do extrato", () => {
   it("lê itens com sinal, período, saldo e só o final da conta", () => {
-    const [e, ...resto] = lerExtratos(ofx(trn("20261204120000[-3:BRT]", "-1.234,56", "PIX  ENVIADO JOAO &amp; CIA") + trn("20261205", "65.00", "PIX ZECA")));
+    const [e, ...resto] = lerExtratos(ofx(trn("20261204120000[-3:BRT]", "-1.234,56", "PIX  ENVIADO JOAO &amp; CIA") + trn("20261205", "65.00", "PIX CAIO")));
     expect(resto).toEqual([]);
     expect(e.itens).toEqual([
       { data: "2026-12-04", valorCentavos: -123456, descricao: "PIX ENVIADO JOAO & CIA" },
-      { data: "2026-12-05", valorCentavos: 6500, descricao: "PIX ZECA" },
+      { data: "2026-12-05", valorCentavos: 6500, descricao: "PIX CAIO" },
     ]);
     expect(e).toMatchObject({ inicio: "2026-12-01", fim: "2026-12-10", saldo: { centavos: 150000, data: "2026-12-10" } });
     expect(e.contaBanco).toBe("Banco 0341 · final 6789");
@@ -80,8 +80,8 @@ describe("sugestão de pares", () => {
     expect(pares).toHaveLength(1);
   });
   it("o nome decide entre valores iguais; sem nome, não dá certeza", () => {
-    const cands = [cand("t1", "2026-12-05", -5000, { descricao: "Mercado" }), cand("t2", "2026-12-04", -5000, { descricao: "Aluguel", pessoa: "Zeca" })];
-    expect(sugerirPares([item("i", "2026-12-05", -5000, "PIX ENVIADO ZECA SILVA")], cands)).toMatchObject([{ transacao: "t2", certeza: true }]);
+    const cands = [cand("t1", "2026-12-05", -5000, { descricao: "Mercado" }), cand("t2", "2026-12-04", -5000, { descricao: "Aluguel", pessoa: "Caio" })];
+    expect(sugerirPares([item("i", "2026-12-05", -5000, "PIX ENVIADO CAIO SILVA")], cands)).toMatchObject([{ transacao: "t2", certeza: true }]);
     expect(sugerirPares([item("i", "2026-12-05", -5000, "PIX ENVIADO")], cands)).toMatchObject([{ transacao: "t1", certeza: false }]);
   });
   it("conta em aberto casa pelo vencimento; lançamento sem data pede para conferir", () => {

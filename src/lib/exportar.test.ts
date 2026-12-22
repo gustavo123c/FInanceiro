@@ -7,7 +7,7 @@ const base: TransacaoVista = {
   conferido: false,
   id: "1",
   tipo: "saida",
-  valorCentavos: 2093,
+  valorCentavos: 2450,
   data: "2026-12-04",
   hora: null,
   descricao: "Uber",
@@ -46,7 +46,7 @@ describe("exportação", () => {
     const csv = paraCSV([base, { ...base, id: "2", tipo: "entrada", valorCentavos: 10000, descricao: "=1+1" }]);
     const linhas = csv.replace(/^﻿/, "").split("\r\n");
     expect(linhas[0]).toBe("Data;Hora;Descrição;Tipo;Categoria;Pessoa;Conta;Empreendimento;Centro de custo;Valor;Nota");
-    expect(linhas[1]).toBe("04/12/2026;;Uber;Gasto;Transporte;;Conta principal;;Marketing;-20,93;");
+    expect(linhas[1]).toBe("04/12/2026;;Uber;Gasto;Transporte;;Conta principal;;Marketing;-24,50;");
     expect(linhas[2]).toContain(";'=1+1;Entrada;");
     expect(linhas[2]).toContain(";100,00;");
   });

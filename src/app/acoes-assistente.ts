@@ -4,7 +4,7 @@ import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriod
 import { hojeISO } from "@/lib/financas/datas";
 import { contextoParaIA, responderLocal, type DadosAssistente, type Resposta } from "@/lib/financas/assistente";
 import { projecaoDoMesAtual } from "@/lib/financas/projecao";
-import { iaDisponivel, responderComIA } from "@/lib/ia";
+import { iaDisponivel, reservarIA, responderComIA } from "@/lib/ia";
 
 export interface RespostaAssistente extends Resposta {
   fonte: "local" | "ia" | "nenhuma";
@@ -40,6 +40,9 @@ export async function perguntar(pergunta: string, anterior?: string): Promise<Re
   const local = responderLocal(p, d, ant);
   if (local) return { ...local, fonte: "local" };
   if (iaDisponivel()) {
+    if (!(await reservarIA(supabase))) {
+      return { texto: "As perguntas com IA de hoje acabaram; amanhã elas voltam. Estas eu respondo sem ela:", sugestoes: SUGESTOES, fonte: "nenhuma" };
+    }
     const ia = await responderComIA(ant ? `(Pergunta anterior: ${ant})\n${p}` : p, contextoParaIA(d), hoje);
     if (ia) return { texto: ia, fonte: "ia", entendida: p };
   }

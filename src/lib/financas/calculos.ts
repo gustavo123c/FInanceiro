@@ -122,7 +122,7 @@ export interface Estabelecimento {
   media: number; // centavos, arredondado
 }
 
-/** Agrupa as saídas pela descrição: "Uber: 6 corridas, R$ 104,74". */
+/** Agrupa as saídas pela descrição: "Uber: 6 corridas, R$ 118,80". */
 export function topEstabelecimentos(movs: Movimento[], modo: ModoCartao): Estabelecimento[] {
   const grupos = new Map<string, { nome: string; quantidade: number; total: number }>();
   for (const m of movs) {

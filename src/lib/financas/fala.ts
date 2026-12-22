@@ -1,4 +1,4 @@
-// Frases faladas ("gastei trinta e dois reais no mercado", "o Zeca me deve cinquenta") → texto que o
+// Frases faladas ("gastei trinta e dois reais no mercado", "o Caio me deve cinquenta") → texto que o
 // interpretador de lançamentos entende.
 import type { RegraCategorizacao } from "./categorias";
 import { interpretarTexto, type LancamentoInterpretado } from "./texto-livre";
@@ -127,9 +127,9 @@ export function interpretarFala(fala: string, hoje: string, regras: RegraCategor
   let espera = false;
   let tipoForcado: "entrada" | "saida" | null = null;
   let pessoa: string | null = null;
-  // "o Zeca me deve 50", "Zeca tá me devendo 50"
+  // "o Caio me deve 50", "Caio tá me devendo 50"
   const deve = t.match(/^(?:o |a )?(.+?)\s+(?:me deve|(?:esta|está|ta|tá) me devendo|ficou me devendo)\s+(.+)$/i);
-  // "devo 50 pro Zeca", "eu devo 50 para o Zeca"
+  // "devo 50 pro Caio", "eu devo 50 para o Caio"
   const devo = t.match(/^(?:eu )?(?:devo|to devendo|tô devendo|estou devendo|fiquei devendo)\s+(.+?)\s+(?:pro|pra|para o|para a|para|ao|à|a)\s+(.+)$/i);
   if (deve) {
     espera = true;

@@ -35,7 +35,7 @@ describe("exportação CSV", () => {
     const t = {
       id: "1",
       tipo: "saida",
-      valorCentavos: 2093,
+      valorCentavos: 2450,
       data: "2026-12-03",
       hora: null,
       descricao: 'Uber; "centro"',
@@ -46,6 +46,6 @@ describe("exportação CSV", () => {
     } as unknown as TransacaoVista;
     const csv = paraCSV([t]);
     expect(csv.startsWith("﻿Data;Hora;Descrição")).toBe(true);
-    expect(csv).toContain('03/12/2026;;"Uber; ""centro""";Gasto;Transporte;;Conta principal;;;-20,93;');
+    expect(csv).toContain('03/12/2026;;"Uber; ""centro""";Gasto;Transporte;;Conta principal;;;-24,50;');
   });
 });

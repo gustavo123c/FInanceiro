@@ -9,7 +9,7 @@ export function normalizar(texto: string): string {
     .trim();
 }
 
-/** "malu" → "Malu", "joão pedro" → "João Pedro" */
+/** "nina" → "Nina", "joão pedro" → "João Pedro" */
 export function capitalizar(texto: string): string {
   return texto
     .trim()

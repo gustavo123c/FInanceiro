@@ -75,6 +75,45 @@ export function problemaDoArquivo(a: { name: string; size: number }): string | n
   return null;
 }
 
+const comeca = (b: Uint8Array, ...assinatura: number[]) => assinatura.every((x, i) => b[i] === x);
+const letras = (b: Uint8Array, de: number, ate: number) => String.fromCharCode(...b.subarray(de, ate));
+
+/**
+ * O começo do arquivo combina com a extensão? O tipo que chega com o envio é só declarado por quem envia.
+ * Fotos aceitam qualquer formato de foto (celulares trocam a extensão). Word e Excel antigos aceitam também texto:
+ * vários bancos exportam ".xls" que por dentro é uma tabela em texto. Programas são sempre recusados.
+ */
+export function conteudoConfere(b: Uint8Array, extensao: string): boolean {
+  if (!b.length || comeca(b, 0x4d, 0x5a) || comeca(b, 0x7f, 0x45, 0x4c, 0x46)) return false; // .exe e programas de Linux
+  const zip = comeca(b, 0x50, 0x4b, 0x03, 0x04);
+  // Texto não tem byte zero; a exceção é o UTF-16, que começa com uma marca própria.
+  const texto = comeca(b, 0xff, 0xfe) || comeca(b, 0xfe, 0xff) || !b.includes(0);
+  switch (extensao) {
+    case "pdf":
+      return letras(b, 0, 1024).includes("%PDF-");
+    case "jpg":
+    case "jpeg":
+    case "png":
+    case "webp":
+    case "heic":
+    case "heif":
+      return (
+        comeca(b, 0xff, 0xd8, 0xff) ||
+        comeca(b, 0x89, 0x50, 0x4e, 0x47) ||
+        (letras(b, 0, 4) === "RIFF" && letras(b, 8, 12) === "WEBP") ||
+        letras(b, 4, 8) === "ftyp"
+      );
+    case "docx":
+    case "xlsx":
+      return zip;
+    case "doc":
+    case "xls":
+      return zip || comeca(b, 0xd0, 0xcf, 0x11, 0xe0) || texto;
+    default:
+      return texto;
+  }
+}
+
 /** Só estes abrem no navegador; os outros são baixados. */
 export const abreNoNavegador = (tipo: string) => ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(tipo);
 

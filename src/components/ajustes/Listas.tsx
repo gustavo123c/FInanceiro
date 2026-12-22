@@ -411,7 +411,7 @@ export function SecaoPessoas({ pessoas }: { pessoas: PessoaAjustes[] }) {
   const [juntar, setJuntar] = useState<{ p: PessoaAjustes; destino: string } | null>(null);
   const { pendente, rodar } = useAcao();
   return (
-    <Secao id="pessoas" titulo="Pessoas" descricao="Quem aparece nos seus Pix e reembolsos. Junte nomes repetidos (ex.: “Zeca” e “José Carlos”).">
+    <Secao id="pessoas" titulo="Pessoas" descricao="Quem aparece nos seus Pix e reembolsos. Junte nomes repetidos (ex.: “Caio” e “Caio Henrique”).">
       {pessoas.length === 0 ? (
         <p className="text-texto-2 text-[14px]">Ninguém ainda. Pessoas aparecem aqui quando você lança algo com “Pessoa”.</p>
       ) : (

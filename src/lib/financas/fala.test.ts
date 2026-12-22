@@ -26,15 +26,15 @@ describe("frases faladas", () => {
     expect([r.tipo, r.valorCentavos, r.data, r.descricao, r.espera]).toEqual(["saida", 3200, "2026-12-11", "Mercado", false]);
   });
   it("alguém me deve: entrada na espera", () => {
-    const r = interpretarFala("o Zeca me deve cinquenta reais", HOJE)!;
-    expect([r.tipo, r.valorCentavos, r.pessoa, r.descricao, r.espera]).toEqual(["entrada", 5000, "Zeca", "Zeca", true]);
+    const r = interpretarFala("o Caio me deve cinquenta reais", HOJE)!;
+    expect([r.tipo, r.valorCentavos, r.pessoa, r.descricao, r.espera]).toEqual(["entrada", 5000, "Caio", "Caio", true]);
   });
   it("eu devo: gasto na espera", () => {
     const r = interpretarFala("devo 80 pra Ana", HOJE)!;
     expect([r.tipo, r.valorCentavos, r.pessoa, r.espera]).toEqual(["saida", 8000, "Ana", true]);
   });
   it("recebi", () => {
-    const r = interpretarFala("recebi duzentos do Zeca", HOJE)!;
-    expect([r.tipo, r.valorCentavos, r.pessoa]).toEqual(["entrada", 20000, "Zeca"]);
+    const r = interpretarFala("recebi duzentos do Caio", HOJE)!;
+    expect([r.tipo, r.valorCentavos, r.pessoa]).toEqual(["entrada", 20000, "Caio"]);
   });
 });

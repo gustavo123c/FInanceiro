@@ -23,7 +23,7 @@ function data(texto: string | null): string | null {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) && m[1] > "1990" ? iso : null;
 }
 
-/** "-20.93", "-20,93", "1.234,56" e "1,234.56" → centavos com sinal. */
+/** "-24.50", "-24,50", "1.234,56" e "1,234.56" → centavos com sinal. */
 function centavos(texto: string | null): number | null {
   if (!texto) return null;
   const t = texto.replace(/\s/g, "");

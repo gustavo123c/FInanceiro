@@ -1,7 +1,7 @@
 ﻿Data;Descrição;Valor;Tipo;Categoria;Pessoa
-04/12/2026;Salário;800,00;Entrada;;
-05/12/2026;Zeca;65,00;Entrada;;Zeca
-04/12/2026;Uber;20,93;Saída;Transporte;
-05/12/2026;Bar;50,00;Saída;Lazer;
-06/12/2026;Malu;80,00;Saída;Transferência para pessoas;Malu
-07/12/2026;Tesouro Selic;63,90;Investimento;;
+04/12/2026;Salário;1500,00;Entrada;;
+05/12/2026;Caio;55,00;Entrada;;Caio
+04/12/2026;Uber;24,50;Saída;Transporte;
+05/12/2026;Bar;45,00;Saída;Lazer;
+06/12/2026;Nina;70,00;Saída;Transferência para pessoas;Nina
+07/12/2026;Tesouro Selic;100,50;Investimento;;

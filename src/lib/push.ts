@@ -1,5 +1,6 @@
 import "server-only";
 import * as webpush from "web-push";
+import { servicoDePush } from "@/lib/seguranca";
 
 export interface InscricaoPush {
   endpoint: string;
@@ -31,6 +32,7 @@ export function pushDisponivel(): boolean {
 /** Envia; devolve "expirada" quando o navegador já cancelou a inscrição (apagar do banco). */
 export async function enviarPush(i: InscricaoPush, m: MensagemPush): Promise<"ok" | "expirada" | "falhou"> {
   if (!pushDisponivel()) return "falhou";
+  if (!servicoDePush(i.endpoint)) return "expirada"; // inscrição antiga para outro endereço: apaga
   try {
     await webpush.sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, JSON.stringify(m), {
       TTL: 60 * 60 * 12,

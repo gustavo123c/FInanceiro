@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { lerComprovante, type ComprovanteLido } from "@/lib/financas/comprovante";
 import { hojeISO } from "@/lib/financas/datas";
-import { iaDisponivel, lerComprovanteComIA } from "@/lib/ia";
+import { iaDisponivel, lerComprovanteComIA, reservarIA } from "@/lib/ia";
 import { usuarioAtual } from "@/lib/supabase/server";
 
 /**
@@ -22,7 +22,8 @@ export async function POST(request: NextRequest) {
     const arquivo = form.get("arquivo");
     if (arquivo instanceof File && arquivo.size > 0) {
       const aceito = /^image\/|^application\/pdf$/.test(arquivo.type) && arquivo.size <= 8 * 1024 * 1024;
-      if (aceito && iaDisponivel() && (await usuarioAtual())) {
+      const u = aceito && iaDisponivel() ? await usuarioAtual() : null;
+      if (u && (await reservarIA(u.supabase))) {
         lido = await lerComprovanteComIA({ dados: Buffer.from(await arquivo.arrayBuffer()), tipo: arquivo.type }, hoje);
       }
       if (!lido)

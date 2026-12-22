@@ -26,7 +26,7 @@ function useContador(alvo: number, menos: boolean, ms = 1800) {
 
 type Exemplo = { texto: string; categoria: string; valor: number; icone: LucideIcon; cor: string };
 const EXEMPLOS: Exemplo[] = [
-  { texto: "uber 20,93", categoria: "Transporte", valor: 20.93, icone: Car, cor: "var(--info)" },
+  { texto: "uber 24,50", categoria: "Transporte", valor: 24.5, icone: Car, cor: "var(--info)" },
   { texto: "mercado 187,40", categoria: "Mercado", valor: 187.4, icone: ShoppingCart, cor: "var(--alerta)" },
   { texto: "ifood 54,90", categoria: "Delivery", valor: 54.9, icone: Pizza, cor: "var(--perigo)" },
 ];

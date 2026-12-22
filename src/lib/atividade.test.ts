@@ -4,12 +4,12 @@ import { corDoAvatar, descreverMudancas, iniciais } from "./atividade";
 describe("descreverMudancas", () => {
   it("traduz status, valor e datas para leitura humana", () => {
     const m = descreverMudancas(
-      { status: "pendente", valor_centavos: 2093, vencimento: "2026-12-10" },
+      { status: "pendente", valor_centavos: 2450, vencimento: "2026-12-10" },
       { status: "aprovado", valor_centavos: 2100, vencimento: null },
     );
     expect(m).toEqual([
       { campo: "Status", coluna: "status", de: "Pendente", para: "Aprovado" },
-      { campo: "Valor", coluna: "valor_centavos", de: "R$ 20,93", para: "R$ 21,00" },
+      { campo: "Valor", coluna: "valor_centavos", de: "R$ 24,50", para: "R$ 21,00" },
       { campo: "Vencimento", coluna: "vencimento", de: "10/12/2026", para: null },
     ]);
   });

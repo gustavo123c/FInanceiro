@@ -3,11 +3,12 @@
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { enviarPush, pushDisponivel } from "@/lib/push";
+import { servicoDePush } from "@/lib/seguranca";
 
 type R = { ok: true; mensagem?: string } | { ok: false; erro: string };
 
 const esquema = z.object({
-  endpoint: z.url().startsWith("https://").max(1000),
+  endpoint: z.string().max(1000).refine(servicoDePush),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(4).max(100) }),
 });
 

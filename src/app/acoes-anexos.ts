@@ -12,6 +12,7 @@ import {
   COLUNA_VINCULO,
   LIMITE_EMPRESA,
   categoriaPeloNome,
+  conteudoConfere,
   nomeLimpo,
   problemaDoArquivo,
   tamanhoLegivel,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/anexos";
 import { COLUNAS_ANEXO, paraAnexo, type LinhaAnexo } from "@/lib/anexos-banco";
 import { ErroVisivel, mensagemSegura, registrarErro } from "@/lib/seguranca";
+import { REDE } from "@/lib/supabase/config";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
 type Sessao = NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>;
@@ -48,6 +50,26 @@ async function empresaParaEditar(u: Sessao): Promise<string> {
 }
 
 const caminhoDe = (empresa: string, id: string, extensao: string) => `${empresa}/${id}.${extensao}`;
+
+/** Os primeiros bytes do arquivo guardado, sem baixar o resto. */
+async function comecoDoArquivo(u: Sessao, caminho: string): Promise<Uint8Array> {
+  const { data, error } = await u.supabase.storage.from(BUCKET).createSignedUrl(caminho, 60);
+  if (error) throw error;
+  const buscar = ("global" in REDE && REDE.global?.fetch) || fetch;
+  const r = await buscar(data.signedUrl, { headers: { Range: "bytes=0-4095" }, cache: "no-store" });
+  if (!r.ok || !r.body) throw new Error(`leitura do arquivo: ${r.status}`);
+  const leitor = r.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  while (total < 4096) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    partes.push(value);
+    total += value.length;
+  }
+  await leitor.cancel().catch(() => {});
+  return new Uint8Array(Buffer.concat(partes).subarray(0, 4096));
+}
 
 /** Passo 1: confere o arquivo e devolve um endereço de envio que só serve para ele. */
 export async function prepararAnexo(nome: string, tamanho: number): Promise<R<{ id: string; url: string; tipo: string }>> {
@@ -78,6 +100,12 @@ export async function confirmarAnexo(id: string, nome: string, vinculo: Vinculo)
     const caminho = caminhoDe(await empresaParaEditar(u), uuid.parse(id), t.extensao);
     const { data: info, error: semArquivo } = await u.supabase.storage.from(BUCKET).info(caminho);
     if (semArquivo || !info?.size) return { ok: false, erro: "O arquivo não chegou inteiro. Tente de novo." };
+    if (!conteudoConfere(await comecoDoArquivo(u, caminho), t.extensao)) {
+      // Se já houver um registro com este caminho, a confirmação é repetida e o arquivo fica.
+      const { data: registrado } = await u.supabase.from("anexos").select("id").eq("caminho", caminho).maybeSingle();
+      if (!registrado) await u.supabase.storage.from(BUCKET).remove([caminho]);
+      return { ok: false, erro: `O conteúdo não é de um arquivo .${t.extensao}. Abra o arquivo original e salve de novo nesse formato.` };
+    }
     const { data, error } = await u.supabase
       .from("anexos")
       .insert({

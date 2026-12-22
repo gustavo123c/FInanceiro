@@ -48,7 +48,7 @@ export function termoPedido(p: string): string | null {
   return termo && !/^(total|tudo|geral|todo|media|dinheiro|medio|relacao|que|quem)\b/.test(termo) ? termo : null;
 }
 
-/** Acha o assunto ("uber", "alimentação", "Zeca", "no pix") entre o que existe nos lançamentos; tolera erro de digitação e sinônimos. */
+/** Acha o assunto ("uber", "alimentação", "Caio", "no pix") entre o que existe nos lançamentos; tolera erro de digitação e sinônimos. */
 export function assunto(p: string, movs: Movimento[]): Assunto | null {
   // chave sem acento → nome como está nos lançamentos ("alimentacao" → "Alimentação")
   const candidatos = new Map<string, { nome: string; filtro: (m: Movimento) => boolean }>();

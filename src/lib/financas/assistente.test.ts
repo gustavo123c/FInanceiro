@@ -18,7 +18,7 @@ const movs = [
 ];
 const d: DadosAssistente = {
   movs,
-  espera: [mv(null, "entrada", "Zeca", 6500, { pessoa: "Zeca" })],
+  espera: [mv(null, "entrada", "Caio", 6500, { pessoa: "Caio" })],
   recorrencias: [],
   projecao: null,
   hoje: HOJE,
@@ -39,7 +39,7 @@ describe("assistente", () => {
     expect(responderLocal("quanto gastei com alimentação nos últimos 2 meses", d)?.texto).toContain("R$ 340,00");
   });
   it("quem me deve", () => {
-    expect(responderLocal("quanto o Zeca me deve?", d)?.texto).toBe("Zeca te deve R$ 65,00 (1 lançamento).");
+    expect(responderLocal("quanto o Caio me deve?", d)?.texto).toBe("Caio te deve R$ 65,00 (1 lançamento).");
   });
   it("sobrou", () => {
     expect(responderLocal("quanto sobrou?", d)?.texto).toBe("Sobraram R$ 2.735,00 este mês.");

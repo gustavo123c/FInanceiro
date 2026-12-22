@@ -77,7 +77,7 @@ O pedido era decidir sem perguntar. Abaixo, o que foi decidido e por quê. Dados
 - **O seed fica no modo "só pela fatura",** igual ao exemplo de dezembro.
 - **`hora`** é gravada só quando o lançamento é de hoje e digitado na hora. Importados e lançamentos de outros dias não ganham hora inventada.
 - **`NEXT_DIST_DIR`** permite rodar `next build` numa pasta separada sem derrubar o servidor de desenvolvimento.
-- **Capturas** antes e depois em `docs/screenshots/antes` e `docs/screenshots/depois` (1440 px e 390 px).
+- **Dados de exemplo são inventados.** As capturas de tela saíram do repositório, que é público: mostravam lançamentos que pareciam reais.
 
 # Módulo financeiro, fase 1
 
@@ -122,3 +122,14 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Cópia de segurança** (`npm run backup` / `npm run restaurar`) leva só dados e arquivos; a estrutura vem das migrations. A restauração regrava o tipo dos arquivos, que o Storage local guarda em atributos do arquivo e a cópia perderia.
 - **Tudo no Docker** (`npm run docker`): o site em container usa o Supabase local por `SUPABASE_URL_INTERNO`, e o navegador continua com o endereço público, que é o que vale nos links assinados e no cookie de sessão. O compose para com erro se faltar endereço ou chave, porque o código cairia no projeto publicado. A porta abre só em 127.0.0.1.
 - **`upgrade-insecure-requests`** sai da política de segurança só quando o Supabase é `http` (local): com ele o navegador pedia os anexos em `https` e não os abria. Em produção nada muda.
+
+# Segurança (auditoria das 14 falhas)
+
+- **Tentativas de login:** contam antes de conferir a senha, por aparelho (8 em 15 minutos) e por conta (20, somando todos os aparelhos). Alguém mal-intencionado pode, com isso, travar uma conta por 15 minutos; é melhor do que deixar adivinhar a senha. Sem `CRON_SECRET`, ou se o banco falhar, o contador fica na memória do servidor: nunca fica sem limite.
+- **O que o site não alcança:** quem usa a chave pública direto na API de login do Supabase só encontra os limites do próprio Supabase (painel, Authentication, Rate Limits). A defesa real ali é senha forte e duas etapas.
+- **Trocar a senha** pede a atual e desconecta os outros aparelhos. Quem entrou por link ou Google, sem senha, troca só nos 15 minutos depois de entrar.
+- **Senha óbvia** é recusada pelo banco também (`privado.senha_obvia`). Contas antigas continuam entrando com a senha que têm.
+- **Limite do plano:** 300 lançamentos criados por mês no Gratuito, inclusive por planilha, com contador por empresa. Cancelar não devolve. Para liberar uma empresa, mude `plano_id` dela no banco.
+- **Outros limites:** 5 empresas por administrador; IA com 40 usos por pessoa e 500 no site por dia; R$ 100 milhões por lançamento.
+- **Anexos:** depois do envio, o servidor lê o começo do arquivo e recusa o que não combina com a extensão. `.xls` em texto passa, porque vários bancos exportam assim.
+- **Notificações:** o servidor só envia para os serviços do Chrome, Firefox, Safari e Edge.
