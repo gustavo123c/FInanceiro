@@ -174,6 +174,8 @@ Em 22/12/2026 foi publicada a migration `20261222000001_protecoes.sql`, com as c
 "Segurança" em `DECISIONS.md`). Em toda hospedagem do site, defina o mesmo `CRON_SECRET`; a chave de serviço do Supabase
 não é usada pelo site e não deve estar nas variáveis da hospedagem.
 
+Em 23/12/2026 foi publicada a `20261223000001_autor_verdadeiro.sql`: o autor de cada registro é sempre quem está logado.
+
 ## Fora desta fase
 
 Open Finance real (Pluggy, XP, BTG e consentimento bancário), Google Drive, WhatsApp, aplicativo iOS, pagamentos ou

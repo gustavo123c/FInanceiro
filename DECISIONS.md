@@ -133,3 +133,4 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Outros limites:** 5 empresas por administrador; IA com 40 usos por pessoa e 500 no site por dia; R$ 100 milhões por lançamento.
 - **Anexos:** depois do envio, o servidor lê o começo do arquivo e recusa o que não combina com a extensão. `.xls` em texto passa, porque vários bancos exportam assim.
 - **Notificações:** o servidor só envia para os serviços do Chrome, Firefox, Safari e Edge.
+- **Autor do registro:** o banco grava sempre quem está logado (gatilho `autor_verdadeiro`), e o autor não muda em edições. Tabela nova com `usuario_id` precisa do gatilho: um teste cobra.

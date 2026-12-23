@@ -870,6 +870,29 @@ describe("proteções da auditoria", () => {
     expect(r.rows).toEqual([{ cargo: "Contadora" }]);
   });
 
+  it("ninguém registra em nome de outra pessoa nem troca o autor depois", async () => {
+    const novo = await como(D, () => inserirTransacao(", usuario_id", `, '${A}'`));
+    const { id } = novo.rows[0] as { id: string };
+    const autor = async () => (await db.query<{ u: string | null }>(`select usuario_id u from public.transacoes where id = '${id}'`)).rows[0].u;
+    expect(await autor()).toBe(D);
+    // Editar o lançamento de um colega continua permitido, mas o autor não muda.
+    const r = await como(A, () => db.query(`update public.transacoes set descricao = 'editado', usuario_id = '${A}' where id = '${id}' returning descricao`));
+    expect(r.rows).toEqual([{ descricao: "editado" }]);
+    expect(await autor()).toBe(D);
+    await como(D, () => db.query(`update public.transacoes set usuario_id = null where id = '${id}'`));
+    expect(await autor()).toBe(D);
+    await db.exec(`delete from public.transacoes where id = '${id}'`);
+  });
+
+  it("toda tabela com autor tem a proteção (ou uma regra própria)", async () => {
+    const r = await db.query<{ t: string }>(`
+      select c.table_name t from information_schema.columns c
+      where c.table_schema = 'public' and c.column_name = 'usuario_id'
+        and not exists (select 1 from pg_trigger g where g.tgname = 'autor_verdadeiro' and g.tgrelid = format('public.%I', c.table_name)::regclass)
+      order by 1`);
+    expect(r.rows.map((l) => l.t)).toEqual(["auditoria", "inscricoes_push", "membros", "pix_recebedor"]);
+  });
+
   describe("limites de uso e de valor", () => {
     const E = "00000000-0000-0000-0000-0000000000f1";
     beforeAll(async () => {
