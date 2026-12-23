@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
-import { exigirUsuario, listarEquipe } from "@/lib/dados";
+import { exigirUsuario, listarEquipe, semErro } from "@/lib/dados";
 import { registroDeAuditoria } from "@/app/acoes-equipe";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { Avatar } from "@/components/ui/Equipe";
@@ -70,11 +70,14 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
   const nomes = new Map<string, string>();
   await Promise.all(
     [...citados].map(async ([tabela, ids]) => {
-      const { data } = await supabase
-        .from(tabela)
-        .select("id, nome")
-        .in("id", [...ids].slice(0, 200))
-        .returns<{ id: string; nome: string }[]>();
+      const { data } = semErro(
+        await supabase
+          .from(tabela)
+          .select("id, nome")
+          .in("id", [...ids].slice(0, 200))
+          .returns<{ id: string; nome: string }[]>(),
+        "nomes do histórico",
+      );
       for (const x of data ?? []) nomes.set(x.id, x.nome);
     }),
   );

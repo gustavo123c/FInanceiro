@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { useApp } from "@/components/app/contexto";
+import { semQueda } from "@/lib/acao-cliente";
 
 export function Secao({
   id,
@@ -40,7 +41,7 @@ export function useAcao() {
   const [pendente, iniciar] = useTransition();
   function rodar(f: () => Promise<Res>, sucesso?: string, depois?: () => void) {
     iniciar(async () => {
-      const r = await f();
+      const r = await semQueda(f);
       if (!r.ok) toast({ mensagem: r.erro, tipo: "erro" });
       else {
         if (sucesso) toast({ mensagem: sucesso });

@@ -5,6 +5,7 @@ import { Bell, LogOut, ShieldCheck, ShieldOff } from "lucide-react";
 import { confirmarDuasEtapas, desativarDuasEtapas, iniciarDuasEtapas, sairDeTodos } from "@/app/acoes-seguranca";
 import { useApp } from "@/components/app/contexto";
 import { Secao } from "./comum";
+import { semQueda } from "@/lib/acao-cliente";
 
 type Etapa = { tipo: "parado" } | { tipo: "lendo"; id: string; qr: string; segredo: string } | { tipo: "desligando" };
 
@@ -18,14 +19,14 @@ export function SecaoSeguranca({ duasEtapas }: { duasEtapas: boolean }) {
   const comecar = () =>
     iniciar(async () => {
       setErro(null);
-      const r = await iniciarDuasEtapas();
+      const r = await semQueda(() => iniciarDuasEtapas());
       if (r.ok) setEtapa({ tipo: "lendo", id: r.id, qr: r.qr, segredo: r.segredo });
       else toast({ mensagem: r.erro, tipo: "erro" });
     });
 
   const confirmar = () =>
     iniciar(async () => {
-      const r = etapa.tipo === "lendo" ? await confirmarDuasEtapas(etapa.id, codigo) : await desativarDuasEtapas(codigo);
+      const r = etapa.tipo === "lendo" ? await semQueda(() => confirmarDuasEtapas(etapa.id, codigo)) : await semQueda(() => desativarDuasEtapas(codigo));
       if (!r.ok) return setErro(r.erro);
       toast({ mensagem: etapa.tipo === "lendo" ? "Verificação em duas etapas ativada" : "Verificação em duas etapas desativada" });
       setEtapa({ tipo: "parado" });

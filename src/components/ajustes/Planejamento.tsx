@@ -43,7 +43,7 @@ type NovaRec = {
 };
 
 export function SecaoRecorrencias({ recorrencias, detectadas }: { recorrencias: RecorrenciaAjustes[]; detectadas: RecorrenciaDetectada[] }) {
-  const { dados, toast } = useApp();
+  const { dados } = useApp();
   const hoje = hojeISO();
   const [nova, setNova] = useState<NovaRec | null>(null);
   const { pendente, rodar } = useAcao();
@@ -124,10 +124,7 @@ export function SecaoRecorrencias({ recorrencias, detectadas }: { recorrencias: 
                     type="button"
                     className="btn btn-fantasma btn-sm"
                     disabled={pendente}
-                    onClick={async () => {
-                      const x = await lancarRecorrencia(r.id);
-                      toast(x.ok ? { mensagem: x.mensagem } : { mensagem: "erro" in x ? x.erro : "Erro", tipo: "erro" });
-                    }}
+                    onClick={() => rodar(() => lancarRecorrencia(r.id, r.proximaData), `${r.descricao} lançado`)}
                   >
                     Lançar agora
                   </button>
@@ -146,7 +143,10 @@ export function SecaoRecorrencias({ recorrencias, detectadas }: { recorrencias: 
                   aria-label={`Excluir ${r.descricao}`}
                   data-dica="Excluir"
                   disabled={pendente}
-                  onClick={() => rodar(() => excluirRecorrencia(r.id), "Recorrência excluída")}
+                  onClick={() => {
+                    if (confirm(`Excluir a recorrência “${r.descricao}”? O que já foi lançado continua.`))
+                      rodar(() => excluirRecorrencia(r.id), "Recorrência excluída");
+                  }}
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -301,7 +301,9 @@ export function SecaoMetas({ metas, rotuloMes }: { metas: MetaAjustes[]; rotuloM
                     aria-label={`Excluir meta ${m.nome}`}
                     data-dica="Excluir"
                     disabled={pendente}
-                    onClick={() => rodar(() => excluirMeta(m.id), "Meta excluída")}
+                    onClick={() => {
+                      if (confirm(`Excluir a meta “${m.nome}”?`)) rodar(() => excluirMeta(m.id), "Meta excluída");
+                    }}
                   >
                     <Trash2 className="size-4" />
                   </button>

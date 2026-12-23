@@ -12,6 +12,7 @@ import { detectarColunasExtrato, lerExtratoCSV, mapaCompleto, MAX_ITENS_EXTRATO,
 import { ehOFX, lerExtratos } from "@/lib/financas/ofx";
 import { lerCSV } from "@/lib/financas/planilha";
 import { lerTexto } from "@/lib/ler-texto";
+import { semQueda } from "@/lib/acao-cliente";
 
 type Arquivo =
   | { origem: "ofx"; nome: string; extratos: ExtratoLido[]; escolhido: number }
@@ -83,7 +84,7 @@ export function EnviarExtrato({
   function importar() {
     if (!arquivo || !lido) return;
     iniciar(async () => {
-      const r = await enviarExtrato({ contaId, origem: arquivo.origem, nomeArquivo: arquivo.nome.slice(-200), ...lido });
+      const r = await semQueda(() => enviarExtrato({ contaId, origem: arquivo.origem, nomeArquivo: arquivo.nome.slice(-200), ...lido }));
       if (!r.ok) return erro(r.erro);
       setArquivo(null);
       const partes = [

@@ -10,6 +10,7 @@ import { partesDoRacha } from "@/lib/financas/racha";
 import { capitalizar, normalizar } from "@/lib/financas/texto";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { useApp } from "./contexto";
+import { semQueda } from "@/lib/acao-cliente";
 
 /** Rachar um gasto: escolhe as pessoas, divide (igual ou valores diferentes) e cada parte vira "a receber". */
 export function Racha({ transacao, onFechar }: { transacao: TransacaoVista | null; onFechar: () => void }) {
@@ -62,7 +63,7 @@ function Conteudo({ t, onFechar }: { t: TransacaoVista; onFechar: () => void }) 
     if (partes.some((p) => p.valorCentavos <= 0)) return setErro("Toda parte precisa de um valor maior que zero.");
     if (excede) return setErro("As partes somam mais do que o gasto.");
     iniciar(async () => {
-      const r = await racharLancamento({ transacaoId: t.id, partes });
+      const r = await semQueda(() => racharLancamento({ transacaoId: t.id, partes }));
       if (!r.ok) return setErro("erro" in r ? r.erro : "Não foi possível rachar.");
       navigator.vibrate?.(15);
       onFechar();

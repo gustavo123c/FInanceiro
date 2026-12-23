@@ -180,9 +180,11 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
           <Link href="/conciliacao" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <ListChecks className="text-texto-2 size-4" /> Conciliação
           </Link>
-          <Link href="/bancos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <Link2 className="text-texto-2 size-4" /> Bancos
-          </Link>
+          {dados.bancos && (
+            <Link href="/bancos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+              <Link2 className="text-texto-2 size-4" /> Bancos
+            </Link>
+          )}
           <Link href="/contas" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
             <Landmark className="text-texto-2 size-4" /> Contas
           </Link>

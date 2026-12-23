@@ -43,6 +43,7 @@ import { LogoEmpresa, SimboloSaldo } from "@/components/ui/Marca";
 import { useApp } from "./contexto";
 import { SeletorMes } from "./Header";
 import { useMes } from "./navegacao";
+import { semQueda } from "@/lib/acao-cliente";
 
 function useFora(ref: React.RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
   useEffect(() => {
@@ -71,7 +72,7 @@ function SeletorEmpresa() {
 
   const trocar = (id: string) =>
     iniciar(async () => {
-      const r = await trocarEmpresa(id);
+      const r = await semQueda(() => trocarEmpresa(id));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       setAberto(false);
       router.push("/");
@@ -80,7 +81,7 @@ function SeletorEmpresa() {
 
   const criar = () =>
     iniciar(async () => {
-      const r = await criarEmpresa(nome);
+      const r = await semQueda(() => criarEmpresa(nome));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       toast({ mensagem: `Empresa “${nome.trim()}” criada` });
       setAberto(false);
@@ -142,6 +143,7 @@ function SeletorEmpresa() {
                 autoFocus
                 className="campo h-8 text-[13px]"
                 placeholder="Nome da empresa"
+                aria-label="Nome da empresa"
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
                 maxLength={80}
@@ -278,7 +280,7 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
             contagem={dados.contagens.vencidos}
           />
           <ItemNav href="/conciliacao" rotulo="Conciliação" Icone={ListChecks} ativo={caminho.startsWith("/conciliacao")} />
-          <ItemNav href="/bancos" rotulo="Bancos" Icone={Link2} ativo={caminho.startsWith("/bancos")} />
+          {dados.bancos && <ItemNav href="/bancos" rotulo="Bancos" Icone={Link2} ativo={caminho.startsWith("/bancos")} />}
           <ItemNav href={link("/contas")} rotulo="Contas" Icone={Landmark} ativo={caminho.startsWith("/contas")} />
           <ItemNav href={link("/documentos")} rotulo="Documentos" Icone={FileText} ativo={caminho.startsWith("/documentos")} />
           <ItemNav href="/cadastros" rotulo="Cadastros" Icone={BookUser} ativo={caminho.startsWith("/cadastros")} />

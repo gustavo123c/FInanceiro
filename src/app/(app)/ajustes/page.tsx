@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { exigirUsuario, listarCategorias, listarRecorrencias, transacoesDoPeriodo } from "@/lib/dados";
+import { exigirUsuario, listarCategorias, listarRecorrencias, semErro, transacoesDoPeriodo } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo } from "@/lib/financas/calculos";
 import { detectarRecorrencias } from "@/lib/financas/analise";
 import { hojeISO } from "@/lib/financas/datas";
@@ -52,10 +52,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(1000),
     supabase.auth.mfa.listFactors(),
   ]);
+  for (const x of [contas, pessoas, metas, usos]) semErro(x, "ajustes");
+  semErro(fatores, "duas etapas"); // dizer "Desligada" sem saber seria pior do que avisar
   const duasEtapas = (fatores.data?.all ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
 
   const contar = async (coluna: "conta_id" | "pessoa_id", id: string) =>
-    (await supabase.from("transacoes").select("id", { count: "exact", head: true }).eq(coluna, id)).count ?? 0;
+    semErro(await supabase.from("transacoes").select("id", { count: "exact", head: true }).eq(coluna, id), "contagem").count ?? 0;
   const [contasC, pessoasC] = await Promise.all([
     Promise.all(
       (contas.data ?? []).map(async (c) => ({

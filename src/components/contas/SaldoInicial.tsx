@@ -7,6 +7,7 @@ import { Folha } from "@/components/ui/Folha";
 import { inicioDoMes } from "@/lib/financas/datas";
 import { parseValorBR } from "@/lib/financas/dinheiro";
 import type { ContaComSaldo } from "@/lib/tipos-app";
+import { semQueda } from "@/lib/acao-cliente";
 
 /** Quanto a conta tinha no começo de um dia. O site soma os lançamentos a partir dele. */
 export function SaldoInicial({ conta, hoje, aberta, onFechar }: { conta: ContaComSaldo; hoje: string; aberta: boolean; onFechar: () => void }) {
@@ -20,7 +21,7 @@ export function SaldoInicial({ conta, hoje, aberta, onFechar }: { conta: ContaCo
 
   const salvar = (v: number, d: string | null, mensagem: string) =>
     iniciar(async () => {
-      const r = await salvarSaldoInicial(conta.id, v, d);
+      const r = await semQueda(() => salvarSaldoInicial(conta.id, v, d));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       toast({ mensagem });
       onFechar();

@@ -10,6 +10,7 @@ import type { DadosConciliacao } from "@/lib/dados";
 import { efeitoNaConta, sugerirPares } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
 import { LinhaPar } from "./LinhaPar";
+import { semQueda } from "@/lib/acao-cliente";
 
 const MOSTRAR = 8;
 
@@ -33,7 +34,7 @@ export function PendenciasDaConta({ conta, pendentes, candidatos, negados }: Pic
 
   const rodar = (f: () => Promise<{ ok: true } | { ok: false; erro: string }>, mensagem?: string, desfazer?: () => void) =>
     iniciar(async () => {
-      const r = await f();
+      const r = await semQueda(f);
       if (!r.ok) toast({ mensagem: r.erro, tipo: "erro" });
       else if (mensagem) toast({ mensagem, acao: desfazer && { rotulo: "Desfazer", executar: desfazer } });
     });

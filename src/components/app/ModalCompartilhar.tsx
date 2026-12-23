@@ -12,6 +12,7 @@ import { PAPEIS } from "@/lib/atividade";
 import { hojeISO } from "@/lib/financas/datas";
 import type { Papel } from "@/lib/tipos-app";
 import { useApp } from "./contexto";
+import { semQueda } from "@/lib/acao-cliente";
 
 const ORDEM_PAPEIS: Papel[] = ["admin", "editor", "visualizador"];
 
@@ -54,7 +55,7 @@ function Convidar({ onCriado }: { onCriado: (acesso: { usuario: string; senha: s
       onSubmit={(e) => {
         e.preventDefault();
         iniciar(async () => {
-          const r = await adicionarMembro({ nome, usuario: usuarioFinal, senha, papel, cargo });
+          const r = await semQueda(() => adicionarMembro({ nome, usuario: usuarioFinal, senha, papel, cargo }));
           if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
           onCriado({ usuario: usuarioFinal, senha, nome });
           setNome("");
@@ -176,7 +177,7 @@ export function ModalCompartilhar({ aberta, onFechar }: { aberta: boolean; onFec
 
   const mudarPapel = (id: string, papel: Papel) =>
     iniciar(async () => {
-      const r = await alterarMembro(id, { papel });
+      const r = await semQueda(() => alterarMembro(id, { papel }));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       toast({ mensagem: `Permissão alterada para ${PAPEIS[papel].rotulo}` });
       router.refresh();
@@ -185,7 +186,7 @@ export function ModalCompartilhar({ aberta, onFechar }: { aberta: boolean; onFec
   const remover = (id: string, nome: string) => {
     if (!confirm(`Remover ${nome} da empresa? Os lançamentos continuam; os atribuídos a ${nome} ficam sem responsável.`)) return;
     iniciar(async () => {
-      const r = await removerMembro(id);
+      const r = await semQueda(() => removerMembro(id));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       toast({ mensagem: `${nome} saiu da equipe` });
       router.refresh();

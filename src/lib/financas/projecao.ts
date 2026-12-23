@@ -11,6 +11,8 @@ export interface RecorrenciaBase {
   valorCentavos: number;
   frequencia: "semanal" | "mensal" | "anual";
   proximaData: string;
+  /** Dia do mês cadastrado; sem ele, vale o da próxima data. */
+  dia?: number | null;
   ativa: boolean;
 }
 
@@ -34,7 +36,7 @@ export function ocorrenciasNoPeriodo(recs: RecorrenciaBase[], de: string, ate: s
   const out: EventoFixo[] = [];
   for (const r of recs) {
     if (!r.ativa || r.tipo === "transferencia" || r.valorCentavos <= 0) continue;
-    const diaOriginal = Number(r.proximaData.slice(8));
+    const diaOriginal = r.dia ?? Number(r.proximaData.slice(8));
     let d = r.proximaData;
     let primeira = true;
     for (let guarda = 0; d <= ate && guarda < 60; guarda++) {

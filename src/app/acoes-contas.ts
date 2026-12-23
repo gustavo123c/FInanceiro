@@ -114,9 +114,13 @@ export async function conciliarPares(pares: { item: string; transacao: string }[
 /** Separa o item do lançamento, ou tira dos ignorados: ele volta para a lista. */
 export async function reabrirItens(itens: string[]): Promise<R> {
   return editar(async (u) => {
+    let reabertos = 0;
     for (const lote of lotes(ids.parse(itens), 100)) {
-      falhou((await u.supabase.from("extrato_itens").update({ transacao_id: null, ignorado: false }).in("id", lote)).error);
+      const { data, error } = await u.supabase.from("extrato_itens").update({ transacao_id: null, ignorado: false }).in("id", lote).select("id");
+      falhou(error);
+      reabertos += data?.length ?? 0;
     }
+    if (!reabertos) throw new ErroVisivel("Esses itens não estão mais aqui. Atualize a página.");
     return { ok: true };
   });
 }
@@ -140,7 +144,9 @@ export async function voltarSugestao(item: string, transacao: string): Promise<R
 
 export async function ignorarItem(id: string): Promise<R> {
   return editar(async (u) => {
-    falhou((await u.supabase.from("extrato_itens").update({ ignorado: true }).eq("id", uuid.parse(id)).is("transacao_id", null)).error);
+    const { data, error } = await u.supabase.from("extrato_itens").update({ ignorado: true }).eq("id", uuid.parse(id)).is("transacao_id", null).select("id");
+    falhou(error);
+    if (!data?.length) throw new ErroVisivel("Esse item já foi conciliado. Atualize a página.");
     return { ok: true };
   });
 }

@@ -12,6 +12,7 @@ import type { TransacaoVista } from "@/lib/tipos-app";
 import { Folha } from "@/components/ui/Folha";
 import { useApp } from "@/components/app/contexto";
 import { NovaConta } from "./NovaConta";
+import { semQueda } from "@/lib/acao-cliente";
 
 const TOM: Record<Situacao, string> = { aberta: "info", vencida: "alerta", paga: "ok", cancelada: "apagado" };
 
@@ -46,7 +47,7 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
 
   const baixa = (t: TransacaoVista) =>
     iniciar(async () => {
-      const r = await darBaixa(t.id, data);
+      const r = await semQueda(() => darBaixa(t.id, data));
       if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível salvar.", tipo: "erro" });
       setPagando(null);
       toast({
@@ -54,14 +55,14 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
         acao: {
           rotulo: "Desfazer",
           executar: async () => {
-            if (!(await desfazerBaixa(t.id, r.antes)).ok) toast({ mensagem: "Não foi possível desfazer.", tipo: "erro" });
+            if (!(await semQueda(() => desfazerBaixa(t.id, r.antes))).ok) toast({ mensagem: "Não foi possível desfazer.", tipo: "erro" });
           },
         },
       });
     });
   const reabrir = (t: TransacaoVista) =>
     iniciar(async () => {
-      const r = await reabrirLancamentos([t.id]);
+      const r = await semQueda(() => reabrirLancamentos([t.id]));
       toast(r.ok ? { mensagem: `${t.descricao} reaberta` } : { mensagem: "Não foi possível reabrir.", tipo: "erro" });
     });
 

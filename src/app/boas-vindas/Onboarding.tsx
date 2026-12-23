@@ -7,6 +7,7 @@ import { IconeCategoria } from "@/components/Icone";
 import { SeletorModoCartao } from "@/app/(app)/ajustes/ModoCartao";
 import type { Categoria } from "@/lib/dados";
 import type { ModoCartao } from "@/lib/financas/tipos";
+import { semQueda } from "@/lib/acao-cliente";
 
 // Categorias que o site usa nas próprias regras: não podem ser desmarcadas.
 const FIXAS = new Set(["Cartão de crédito", "Transferência para pessoas", "Outros"]);
@@ -16,6 +17,7 @@ export function Onboarding({ categorias }: { categorias: Categoria[] }) {
   const [desmarcadas, setDesmarcadas] = useState<Set<string>>(new Set());
   const [modo, setModo] = useState<ModoCartao>("por_compra");
   const [salvando, iniciar] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
 
   const alternar = (id: string) =>
     setDesmarcadas((s) => {
@@ -99,10 +101,21 @@ export function Onboarding({ categorias }: { categorias: Categoria[] }) {
           <button
             className="btn btn-primario mt-auto"
             disabled={salvando}
-            onClick={() => iniciar(() => concluirOnboarding({ modo, remover: [...desmarcadas] }))}
+            onClick={() =>
+              iniciar(async () => {
+                setErro(null);
+                const r = await semQueda(() => concluirOnboarding({ modo, remover: [...desmarcadas] }));
+                if (r && !r.ok) setErro(r.erro);
+              })
+            }
           >
             {salvando ? "Preparando…" : "Fazer meu primeiro lançamento"}
           </button>
+          {erro && (
+            <p role="alert" className="text-perigo text-center text-sm">
+              {erro}
+            </p>
+          )}
         </>
       )}
     </main>

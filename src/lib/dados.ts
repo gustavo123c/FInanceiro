@@ -3,6 +3,8 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { registrarErro } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
+import { bancosDisponiveis } from "@/lib/bancos/indice";
+import { iaDisponivel } from "@/lib/ia";
 import { atalhosFrequentes } from "@/lib/financas/atalhos";
 import { saldoNoInicio } from "@/lib/financas/conciliacao";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -108,8 +110,17 @@ function paraVista(l: LinhaTransacao): TransacaoVista {
   };
 }
 
-/** Exige login e devolve o cliente + perfil. Manda para /entrar se não estiver logado. */
+/** Lista vazia é "não tem nada"; erro do banco é outra coisa, e a tela precisa dizer isso (error.tsx, com "Tentar de novo"). */
+export function semErro<T extends { error: unknown }>(r: T, onde: string): T {
+  if (r.error) {
+    registrarErro(onde, r.error);
+    throw new Error("Não foi possível carregar os dados.");
+  }
+  return r;
+}
+
 /**
+ * Exige login e devolve o cliente + perfil; manda para /entrar se não estiver logado.
  * Sessão + perfil + empresa atual + papel. Memorizado por requisição (cache): o layout e a página
  * pedem os mesmos dados e só uma ida ao banco acontece. Perfil e empresa vêm numa consulta só,
  * em paralelo com o papel.
@@ -117,16 +128,20 @@ function paraVista(l: LinhaTransacao): TransacaoVista {
 export const exigirUsuario = cache(async () => {
   const u = await usuarioAtual();
   if (!u) redirect("/entrar");
-  const [{ data: linha }, { data: papel }] = await Promise.all([
+  const [perfilLido, papelLido] = await Promise.all([
     u.supabase
       .from("usuarios")
       .select(
         "id, nome, modo_cartao, apagar_originais, onboarding_ok, cartao_dia_fechamento, cartao_dia_vencimento, empresa_atual_id, empresa:empresas!usuarios_empresa_atual_id_fkey(id, nome, documento, logo_url, moeda, plano_id, assinatura_status)",
       )
       .eq("id", u.id)
-      .single<Perfil & { empresa: Empresa | null }>(),
+      .maybeSingle<Perfil & { empresa: Empresa | null }>(),
     u.supabase.rpc("papel_atual"),
   ]);
+  // Sessão recusada pelo banco (PGRST3xx) volta para o login; banco fora do ar, não: a pessoa continua logada.
+  if ([perfilLido, papelLido].some((r) => r.error?.code?.startsWith("PGRST3"))) redirect("/entrar");
+  const { data: linha } = semErro(perfilLido, "perfil");
+  const { data: papel } = semErro(papelLido, "papel");
   if (!linha) redirect("/entrar");
   // O RLS já garante que só volta a empresa de que ele é membro.
   const { empresa, ...perfil } = linha;
@@ -189,15 +204,16 @@ export async function transacoesDaFila(supabase: Cliente, fila: "revisao" | "meu
 }
 
 export async function transacoesSemData(supabase: Cliente) {
-  const { data } = await supabase
-    .from("transacoes")
-    .select(SELECT_TRANSACAO)
-    .is("data", null)
-    .neq("status", "cancelado")
-    .order("criado_em", { ascending: false })
-    .order("id")
-    .returns<LinhaTransacao[]>();
-  return (data ?? []).map(paraVista);
+  const linhas = await lerPaginado<LinhaTransacao>((de, ate) =>
+    selecionarTransacoes(supabase)
+      .is("data", null)
+      .neq("status", "cancelado")
+      .order("criado_em", { ascending: false })
+      .order("id")
+      .range(de, ate)
+      .returns<LinhaTransacao[]>(),
+  );
+  return linhas.map(paraVista);
 }
 
 export async function ultimasTransacoes(supabase: Cliente, n: number) {
@@ -292,7 +308,10 @@ export async function lerPaginado<T>(pagina: (de: number, ate: number) => Promis
   const todas: T[] = [];
   for (let de = 0; ; de += 1000) {
     const { data, error } = await pagina(de, de + 999);
-    if (error || !data) throw new Error("Não foi possível carregar o extrato.");
+    if (error || !data) {
+      registrarErro("leitura em páginas", error);
+      throw new Error("Não foi possível carregar os dados.");
+    }
     todas.push(...data);
     if (data.length < 1000) return todas;
   }
@@ -451,17 +470,20 @@ export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
 export type DadosConciliacao = NonNullable<Awaited<ReturnType<typeof conciliacaoDaConta>>>;
 
 export async function listarRegras(supabase: Cliente): Promise<RegraCategorizacao[]> {
-  const { data } = await supabase
-    .from("regras_categorizacao")
-    .select("padrao, categoria:categorias(nome)")
-    .returns<{ padrao: string; categoria: { nome: string } | null }[]>();
+  const { data } = semErro(
+    await supabase
+      .from("regras_categorizacao")
+      .select("padrao, categoria:categorias(nome)")
+      .returns<{ padrao: string; categoria: { nome: string } | null }[]>(),
+    "regras",
+  );
   return (data ?? []).filter((r) => r.categoria).map((r) => ({ padrao: r.padrao, categoria: r.categoria!.nome }));
 }
 
 export async function listarCategorias(supabase: Cliente, incluirArquivadas = false): Promise<Categoria[]> {
   let q = supabase.from("categorias").select("id, nome, cor, icone, arquivada").order("ordem").order("nome");
   if (!incluirArquivadas) q = q.eq("arquivada", false);
-  const { data } = await q;
+  const { data } = semErro(await q, "categorias");
   return (data ?? []).map((c) => ({ ...c, usos: 0 }));
 }
 
@@ -490,6 +512,9 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     supabase.from("transacoes").select("id", { count: "exact", head: true }).lt("vencimento", hojeISO()).in("status", ["pendente", "em_revisao", "aprovado"]),
     supabase.from("titulares").select("id, nome, tipo, arquivado").order("nome"),
   ]);
+  for (const r of [pessoas, contas, minhas, centros, empreendimentos, revisao, meus, espera, pix, vencidos, titulares]) semErro(r, "dados do site");
+  // Só ordena sugestões e atalhos: sem isso o site funciona.
+  if (usos.error) registrarErro("atalhos", usos.error);
   const contagem = new Map<string, number>();
   (usos.data ?? []).forEach((u) => u.categoria_id && contagem.set(u.categoria_id, (contagem.get(u.categoria_id) ?? 0) + 1));
   return {
@@ -512,6 +537,8 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     regras,
     atalhos: atalhosFrequentes(usos.data ?? []),
     pix: (pix.data as PixRecebedor | null) ?? null,
+    bancos: bancosDisponiveis(),
+    ia: iaDisponivel(),
   };
 }
 
@@ -521,7 +548,8 @@ export async function rotuloDoRecorte(supabase: Cliente, r: Recorte): Promise<st
   const nome = async (tabela: "empreendimentos" | "centros_custo" | "contas", id: string | null, vazio: string) => {
     if (!id) return null;
     if (id === NENHUM) return vazio;
-    const { data } = await supabase.from(tabela).select("nome").eq("id", id).maybeSingle<{ nome: string }>();
+    const { data, error } = await supabase.from(tabela).select("nome").eq("id", id).maybeSingle<{ nome: string }>();
+    if (error) registrarErro("nome do filtro", error);
     return data?.nome ?? "filtro desconhecido";
   };
   const nomes = await Promise.all([
@@ -545,15 +573,17 @@ export interface RecorrenciaVista {
   valorCentavos: number;
   frequencia: "semanal" | "mensal" | "anual";
   proximaData: string;
+  /** Dia do mês cadastrado: 31 continua 31 depois de passar por fevereiro. */
+  dia: number | null;
   ativa: boolean;
   categoriaId: string | null;
 }
 
 export async function listarRecorrencias(supabase: Cliente): Promise<RecorrenciaVista[]> {
-  const { data } = await supabase
-    .from("recorrencias")
-    .select("id, descricao, tipo, valor_centavos, frequencia, proxima_data, ativa, categoria_id")
-    .order("proxima_data");
+  const { data } = semErro(
+    await supabase.from("recorrencias").select("id, descricao, tipo, valor_centavos, frequencia, proxima_data, dia, ativa, categoria_id").order("proxima_data"),
+    "recorrências",
+  );
   return (data ?? []).map((r) => ({
     id: r.id,
     descricao: r.descricao,
@@ -561,6 +591,7 @@ export async function listarRecorrencias(supabase: Cliente): Promise<Recorrencia
     valorCentavos: Number(r.valor_centavos),
     frequencia: r.frequencia,
     proximaData: r.proxima_data,
+    dia: r.dia,
     ativa: r.ativa,
     categoriaId: r.categoria_id,
   }));
@@ -568,11 +599,14 @@ export async function listarRecorrencias(supabase: Cliente): Promise<Recorrencia
 
 /** Membros da empresa com nome (ordem: você primeiro, depois por nome). */
 export async function listarEquipe(supabase: Cliente, empresaId: string, eu: string): Promise<Membro[]> {
-  const { data } = await supabase
-    .from("membros")
-    .select("usuario_id, papel, cargo, usuario:usuarios(nome)")
-    .eq("empresa_id", empresaId)
-    .returns<{ usuario_id: string; papel: Papel; cargo: string | null; usuario: { nome: string | null } | null }[]>();
+  const { data } = semErro(
+    await supabase
+      .from("membros")
+      .select("usuario_id, papel, cargo, usuario:usuarios(nome)")
+      .eq("empresa_id", empresaId)
+      .returns<{ usuario_id: string; papel: Papel; cargo: string | null; usuario: { nome: string | null } | null }[]>(),
+    "equipe",
+  );
   return (data ?? [])
     .map((m) => ({ id: m.usuario_id, nome: m.usuario?.nome || "Sem nome", papel: m.papel, cargo: m.cargo, eu: m.usuario_id === eu }))
     .sort((a, b) => Number(b.eu) - Number(a.eu) || a.nome.localeCompare(b.nome, "pt-BR"));

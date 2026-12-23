@@ -42,6 +42,13 @@ describe("contas fixas no período", () => {
   });
 });
 
+describe("dia 31 cadastrado", () => {
+  it("volta a ser 31 depois de fevereiro, mesmo com a próxima data em 28/02", () => {
+    const e = ocorrenciasNoPeriodo([{ ...rec("X", 1, "2027-02-28"), dia: 31 }], "2027-02-01", "2027-04-30");
+    expect(e.map((x) => x.data)).toEqual(["2027-02-28", "2027-03-31", "2027-04-30"]);
+  });
+});
+
 describe("projeção do mês", () => {
   const saldoAteDia = Array.from({ length: 10 }, (_, i) => 100000 - (i + 1) * 1000); // dia 10: R$ 900
   it("pode gastar por dia = (saldo + a receber - fixas) / dias que faltam", () => {

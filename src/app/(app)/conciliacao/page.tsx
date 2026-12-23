@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCheck } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
+import { bancosDisponiveis } from "@/lib/bancos/indice";
 import { PendenciasDaConta } from "@/components/contas/Pendencias";
 import { conciliacaoDaConta, exigirUsuario, saldosDasContas, type DadosConciliacao } from "@/lib/dados";
 
@@ -29,9 +30,11 @@ async function Conteudo() {
             <Link href="/contas" className="btn btn-secundario btn-sm">
               Ver contas
             </Link>
-            <Link href="/bancos" className="btn btn-secundario btn-sm">
-              Sincronizar bancos
-            </Link>
+            {bancosDisponiveis() && (
+              <Link href="/bancos" className="btn btn-secundario btn-sm">
+                Sincronizar bancos
+              </Link>
+            )}
           </div>
         </div>
       ) : (

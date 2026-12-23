@@ -10,6 +10,10 @@ export interface ItemFila {
   resumo: string; // "Mercado R$ 42,50"
   /** A requisição pode ter chegado ao servidor antes de cair: no reenvio, checa duplicata. */
   talvezEnviado: boolean;
+  /** Empresa aberta quando foi lançado: só é enviado com ela aberta. */
+  empresaNome?: string;
+  /** Por que o último envio foi recusado. O item continua guardado até ser enviado ou descartado pela pessoa. */
+  erro?: string;
 }
 
 const EVENTO = "saldo-fila";
@@ -31,9 +35,26 @@ function gravar(usuario: string, itens: ItemFila[]) {
   window.dispatchEvent(new Event(EVENTO));
 }
 
-export function adicionarNaFila(usuario: string, dados: DadosFila, resumo: string, talvezEnviado: boolean) {
-  const item: ItemFila = { id: crypto.randomUUID(), criadoEm: Date.now(), dados, resumo, talvezEnviado };
+export function adicionarNaFila(usuario: string, dados: DadosFila, resumo: string, talvezEnviado: boolean, empresaNome?: string) {
+  const item: ItemFila = { id: crypto.randomUUID(), criadoEm: Date.now(), dados, resumo, talvezEnviado, empresaNome };
   gravar(usuario, [...lerFila(usuario), item]);
+}
+
+export function marcarErroNaFila(usuario: string, id: string, erro: string) {
+  gravar(
+    usuario,
+    lerFila(usuario).map((i) => (i.id === id ? { ...i, erro } : i)),
+  );
+}
+
+/** O que mandar ao servidor: com o código de envio, repetir não duplica. Itens antigos, sem código, usam o próprio id. */
+export function envioDaFila(item: ItemFila): DadosFila {
+  return {
+    ...item.dados,
+    envioId: item.dados.envioId ?? item.id,
+    // Só um item antigo que talvez tenha chegado ainda depende da comparação por data, valor e descrição.
+    confirmarDuplicata: !!item.dados.envioId || !item.talvezEnviado,
+  };
 }
 
 export function tirarDaFila(usuario: string, id: string) {
@@ -55,10 +76,12 @@ export function assinarFila(aviso: () => void) {
 
 export const semInternet = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
-/** Falha de rede (sem resposta do servidor), e não um erro de validação. */
+/** Falha de rede (sem resposta do servidor), e não um defeito do código ou um erro de validação. */
 export function ehErroDeRede(e: unknown): boolean {
-  const msg = e instanceof Error ? `${e.name} ${e.message}` : String(e);
-  return e instanceof TypeError || /fetch|network|rede|Load failed|connection/i.test(msg);
+  // As frases dos navegadores: Chrome "Failed to fetch", Firefox "NetworkError…", Safari "Load failed".
+  return /failed to fetch|fetch failed|networkerror|network error|load failed|connection (was|lost|refused|reset|closed)/i.test(
+    e instanceof Error ? e.message : String(e),
+  );
 }
 
 /** Apaga as páginas guardadas para uso offline (ao sair da conta: são dados financeiros). */

@@ -140,6 +140,12 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
       {conversa.length === 0 ? (
         <div className="space-y-6 px-5 pt-3 pb-6 md:px-6">
           <p className="text-texto-2 text-[14.5px] leading-relaxed">Pergunte do seu jeito, escrevendo ou falando. Eu respondo com os seus lançamentos.</p>
+          {dados.ia && (
+            <p className="text-texto-2 text-[12.5px] leading-relaxed">
+              Quando não sei responder sozinho, a pergunta vai para a IA da Anthropic com um resumo dos seus últimos 6 meses, os lançamentos dos últimos 30 dias
+              e os nomes de quem tem valores na espera.
+            </p>
+          )}
           {gruposDeSugestoes(lugar).map(({ titulo, Icone, perguntas }) => (
             <section key={titulo}>
               <h3 className="text-texto-3 mb-1 flex items-center gap-2 text-[12.5px] font-medium">

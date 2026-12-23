@@ -134,3 +134,14 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Anexos:** depois do envio, o servidor lê o começo do arquivo e recusa o que não combina com a extensão. `.xls` em texto passa, porque vários bancos exportam assim.
 - **Notificações:** o servidor só envia para os serviços do Chrome, Firefox, Safari e Edge.
 - **Autor do registro:** o banco grava sempre quem está logado (gatilho `autor_verdadeiro`), e o autor não muda em edições. Tabela nova com `usuario_id` precisa do gatilho: um teste cobra.
+
+# Confiabilidade (auditoria de 23/12/2026)
+
+- **Dinheiro em uma operação só:** lançar conta fixa, receber em parte e desfazer são funções do banco (`20261223000002`), com a linha travada. A tela manda a data ou o valor que mostrou; se já mudou, o banco recusa. É o que barra o clique duplo.
+- **Dia 31:** a conta fixa guarda o dia cadastrado. Em fevereiro cai no último dia e em março volta a ser 31.
+- **Envio único:** cada "Salvar" leva um código (`transacoes.envio_id`), e o banco aceita cada código uma vez por empresa. Repetir depois de uma queda não duplica.
+- **Fila offline:** nada sai da fila sozinho a não ser o que foi salvo. Recusados ficam no alto da tela com o motivo, para tentar de novo ou descartar; o que é de outra empresa espera ela ser aberta.
+- **Erro não é lista vazia:** as leituras passam por `semErro` (`src/lib/dados.ts`), e a tela mostra "Tentar de novo" (`error.tsx`). Login fora do ar não desconecta ninguém.
+- **Ações no navegador** passam por `semQueda` (`src/lib/acao-cliente.ts`): sem internet aparece um aviso, e a tela e o texto digitado continuam. O aviso manda conferir se salvou, porque a resposta pode ter se perdido depois de gravar.
+- **Bancos** some do site publicado enquanto só houver o provedor simulado: dados inventados não podem se misturar aos reais.
+- **Moeda:** a escolha saiu de Ajustes, porque o site inteiro só formata e calcula em real.

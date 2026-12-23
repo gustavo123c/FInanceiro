@@ -15,6 +15,7 @@ import { ValorLiquido, ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "@/components/app/contexto";
 import { Avatar, IconePrioridade, SeloStatus } from "@/components/ui/Equipe";
 import { formatarData, hojeISO, somarDias } from "@/lib/financas/datas";
+import { semQueda } from "@/lib/acao-cliente";
 
 /** Efeito no saldo do dia: entradas somam; gastos e investimentos subtraem; transferências não mexem. */
 export function efeitoNoSaldo(t: TransacaoVista, modo: ModoCartao): number {
@@ -68,7 +69,7 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
   async function confirmar() {
     if (!data || valor <= 0 || valor > t.valorCentavos) return;
     setSalvando(true);
-    const r = await receberDaEspera(t.id, data, valor);
+    const r = await semQueda(() => receberDaEspera(t.id, data, valor, t.valorCentavos));
     setSalvando(false);
     if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível salvar agora.", tipo: "erro" });
     setAberta(false);
@@ -77,7 +78,13 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
       mensagem: r.parcial
         ? `${formatarBRL(valor)} ${quando}. Faltam ${formatarBRL(t.valorCentavos - valor)} na espera.`
         : `${t.descricao}: ${entrada ? "recebido" : "feito"} ${quando}. Já conta nos totais.`,
-      acao: { rotulo: "Desfazer", executar: async () => void (await desfazerRecebimento(t.id, r.novoId, r.valorAntes)) },
+      acao: {
+        rotulo: "Desfazer",
+        executar: async () => {
+          const d = await semQueda(() => desfazerRecebimento(t.id, r.novoId, r.valorAntes));
+          if (!d.ok) toast({ mensagem: d.erro, tipo: "erro" });
+        },
+      },
     });
   }
 

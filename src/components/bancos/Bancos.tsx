@@ -17,6 +17,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import { Folha } from "@/components/ui/Folha";
 import { useAcao } from "@/components/ajustes/comum";
 import { useApp } from "@/components/app/contexto";
+import { semQueda } from "@/lib/acao-cliente";
 
 export interface ContaDaConexao extends ContaBancaria {
   saldo: { centavos: number; data: string } | null;
@@ -97,7 +98,7 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
 
   const sincronizar = () =>
     iniciar(async () => {
-      const r = await sincronizarConexao(c.id);
+      const r = await semQueda(() => sincronizarConexao(c.id));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       if (r.falhas.length) return toast({ mensagem: r.falhas.join(" · "), tipo: "erro", duracao: 9000 });
       toast({
@@ -267,7 +268,7 @@ function Consulta({ conexaoId, contaId, simulado }: { conexaoId: string; contaId
   const [pendente, iniciar] = useTransition();
   const buscar = (cursor: string | null) =>
     iniciar(async () => {
-      const r = await consultarTransacoes(conexaoId, contaId, cursor);
+      const r = await semQueda(() => consultarTransacoes(conexaoId, contaId, cursor));
       if (!r.ok) return setErro(r.erro);
       setErro(null);
       setItens((l) => [...(cursor ? (l ?? []) : []), ...r.itens]);

@@ -46,7 +46,7 @@ interface Comando {
 
 export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
   const router = useRouter();
-  const { abrirAdicionar, abrirAssistente } = useApp();
+  const { dados, abrirAdicionar, abrirAssistente } = useApp();
   const { link } = useMes();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
@@ -103,12 +103,12 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
       { id: "vencimentos", rotulo: "Ir para A pagar e a receber", grupo: "Páginas", Icone: CalendarClock, executar: ir("/vencimentos") },
       { id: "cadastros", rotulo: "Ir para Cadastros (clientes, fornecedores e titulares)", grupo: "Páginas", Icone: BookUser, executar: ir("/cadastros") },
       { id: "conciliacao", rotulo: "Ir para Conciliação", grupo: "Páginas", Icone: ListChecks, executar: ir("/conciliacao") },
-      { id: "bancos", rotulo: "Ir para Bancos", grupo: "Páginas", Icone: Link2, executar: ir("/bancos") },
+      ...(dados.bancos ? [{ id: "bancos", rotulo: "Ir para Bancos", grupo: "Páginas", Icone: Link2, executar: ir("/bancos") }] : []),
       { id: "contas", rotulo: "Ir para Contas", grupo: "Páginas", Icone: Landmark, executar: ir("/contas") },
       { id: "documentos", rotulo: "Ir para Documentos", grupo: "Páginas", Icone: FileText, executar: ir("/documentos") },
       { id: "ajustes", rotulo: "Ir para Ajustes", grupo: "Páginas", Icone: Settings, executar: () => router.push("/ajustes") },
     ];
-  }, [router, link, abrirAdicionar, abrirAssistente]);
+  }, [router, link, abrirAdicionar, abrirAssistente, dados.bancos]);
 
   const termo = normalizar(q);
   const filtrados = termo ? comandos.filter((c) => normalizar(c.rotulo).includes(termo)) : comandos;

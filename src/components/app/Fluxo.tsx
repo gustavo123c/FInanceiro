@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/Equipe";
 import type { DadosApp } from "@/lib/tipos-app";
 import type { EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
+import { semQueda } from "@/lib/acao-cliente";
 
 const VERBOS: Record<ItemAtividade["tipo"], string> = {
   comentario: "comentou",
@@ -123,6 +124,7 @@ function haQuanto(iso: string) {
 export function Atividade({ transacaoId, onContagem }: { transacaoId: string; onContagem?: (n: number) => void }) {
   const { dados, membro, toast, podeEditar } = useApp();
   const [itens, setItens] = useState<ItemAtividade[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [texto, setTexto] = useState("");
   const [versao, setVersao] = useState(0);
   const [pendente, iniciar] = useTransition();
@@ -130,11 +132,15 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
 
   useEffect(() => {
     let vivo = true;
-    atividadeDoLancamento(transacaoId).then((r) => {
-      if (!vivo) return;
-      setItens(r);
-      onContagem?.(r.filter((i) => i.tipo === "comentario").length);
-    });
+    atividadeDoLancamento(transacaoId).then(
+      (r) => {
+        if (!vivo) return;
+        setFalhou(false);
+        setItens(r);
+        onContagem?.(r.filter((i) => i.tipo === "comentario").length);
+      },
+      () => vivo && setFalhou(true),
+    );
     return () => {
       vivo = false;
     };
@@ -161,7 +167,7 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
     const t = texto.trim();
     if (!t) return;
     iniciar(async () => {
-      const r = await comentar(transacaoId, t);
+      const r = await semQueda(() => comentar(transacaoId, t));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       setTexto("");
       setVersao((v) => v + 1);
@@ -170,7 +176,15 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
 
   return (
     <div className="flex flex-col gap-4">
-      {itens === null ? (
+      {falhou && (
+        <div role="alert" className="bg-alerta-suave flex items-center gap-3 rounded-lg px-3 py-2 text-[13px]">
+          <span className="min-w-0 flex-1">Não foi possível carregar a atividade.</span>
+          <button type="button" className="btn btn-secundario btn-sm" onClick={() => setVersao((v) => v + 1)}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
+      {itens === null && falhou ? null : itens === null ? (
         <div className="space-y-3" aria-busy>
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex gap-3">
@@ -216,7 +230,7 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
                         aria-label="Apagar comentário"
                         onClick={() =>
                           iniciar(async () => {
-                            const r = await excluirComentario(i.id);
+                            const r = await semQueda(() => excluirComentario(i.id));
                             if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
                             setVersao((v) => v + 1);
                           })

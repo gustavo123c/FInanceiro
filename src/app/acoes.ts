@@ -138,12 +138,23 @@ async function montarLinha(supabase: Cliente, t: DadosLancamento) {
 }
 
 // ---------------------------------------------------------------- criar
+/** O que este código de envio já gravou (o pedido chegou, mas a resposta se perdeu). */
+async function jaSalvo(supabase: Cliente, envioId: string): Promise<{ ok: true; id: string; mensagem: string } | null> {
+  const { data, error } = await supabase.from("transacoes").select("id, descricao").eq("envio_id", envioId).maybeSingle<{ id: string; descricao: string }>();
+  if (error) throw error;
+  return data && { ok: true, id: data.id, mensagem: `${data.descricao} já estava salvo` };
+}
+
 export async function criarLancamento(
   entrada: DadosLancamento & {
     confirmarDuplicata?: boolean;
     categoriaSugeridaId?: string | null;
     /** Compra parcelada: cria uma parcela por mês a partir da data (só gastos com data). */
     parcelas?: number;
+    /** Código deste "Salvar": se o pedido chegar duas vezes, o banco aceita só a primeira. */
+    envioId?: string;
+    /** Empresa que estava aberta na tela: não grava na outra se a pessoa trocou nesse meio-tempo. */
+    empresaId?: string;
   },
 ): Promise<Resultado<{ id: string; mensagem: string; ids?: string[] }>> {
   const u = await usuarioAtual();
@@ -151,19 +162,32 @@ export async function criarLancamento(
   const p = esquemaLancamento.safeParse(entrada);
   if (!p.success) return { ok: false, erro: p.error.issues[0]?.message ?? "Dados inválidos" };
   const t = p.data;
+  const envio = z.object({ envioId: uuid.optional(), empresaId: uuid.optional() }).safeParse(entrada);
+  if (!envio.success) return { ok: false, erro: "Dados inválidos" };
+  const { envioId, empresaId } = envio.data;
   const { supabase } = u;
   try {
+    if (empresaId) {
+      const { data: atual, error } = await supabase.rpc("empresa_atual");
+      if (error) throw error;
+      if (atual !== empresaId) return { ok: false, erro: "Este lançamento é de outra empresa. Volte para ela e tente de novo." };
+    }
+    if (envioId) {
+      const salvo = await jaSalvo(supabase, envioId);
+      if (salvo) return salvo;
+    }
     const { linha, descricao } = await montarLinha(supabase, t);
     const n = t.tipo === "saida" && t.data && Number.isInteger(entrada.parcelas) && entrada.parcelas! > 1 ? Math.min(MAX_PARCELAS, entrada.parcelas!) : 1;
     const chaveParcela = (i: number) => `${linha.chave_dedup}|parcela|${i}/${n}`;
     if (!entrada.confirmarDuplicata) {
-      const { data: igual } = await supabase
+      const { data: igual, error } = await supabase
         .from("transacoes")
         .select("id")
         .eq("chave_dedup", n > 1 ? chaveParcela(1) : linha.chave_dedup)
         .neq("status", "cancelado")
         .limit(1);
-      if (igual?.length) {
+      if (error) throw error; // sem conferir, não dá para dizer que não é repetido
+      if (igual.length) {
         return { ok: false, duplicata: `Já existe "${descricao}" de ${formatarBRL(t.valorCentavos)} em ${formatarData(t.data)}.` };
       }
     }
@@ -186,10 +210,12 @@ export async function criarLancamento(
             chave_dedup: chaveParcela(p.numero),
             hora: p.numero === 1 ? hora : null,
             origem: "manual",
+            envio_id: p.numero === 1 ? (envioId ?? null) : null,
           })),
         )
         .select("id, data")
         .order("data");
+      if (envioId && error?.code === "23505") return (await jaSalvo(supabase, envioId)) ?? { ok: false, erro: "Não foi possível salvar. Tente de novo." };
       if (error || !criadas?.length) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar as parcelas. Tente de novo.") };
       revalidar();
       const ids = criadas.map((c) => c.id as string);
@@ -203,9 +229,10 @@ export async function criarLancamento(
     }
     const { data, error } = await supabase
       .from("transacoes")
-      .insert({ ...linha, hora, origem: "manual" })
+      .insert({ ...linha, hora, origem: "manual", envio_id: envioId ?? null })
       .select("id")
       .single();
+    if (envioId && error?.code === "23505") return (await jaSalvo(supabase, envioId)) ?? { ok: false, erro: "Não foi possível salvar. Tente de novo." };
     if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar. Tente de novo.") };
 
     // Aprende: usuário trocou a categoria sugerida → próximas iguais já vêm certas.
@@ -282,8 +309,9 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
   if (!antes) return { ok: false, erro: "Lançamento não encontrado." };
   try {
     const { linha } = await montarLinha(supabase, p.data);
-    const { error } = await supabase.from("transacoes").update(linha).eq("id", id);
+    const { data: mudou, error } = await supabase.from("transacoes").update(linha).eq("id", id).select("id");
     if (error) return { ok: false, erro: "Não foi possível salvar a edição." };
+    if (!mudou.length) return { ok: false, erro: "Nada foi salvo. Seu acesso pode ser só de consulta." };
     revalidar();
     return {
       ok: true,
@@ -330,25 +358,34 @@ export async function contarSemelhantes(id: string, categoriaId: string): Promis
 }
 
 /** Aplica a categoria a todas as transações com a mesma descrição e cria a regra. */
-export async function aplicarCategoriaSemelhantes(id: string, categoriaId: string) {
+export async function aplicarCategoriaSemelhantes(id: string, categoriaId: string): Promise<{ ok: boolean; alteradas: number; regra: boolean }> {
+  const falha = { ok: false, alteradas: 0, regra: false };
   const u = await usuarioAtual();
-  if (!u) return { ok: false, alteradas: 0 };
-  const { data: t } = await u.supabase.from("transacoes").select("descricao_normalizada").eq("id", uuid.parse(id)).single();
-  if (!t) return { ok: false, alteradas: 0 };
-  const { data } = await u.supabase
+  const e = z.object({ id: uuid, categoriaId: uuid }).safeParse({ id, categoriaId });
+  if (!u || !e.success) return falha;
+  const { data: t } = await u.supabase.from("transacoes").select("descricao_normalizada").eq("id", id).maybeSingle();
+  if (!t) return falha;
+  // Os cancelados ficam como estão: não foram contados na pergunta.
+  const { data, error } = await u.supabase
     .from("transacoes")
-    .update({ categoria_id: uuid.parse(categoriaId) })
+    .update({ categoria_id: categoriaId })
     .eq("tipo", "saida")
     .eq("descricao_normalizada", t.descricao_normalizada)
+    .neq("status", "cancelado")
     .select("id");
-  await u.supabase
+  if (error || !data.length) {
+    if (error) registrarErro("categoria nas semelhantes", error);
+    return falha;
+  }
+  const { error: semRegra } = await u.supabase
     .from("regras_categorizacao")
     .upsert(
       { usuario_id: u.id, padrao: t.descricao_normalizada, categoria_id: categoriaId, atualizado_em: new Date().toISOString() },
       { onConflict: "empresa_id,padrao" },
     );
+  if (semRegra) registrarErro("regra de categoria", semRegra);
   revalidar();
-  return { ok: true, alteradas: data?.length ?? 0 };
+  return { ok: true, alteradas: data.length, regra: !semRegra };
 }
 
 // ---------------------------------------------------------------- cancelar / desfazer
@@ -413,16 +450,27 @@ export async function duplicarLancamento(id: string): Promise<Resultado<{ id: st
   return { ok: true, id: data.id };
 }
 
-export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string) {
+/** Muda a categoria dos gastos escolhidos. `alteradas` é o que mudou de verdade, mesmo quando para no meio. */
+export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string): Promise<{ ok: boolean; alteradas: number }> {
   const u = await usuarioAtual();
-  if (!u) return { ok: false };
-  await u.supabase
-    .from("transacoes")
-    .update({ categoria_id: uuid.parse(categoriaId) })
-    .in("id", z.array(uuid).max(1000).parse(ids))
-    .eq("tipo", "saida");
+  const e = z.object({ ids: z.array(uuid).min(1).max(1000), categoriaId: uuid }).safeParse({ ids, categoriaId });
+  if (!u || !e.success) return { ok: false, alteradas: 0 };
+  let alteradas = 0;
+  let falhou = false;
+  // Em lotes: o endereço da chamada tem limite de tamanho.
+  for (let i = 0; i < ids.length && !falhou; i += 200) {
+    const { data, error } = await u.supabase
+      .from("transacoes")
+      .update({ categoria_id: categoriaId })
+      .in("id", ids.slice(i, i + 200))
+      .eq("tipo", "saida")
+      .select("id");
+    if (error) registrarErro("categoria em massa", error);
+    falhou = !!error;
+    alteradas += data?.length ?? 0;
+  }
   revalidar();
-  return { ok: true };
+  return { ok: !falhou && alteradas > 0, alteradas };
 }
 
 /** Define a data de um lançamento. null devolve para "Na espera" (fora dos totais). */
@@ -475,39 +523,16 @@ export async function buscarLancamentos(q: string): Promise<ResultadoBusca[]> {
 }
 
 // ---------------------------------------------------------------- recorrências
-export async function lancarRecorrencia(id: string): Promise<Resultado<{ mensagem: string }>> {
+/** Lança a conta fixa e avança a data, tudo numa operação do banco. `data` é a que a pessoa viu: o segundo clique é recusado. */
+export async function lancarRecorrencia(id: string, data: string): Promise<{ ok: true; mensagem: string } | { ok: false; erro: string }> {
   const u = await usuarioAtual();
-  if (!u) return { ok: false, erro: "Sua sessão expirou." };
-  const { data: r } = await u.supabase
-    .from("recorrencias")
-    .select("id, descricao, tipo, valor_centavos, categoria_id, pessoa_id, conta_id, forma_pagamento, frequencia, proxima_data")
-    .eq("id", uuid.parse(id))
-    .single();
-  if (!r) return { ok: false, erro: "Recorrência não encontrada." };
-  const contaId = r.conta_id ?? (await contaPadrao(u.supabase));
-  const { error } = await u.supabase.from("transacoes").insert({
-    tipo: r.tipo,
-    valor_centavos: r.valor_centavos,
-    data: r.proxima_data,
-    descricao: r.descricao,
-    descricao_normalizada: normalizar(r.descricao),
-    categoria_id: r.categoria_id,
-    pessoa_id: r.pessoa_id,
-    conta_id: contaId,
-    forma_pagamento: r.forma_pagamento,
-    origem: "recorrencia",
-    recorrencia_id: r.id,
-    chave_dedup: chaveDuplicata({ data: r.proxima_data, valorCentavos: Number(r.valor_centavos), descricao: r.descricao, contaId }),
-  });
-  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível lançar.") };
-  const prox = new Date(`${r.proxima_data}T12:00:00Z`);
-  if (r.frequencia === "semanal") prox.setUTCDate(prox.getUTCDate() + 7);
-  else if (r.frequencia === "anual") prox.setUTCFullYear(prox.getUTCFullYear() + 1);
-  else prox.setUTCMonth(prox.getUTCMonth() + 1);
-  await u.supabase
-    .from("recorrencias")
-    .update({ proxima_data: prox.toISOString().slice(0, 10) })
-    .eq("id", r.id);
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  if (!uuid.safeParse(id).success || !dataISO.safeParse(data).success) return { ok: false, erro: "Dados inválidos" };
+  const { data: r, error: semLeitura } = await u.supabase.from("recorrencias").select("descricao").eq("id", id).maybeSingle<{ descricao: string }>();
+  if (semLeitura) return { ok: false, erro: "Não foi possível lançar agora. Tente de novo." };
+  if (!r) return { ok: false, erro: "Recorrência não encontrada. Atualize a página." };
+  const { error } = await u.supabase.rpc("lancar_recorrencia", { p_id: id, p_data: data, p_descricao_normalizada: normalizar(r.descricao) });
+  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível lançar. Tente de novo.") };
   revalidar();
   return { ok: true, mensagem: `${r.descricao} lançado` };
 }
@@ -528,8 +553,12 @@ export async function concluirOnboarding(entrada: { modo: "por_compra" | "so_fat
   if (!u) redirect("/entrar");
   const modo = z.enum(["por_compra", "so_fatura"]).parse(entrada.modo);
   const remover = z.array(uuid).parse(entrada.remover);
-  if (remover.length) await u.supabase.from("categorias").update({ arquivada: true }).in("id", remover);
-  await u.supabase.from("usuarios").update({ modo_cartao: modo, onboarding_ok: true }).eq("id", u.id);
+  if (remover.length) {
+    const { error } = await u.supabase.from("categorias").update({ arquivada: true }).in("id", remover);
+    if (error) return { ok: false as const, erro: "Não foi possível salvar as categorias. Tente de novo." };
+  }
+  const { error } = await u.supabase.from("usuarios").update({ modo_cartao: modo, onboarding_ok: true }).eq("id", u.id);
+  if (error) return { ok: false as const, erro: "Não foi possível salvar. Tente de novo." };
   redirect("/?novo=1");
 }
 
@@ -670,19 +699,19 @@ export async function sair() {
   redirect("/entrar");
 }
 
-export async function excluirMinhaConta() {
+export async function excluirMinhaConta(): Promise<{ ok: false; erro: string }> {
   const u = await usuarioAtual();
   if (!u) redirect("/entrar");
   // Os arquivos das empresas que são só dela saem primeiro: depois não haveria mais permissão para apagar.
   const { data: arquivos, error: recusado } = await u.supabase.rpc("arquivos_da_minha_conta");
-  if (recusado) throw new ErroVisivel("Não foi possível excluir a conta.");
+  if (recusado) return { ok: false, erro: "Não foi possível excluir a conta." };
   const lista = (arquivos ?? []) as string[];
   for (let i = 0; i < lista.length; i += 500) {
     const { error: falhou } = await u.supabase.storage.from("anexos").remove(lista.slice(i, i + 500));
-    if (falhou) throw new ErroVisivel("Não foi possível apagar os anexos agora. Tente de novo.");
+    if (falhou) return { ok: false, erro: "Não foi possível apagar os anexos agora. Tente de novo." };
   }
   const { error } = await u.supabase.rpc("excluir_minha_conta");
-  if (error) throw new ErroVisivel("Não foi possível excluir a conta.");
+  if (error) return { ok: false, erro: "Não foi possível excluir a conta." };
   await u.supabase.auth.signOut();
   redirect("/entrar?excluida=1");
 }
@@ -697,56 +726,24 @@ export async function receberDaEspera(
   id: string,
   data: string,
   valorCentavos: number,
+  /** Valor que a tela mostrava: se já mudou (segundo clique, colega), o banco recusa. */
+  esperadoCentavos: number,
 ): Promise<Resultado<{ parcial: boolean; novoId: string | null; valorAntes: number }>> {
   const u = await usuarioAtual();
-  if (!u) return { ok: false, erro: "Sua sessão expirou." };
-  const d = dataISO.parse(data);
-  const valor = z.number().int().positive().parse(valorCentavos);
-  const { data: t } = await u.supabase.from("transacoes").select(COLUNAS_COPIAVEIS).eq("id", uuid.parse(id)).single();
-  if (!t) return { ok: false, erro: "Lançamento não encontrado." };
-  if (t.data !== null) return { ok: false, erro: "Esse lançamento já tem data." };
-  const total = Number(t.valor_centavos);
-  if (valor > total) return { ok: false, erro: "O valor recebido é maior que o esperado." };
-  const desc = String(t.descricao);
-  const conta = t.conta_id as string | null;
-
-  if (valor === total) {
-    const { error } = await u.supabase
-      .from("transacoes")
-      .update({ data: d, chave_dedup: chaveDuplicata({ data: d, valorCentavos: total, descricao: desc, contaId: conta }) })
-      .eq("id", id);
-    if (error) return { ok: false, erro: "Não foi possível salvar agora." };
-    revalidar();
-    return { ok: true, parcial: false, novoId: null, valorAntes: total };
-  }
-
-  const { id: _id, criado_em: _c, importacao_id: _i, ...resto } = t as Record<string, unknown>;
-  void _id;
-  void _c;
-  void _i;
-  const { data: nova, error } = await u.supabase
-    .from("transacoes")
-    .insert({
-      ...resto,
-      data: d,
-      hora: null,
-      valor_centavos: valor,
-      origem: "manual",
-      chave_dedup: chaveDuplicata({ data: d, valorCentavos: valor, descricao: desc, contaId: conta }),
-    })
-    .select("id")
-    .single();
-  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar agora.") };
-  const restante = total - valor;
-  await u.supabase
-    .from("transacoes")
-    .update({ valor_centavos: restante, chave_dedup: chaveDuplicata({ data: null, valorCentavos: restante, descricao: desc, contaId: conta }) })
-    .eq("id", id);
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const inteiro = z.number().int().positive();
+  const e = z
+    .object({ id: uuid, data: z.iso.date(), valor: inteiro, esperado: inteiro })
+    .safeParse({ id, data, valor: valorCentavos, esperado: esperadoCentavos });
+  if (!e.success) return { ok: false, erro: "Confira a data e o valor." };
+  const { data: r, error } = await u.supabase
+    .rpc("receber_da_espera", { p_id: id, p_data: data, p_valor: valorCentavos, p_esperado: esperadoCentavos })
+    .single<{ novo_id: string | null; valor_antes: number }>();
+  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar agora. Tente de novo.") };
   revalidar();
-  return { ok: true, parcial: true, novoId: nova.id, valorAntes: total };
+  return { ok: true, parcial: r.novo_id !== null, novoId: r.novo_id, valorAntes: Number(r.valor_antes) };
 }
 
-/** Desfaz receberDaEspera: tudo volta para a espera como estava. */
 /** Marca uma conta como paga (ou recebida) na data informada. Devolve como estava, para "Desfazer". */
 export async function darBaixa(id: string, data: string): Promise<Resultado<{ antes: { status: StatusLancamento; data: string | null } }>> {
   const u = await usuarioAtual();
@@ -781,21 +778,14 @@ export async function desfazerBaixa(id: string, antes: { status: StatusLancament
   return { ok: !error && data.length > 0 };
 }
 
-export async function desfazerRecebimento(id: string, novoId: string | null, valorAntes: number) {
+/** Desfaz receberDaEspera: tudo volta para a espera como estava. */
+export async function desfazerRecebimento(id: string, novoId: string | null, valorAntes: number): Promise<{ ok: true } | { ok: false; erro: string }> {
   const u = await usuarioAtual();
-  if (!u) return { ok: false };
-  const { data: t } = await u.supabase.from("transacoes").select("descricao, conta_id").eq("id", uuid.parse(id)).single();
-  if (!t) return { ok: false };
-  if (novoId) await u.supabase.from("transacoes").update({ status: "cancelado" }).eq("id", uuid.parse(novoId));
-  const valor = z.number().int().positive().max(100_000_000_00).parse(valorAntes);
-  await u.supabase
-    .from("transacoes")
-    .update({
-      data: null,
-      valor_centavos: valor,
-      chave_dedup: chaveDuplicata({ data: null, valorCentavos: valor, descricao: t.descricao, contaId: t.conta_id }),
-    })
-    .eq("id", id);
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const e = z.object({ id: uuid, novoId: uuid.nullable(), valor: z.number().int().positive() }).safeParse({ id, novoId, valor: valorAntes });
+  if (!e.success) return { ok: false, erro: "Não foi possível desfazer." };
+  const { error } = await u.supabase.rpc("desfazer_recebimento", { p_id: id, p_novo: novoId, p_valor_antes: valorAntes });
+  if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível desfazer. Tente de novo.") };
   revalidar();
   return { ok: true };
 }

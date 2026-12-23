@@ -5,6 +5,7 @@ import { Bell, BellOff, CalendarClock, Gauge, Send, Sparkles } from "lucide-reac
 import { cancelarPush, enviarTestePush, inscreverPush } from "@/app/acoes-push";
 import { useApp } from "@/components/app/contexto";
 import { Secao } from "./comum";
+import { semQueda } from "@/lib/acao-cliente";
 
 type Estado = "carregando" | "sem-suporte" | "iphone-instalar" | "so-publicado" | "bloqueado" | "desligado" | "ligado";
 
@@ -106,7 +107,8 @@ export function SecaoNotificacoes() {
       const reg = await navigator.serviceWorker.getRegistration();
       const inscricao = await reg?.pushManager.getSubscription();
       if (inscricao) {
-        await cancelarPush(inscricao.endpoint);
+        // Desligar no aparelho já basta para os avisos pararem; o servidor apaga a inscrição morta no próximo envio.
+        await semQueda(() => cancelarPush(inscricao.endpoint));
         await inscricao.unsubscribe();
       }
       setEstado("desligado");
@@ -116,7 +118,7 @@ export function SecaoNotificacoes() {
 
   function testar() {
     iniciar(async () => {
-      const r = await enviarTestePush();
+      const r = await semQueda(() => enviarTestePush());
       toast(r.ok ? { mensagem: r.mensagem ?? "Aviso de teste enviado" } : { mensagem: r.erro, tipo: "erro" });
     });
   }

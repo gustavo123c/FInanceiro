@@ -183,6 +183,10 @@ export interface DadosApp {
   atalhos: Atalho[];
   /** Chave Pix do usuário para cobrar (só ele vê). */
   pix: PixRecebedor | null;
+  /** Mostra a tela Bancos (há um provedor de verdade, ou o simulado está liberado). */
+  bancos: boolean;
+  /** Perguntas abertas podem ir para a IA da Anthropic (há chave configurada). */
+  ia: boolean;
 }
 
 export interface PixRecebedor {

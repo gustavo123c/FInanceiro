@@ -18,7 +18,7 @@ async function Avisos({ searchParams }: { searchParams: PageProps<"/entrar">["se
     <>
       {excluida && (
         <p role="status" className="bg-superficie-2 rounded-xl p-3 text-sm">
-          Sua conta e todos os seus dados foram excluídos.
+          Sua conta e seus dados foram excluídos do site. As cópias de segurança automáticas que ainda os guardam são apagadas em até 8 semanas.
         </p>
       )}
       {saiuDeTodos && (

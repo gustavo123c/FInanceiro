@@ -35,6 +35,12 @@ function falhou(error: { code?: string } | null, duplicado = "Já existe um item
   throw new ErroVisivel(error.code === "23505" ? duplicado : "Não foi possível salvar.");
 }
 
+/** Para mudar um registro (com .select("id")): se nenhum mudou, ele sumiu ou o acesso é só de consulta. */
+function mudou(r: { data: unknown[] | null; error: { code?: string } | null }, duplicado?: string) {
+  falhou(r.error, duplicado);
+  if (!r.data?.length) throw new ErroVisivel("Nada mudou. Atualize a página; se continuar, seu acesso pode ser só de consulta.");
+}
+
 // ---------------------------------------------------------------- conta e cartão
 export async function salvarNome(valor: string): Promise<R> {
   return comUsuario(async (u) => {
@@ -67,17 +73,20 @@ export async function salvarCategoria(e: { id?: string; nome: string; cor: strin
   return comUsuario(async (u) => {
     const n = capitalizar(nome.parse(e.nome));
     const dados = { nome: n, nome_normalizado: normalizar(n), cor: cor.parse(e.cor), icone: z.string().max(40).parse(e.icone) };
-    const { error } = e.id
-      ? await u.supabase.from("categorias").update(dados).eq("id", uuid.parse(e.id))
-      : await u.supabase.from("categorias").insert({ ...dados, ordem: 50 });
-    falhou(error, "Já existe uma categoria com esse nome.");
+    const r = e.id
+      ? await u.supabase.from("categorias").update(dados).eq("id", uuid.parse(e.id)).select("id")
+      : await u.supabase
+          .from("categorias")
+          .insert({ ...dados, ordem: 50 })
+          .select("id");
+    mudou(r, "Já existe uma categoria com esse nome.");
     return { ok: true } as const;
   });
 }
 
 export async function arquivarCategoria(id: string, arquivada: boolean): Promise<R> {
   return comUsuario(async (u) => {
-    falhou((await u.supabase.from("categorias").update({ arquivada }).eq("id", uuid.parse(id))).error);
+    mudou(await u.supabase.from("categorias").update({ arquivada }).eq("id", uuid.parse(id)).select("id"));
     return { ok: true } as const;
   });
 }
@@ -87,10 +96,12 @@ export async function juntarCategorias(origemId: string, destinoId: string): Pro
   return comUsuario(async (u) => {
     const [o, d] = [uuid.parse(origemId), uuid.parse(destinoId)];
     if (o === d) throw new ErroVisivel("Escolha uma categoria diferente.");
-    const { data } = await u.supabase.from("transacoes").update({ categoria_id: d }).eq("categoria_id", o).select("id");
-    await u.supabase.from("recorrencias").update({ categoria_id: d }).eq("categoria_id", o);
-    await u.supabase.from("regras_categorizacao").update({ categoria_id: d }).eq("categoria_id", o);
-    await u.supabase.from("metas").update({ categoria_id: d }).eq("categoria_id", o);
+    // Se algo não mudou de lugar, para aqui: apagar a origem levaria junto regras e metas.
+    const { data, error } = await u.supabase.from("transacoes").update({ categoria_id: d }).eq("categoria_id", o).select("id");
+    falhou(error);
+    falhou((await u.supabase.from("recorrencias").update({ categoria_id: d }).eq("categoria_id", o)).error);
+    falhou((await u.supabase.from("regras_categorizacao").update({ categoria_id: d }).eq("categoria_id", o)).error);
+    falhou((await u.supabase.from("metas").update({ categoria_id: d }).eq("categoria_id", o)).error);
     falhou((await u.supabase.from("categorias").delete().eq("id", o)).error);
     return { ok: true, movidas: data?.length ?? 0 } as const;
   });
@@ -118,8 +129,9 @@ export async function salvarConta(e: {
       tipo: z.enum(["corrente", "cartao", "carteira", "investimento"]).parse(e.tipo),
       dia_vencimento: dia.parse(e.diaVencimento),
     };
-    const { error } = e.id ? await u.supabase.from("contas").update(dados).eq("id", uuid.parse(e.id)) : await u.supabase.from("contas").insert(dados);
-    falhou(error);
+    mudou(
+      e.id ? await u.supabase.from("contas").update(dados).eq("id", uuid.parse(e.id)).select("id") : await u.supabase.from("contas").insert(dados).select("id"),
+    );
     return { ok: true } as const;
   });
 }
@@ -128,7 +140,7 @@ export async function arquivarConta(id: string): Promise<R> {
   return comUsuario(async (u) => {
     const { count } = await u.supabase.from("contas").select("id", { count: "exact", head: true }).eq("arquivada", false);
     if ((count ?? 0) <= 1) throw new ErroVisivel("Você precisa de pelo menos uma conta ativa.");
-    falhou((await u.supabase.from("contas").update({ arquivada: true }).eq("id", uuid.parse(id))).error);
+    mudou(await u.supabase.from("contas").update({ arquivada: true }).eq("id", uuid.parse(id)).select("id"));
     return { ok: true } as const;
   });
 }
@@ -137,11 +149,12 @@ export async function arquivarConta(id: string): Promise<R> {
 export async function renomearPessoa(id: string, novo: string): Promise<R> {
   return comUsuario(async (u) => {
     const n = capitalizar(nome.parse(novo));
-    const { error } = await u.supabase
+    const r = await u.supabase
       .from("pessoas")
       .update({ nome: n, nome_normalizado: normalizar(n) })
-      .eq("id", uuid.parse(id));
-    falhou(error, "Já existe uma pessoa com esse nome. Use “Juntar”.");
+      .eq("id", uuid.parse(id))
+      .select("id");
+    mudou(r, "Já existe uma pessoa com esse nome. Use “Juntar”.");
     return { ok: true } as const;
   });
 }
@@ -150,8 +163,8 @@ export async function juntarPessoas(origemId: string, destinoId: string): Promis
   return comUsuario(async (u) => {
     const [o, d] = [uuid.parse(origemId), uuid.parse(destinoId)];
     if (o === d) throw new ErroVisivel("Escolha uma pessoa diferente.");
-    await u.supabase.from("transacoes").update({ pessoa_id: d }).eq("pessoa_id", o);
-    await u.supabase.from("recorrencias").update({ pessoa_id: d }).eq("pessoa_id", o);
+    falhou((await u.supabase.from("transacoes").update({ pessoa_id: d }).eq("pessoa_id", o)).error);
+    falhou((await u.supabase.from("recorrencias").update({ pessoa_id: d }).eq("pessoa_id", o)).error);
     falhou((await u.supabase.from("pessoas").delete().eq("id", o)).error);
     return { ok: true } as const;
   });
@@ -184,7 +197,7 @@ export async function salvarRecorrencia(e: {
 
 export async function alternarRecorrencia(id: string, ativa: boolean): Promise<R> {
   return comUsuario(async (u) => {
-    falhou((await u.supabase.from("recorrencias").update({ ativa }).eq("id", uuid.parse(id))).error);
+    mudou(await u.supabase.from("recorrencias").update({ ativa }).eq("id", uuid.parse(id)).select("id"));
     return { ok: true } as const;
   });
 }

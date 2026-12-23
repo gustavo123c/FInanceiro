@@ -8,6 +8,7 @@ import type { TransacaoVista } from "@/lib/tipos-app";
 import { lancarRecorrencia } from "@/app/acoes";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { useApp } from "@/components/app/contexto";
+import { semQueda } from "@/lib/acao-cliente";
 
 export function BotaoAdicionar({ rotulo = "Adicionar", className = "btn btn-primario" }: { rotulo?: string; className?: string }) {
   const { abrirAdicionar } = useApp();
@@ -134,8 +135,8 @@ export function ProximosPagamentos({ itens }: { itens: Pagamento[] }) {
                   className="btn btn-secundario btn-sm"
                   onClick={() =>
                     iniciar(async () => {
-                      const r = await lancarRecorrencia(p.id!);
-                      toast(r.ok ? { mensagem: r.mensagem } : { mensagem: "erro" in r ? r.erro : "Erro", tipo: "erro" });
+                      const r = await semQueda(() => lancarRecorrencia(p.id!, p.data));
+                      toast(r.ok ? { mensagem: r.mensagem } : { mensagem: r.erro, tipo: "erro" });
                     })
                   }
                 >

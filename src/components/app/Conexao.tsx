@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useRouter } from "next/navigation";
 import { CloudUpload, WifiOff } from "lucide-react";
 import { criarLancamento } from "@/app/acoes";
-import { assinarFila, ehErroDeRede, lerFila, tirarDaFila, type ItemFila } from "@/lib/fila-offline";
+import { assinarFila, ehErroDeRede, envioDaFila, lerFila, marcarErroNaFila, tirarDaFila, type ItemFila } from "@/lib/fila-offline";
 import { useApp } from "./contexto";
 
 const assinarRede = (aviso: () => void) => {
@@ -16,11 +16,20 @@ const assinarRede = (aviso: () => void) => {
   };
 };
 
+/** Uma aba envia por vez (o banco também recusa o mesmo envio repetido). */
+async function comTrava(f: () => Promise<void>) {
+  if (!navigator.locks) return f();
+  await navigator.locks.request("saldo-fila", { ifAvailable: true }, async (trava) => {
+    if (trava) await f();
+  });
+}
+
 /** Liga o modo offline (service worker), mostra quando está sem internet e envia o que ficou guardado. */
 export function Conexao() {
   const { dados, toast } = useApp();
   const router = useRouter();
   const usuario = dados.perfil.id;
+  const empresa = dados.empresa.id;
   const online = useSyncExternalStore(
     assinarRede,
     () => navigator.onLine,
@@ -37,43 +46,54 @@ export function Conexao() {
 
   const enviar = useCallback(async () => {
     if (ocupado.current || !navigator.onLine) return;
-    const itens = lerFila(usuario);
-    if (!itens.length) return;
     ocupado.current = true;
-    setEnviando(true);
     let enviados = 0;
-    let jaEstavam = 0;
-    const problemas: string[] = [];
-    for (const item of itens) {
-      try {
-        const r = await criarLancamento({ ...item.dados, confirmarDuplicata: !item.talvezEnviado });
-        if (r.ok) enviados++;
-        else if ("duplicata" in r)
-          jaEstavam++; // chegou ao servidor antes de a conexão cair
-        else problemas.push(`${item.resumo}: ${r.erro}`);
-        if (r.ok || "duplicata" in r || !("erro" in r && /sess[aã]o/i.test(r.erro))) tirarDaFila(usuario, item.id);
-      } catch (e) {
-        if (ehErroDeRede(e)) break; // caiu de novo: tenta na próxima vez
-        problemas.push(item.resumo);
-        tirarDaFila(usuario, item.id);
-      }
+    const recusados: string[] = [];
+    try {
+      await comTrava(async () => {
+        const itens = lerFila(usuario).filter((i) => !i.dados.empresaId || i.dados.empresaId === empresa);
+        if (itens.length) setEnviando(true);
+        for (const item of itens) {
+          let erro: string;
+          try {
+            const r = await criarLancamento(envioDaFila(item));
+            if (r.ok || "duplicata" in r) {
+              // Duplicata: chegou ao servidor antes de a conexão cair.
+              tirarDaFila(usuario, item.id);
+              enviados++;
+              continue;
+            }
+            erro = r.erro;
+          } catch (e) {
+            if (ehErroDeRede(e)) break; // caiu de novo: tenta na próxima vez
+            erro = "O site não respondeu como devia.";
+          }
+          // Nunca descarta sozinho: fica guardado, com o motivo, até a pessoa decidir.
+          if (item.erro !== erro) recusados.push(item.resumo);
+          marcarErroNaFila(usuario, item.id, erro);
+        }
+      });
+    } finally {
+      ocupado.current = false;
+      setEnviando(false);
     }
-    ocupado.current = false;
-    setEnviando(false);
-    if (enviados || jaEstavam) {
+    if (enviados) {
       router.refresh();
-      toast({ mensagem: enviados === 1 ? "1 lançamento guardado foi enviado" : `${enviados + jaEstavam} lançamentos guardados foram enviados` });
+      toast({ mensagem: enviados === 1 ? "1 lançamento guardado foi enviado" : `${enviados} lançamentos guardados foram enviados` });
     }
-    if (problemas.length) toast({ mensagem: `Não deu para enviar: ${problemas.join("; ")}`, tipo: "erro", duracao: 9000 });
-  }, [usuario, router, toast]);
+    if (recusados.length) {
+      toast({ mensagem: `Não deu para enviar: ${recusados.join("; ")}. Continua guardado: veja o motivo no alto da tela.`, tipo: "erro", duracao: 9000 });
+    }
+  }, [usuario, empresa, router, toast]);
 
   // Ao abrir o app e quando a internet volta.
   useEffect(() => {
     const t = setTimeout(() => void enviar(), 1500); // deixa a tela carregar antes
-    window.addEventListener("online", enviar);
+    const voltou = () => void enviar();
+    window.addEventListener("online", voltou);
     return () => {
       clearTimeout(t);
-      window.removeEventListener("online", enviar);
+      window.removeEventListener("online", voltou);
     };
   }, [enviar]);
 
@@ -92,25 +112,54 @@ export function Conexao() {
   }, []);
 
   if (online && !fila.length) return null;
+  const deOutra = (i: ItemFila) => !!i.dados.empresaId && i.dados.empresaId !== empresa;
+  const parados = fila.filter((i) => i.erro || deOutra(i));
+  const daqui = fila.filter((i) => !deOutra(i));
   return (
-    <div role="status" className={`mb-4 flex items-center gap-3 rounded-xl px-4 py-2.5 text-[13.5px] ${online ? "bg-marca-suave" : "bg-alerta-suave"}`}>
-      {online ? <CloudUpload className="text-marca size-4 shrink-0" aria-hidden /> : <WifiOff className="text-alerta size-4 shrink-0" aria-hidden />}
-      <span className="min-w-0 flex-1">
-        {online ? (
-          <>
-            {fila.length} {fila.length === 1 ? "lançamento guardado" : "lançamentos guardados"} para enviar.
-          </>
-        ) : (
-          <>
-            Sem internet. O que você lançar fica guardado no aparelho
-            {fila.length ? ` (${fila.length} ${fila.length === 1 ? "guardado" : "guardados"})` : ""} e é enviado quando a conexão voltar.
-          </>
+    <div className={`mb-4 rounded-xl px-4 py-2.5 text-[13.5px] ${online ? "bg-marca-suave" : "bg-alerta-suave"}`}>
+      <div role="status" className="flex items-center gap-3">
+        {online ? <CloudUpload className="text-marca size-4 shrink-0" aria-hidden /> : <WifiOff className="text-alerta size-4 shrink-0" aria-hidden />}
+        <span className="min-w-0 flex-1">
+          {online ? (
+            <>
+              {fila.length} {fila.length === 1 ? "lançamento guardado" : "lançamentos guardados"} para enviar.
+            </>
+          ) : (
+            <>
+              Sem internet. O que você lançar fica guardado no aparelho
+              {fila.length ? ` (${fila.length} ${fila.length === 1 ? "guardado" : "guardados"})` : ""} e é enviado quando a conexão voltar.
+            </>
+          )}
+        </span>
+        {online && daqui.length > 0 && (
+          <button type="button" className="btn btn-secundario btn-sm shrink-0" disabled={enviando} onClick={() => void enviar()}>
+            {enviando ? "Enviando…" : parados.length ? "Tentar de novo" : "Enviar agora"}
+          </button>
         )}
-      </span>
-      {online && fila.length > 0 && (
-        <button type="button" className="btn btn-secundario btn-sm shrink-0" disabled={enviando} onClick={() => void enviar()}>
-          {enviando ? "Enviando…" : "Enviar agora"}
-        </button>
+      </div>
+      {parados.length > 0 && (
+        <ul className="border-borda mt-2 space-y-1 border-t pt-2">
+          {parados.map((i) => (
+            <li key={i.id} className="flex items-center gap-3">
+              <span className="min-w-0 flex-1 break-words">
+                <b className="font-medium">{i.resumo}</b>
+                <span className="text-texto-2">
+                  : {deOutra(i) ? `é da empresa ${i.empresaNome ?? "que estava aberta"}. Abra essa empresa para enviar.` : i.erro}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-fantasma btn-sm shrink-0"
+                disabled={enviando}
+                onClick={() => {
+                  if (confirm(`Descartar “${i.resumo}”? Ele não foi salvo e não dá para recuperar.`)) tirarDaFila(usuario, i.id);
+                }}
+              >
+                Descartar
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -164,7 +164,7 @@ export function SecaoAparencia() {
 }
 
 export function SecaoDados() {
-  const { toast } = useApp();
+  const { dados, toast } = useApp();
   const [ocupado, setOcupado] = useState<string | null>(null);
   async function copia() {
     setOcupado("json");
@@ -212,6 +212,12 @@ export function SecaoDados() {
       <p className="text-texto-3 mt-3 text-[12.5px]">
         Além disso, o Saldo guarda sozinho uma cópia de segurança de tudo toda semana (as 8 últimas ficam guardadas).
       </p>
+      {dados.ia && (
+        <p className="text-texto-2 mt-2 text-[12.5px]">
+          Este site usa a IA da Anthropic: as fotos de comprovantes que você compartilha com o Saldo e as perguntas abertas do “Pergunte” (com um resumo dos
+          seus lançamentos) são enviadas para ela.
+        </p>
+      )}
     </Secao>
   );
 }

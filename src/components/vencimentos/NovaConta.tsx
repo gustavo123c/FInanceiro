@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { criarLancamento } from "@/app/acoes";
 import { somarDias } from "@/lib/financas/datas";
 import { MAX_PARCELAS } from "@/lib/financas/parcelas";
@@ -8,6 +8,7 @@ import { Folha } from "@/components/ui/Folha";
 import { CampoValor, estadoVazio, paraEnvio, type EstadoLancamento } from "@/components/app/CamposLancamento";
 import { CamposAgrupadores } from "@/components/app/Fluxo";
 import { useApp } from "@/components/app/contexto";
+import { semQueda } from "@/lib/acao-cliente";
 
 type Tipo = "saida" | "entrada";
 
@@ -28,6 +29,7 @@ function Formulario({ tipo, hoje, onFechar }: { tipo: Tipo; hoje: string; onFech
   const [erro, setErro] = useState<string | null>(null);
   const [duplicata, setDuplicata] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
+  const ultimoEnvio = useRef<{ conteudo: string; id: string | undefined } | null>(null);
   const lista = useId();
   const mudar = (p: Partial<EstadoLancamento>) => {
     setErro(null);
@@ -41,9 +43,15 @@ function Formulario({ tipo, hoje, onFechar }: { tipo: Tipo; hoje: string; onFech
     if (!estado.descricao.trim()) return setErro("Digite a descrição.");
     if (!estado.valorCentavos) return setErro("Informe um valor maior que zero.");
     if (!estado.vencimento) return setErro("Escolha o vencimento.");
+    const envio = { ...paraEnvio({ ...estado, data: estado.vencimento }, dados), confirmarDuplicata, parcelas, empresaId: dados.empresa.id };
+    const conteudo = JSON.stringify(envio);
+    // Repetir sem mudar nada usa o mesmo código, e o banco não grava duas vezes.
+    if (ultimoEnvio.current?.conteudo !== conteudo) ultimoEnvio.current = { conteudo, id: crypto.randomUUID?.() };
+    const envioId = ultimoEnvio.current.id;
     iniciar(async () => {
-      const r = await criarLancamento({ ...paraEnvio({ ...estado, data: estado.vencimento }, dados), confirmarDuplicata, parcelas });
+      const r = await semQueda(() => criarLancamento({ ...envio, envioId }));
       if (r.ok) {
+        ultimoEnvio.current = null;
         toast({ mensagem: r.mensagem });
         destacar(r.id);
         onFechar();

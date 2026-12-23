@@ -24,6 +24,8 @@ services:
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
       # Endereço do Supabase visto de dentro do container (vazio = o mesmo do navegador).
       SUPABASE_URL_INTERNO: ${SUPABASE_URL_INTERNO:-}
+      # 1 mostra a tela Bancos com bancos inventados (só para demonstração).
+      BANCOS_SIMULADOS: ${BANCOS_SIMULADOS:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookieSeguro } from "@/lib/seguranca";
 import { REDE, SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
@@ -31,7 +32,9 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  // Login fora do ar: segue para a página, que confere a sessão de novo e mostra "Tentar de novo" (nada é liberado aqui).
+  if (isAuthRetryableFetchError(error)) return response;
   const logado = !!data?.claims?.sub;
   const { pathname } = request.nextUrl;
 

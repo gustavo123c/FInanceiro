@@ -22,6 +22,7 @@ import { Conexao } from "./Conexao";
 import { TransicaoMes } from "./TransicaoMes";
 import { Ambiente } from "./Ambiente";
 import { PuxarAtualizar } from "./PuxarAtualizar";
+import { semQueda } from "@/lib/acao-cliente";
 
 const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
@@ -57,7 +58,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
 
   const cancelar = useCallback(
     async (ids: string[]) => {
-      const r = await cancelarLancamentos(ids);
+      const r = await semQueda(() => cancelarLancamentos(ids));
       if (!r.ok) return toast({ mensagem: "Não foi possível cancelar.", tipo: "erro" });
       const n = r.ids.length;
       toast({
@@ -65,7 +66,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         acao: {
           rotulo: "Desfazer",
           executar: async () => {
-            const ok = await reabrirLancamentos(r.ids);
+            const ok = await semQueda(() => reabrirLancamentos(r.ids));
             if (!ok.ok) toast({ mensagem: "Não foi possível reabrir.", tipo: "erro" });
           },
         },
@@ -76,10 +77,19 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
 
   const duplicar = useCallback(
     async (id: string) => {
-      const r = await duplicarLancamento(id);
+      const r = await semQueda(() => duplicarLancamento(id));
       if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível duplicar.", tipo: "erro" });
       destacar(r.id);
-      toast({ mensagem: "Duplicado com a data de hoje", acao: { rotulo: "Desfazer", executar: async () => void (await cancelarLancamentos([r.id])) } });
+      toast({
+        mensagem: "Duplicado com a data de hoje",
+        acao: {
+          rotulo: "Desfazer",
+          executar: async () => {
+            const c = await semQueda(() => cancelarLancamentos([r.id]));
+            if (!c.ok) toast({ mensagem: "Não foi possível desfazer. A cópia continua salva.", tipo: "erro" });
+          },
+        },
+      });
     },
     [toast, destacar],
   );

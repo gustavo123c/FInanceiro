@@ -22,6 +22,7 @@ import { formatarBRL, parseValorBR } from "@/lib/financas/dinheiro";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import { desfazerImportacao, importarPlanilha, verificarDuplicatas } from "@/app/acoes-importacao";
+import { semQueda } from "@/lib/acao-cliente";
 
 interface Linha extends ItemImportado {
   chave: number;
@@ -66,7 +67,7 @@ const letraColuna = (i: number) => String.fromCharCode(65 + (i % 26));
 async function lerArquivo(file: File): Promise<Arquivo["abas"]> {
   const nome = file.name.toLowerCase();
   if (nome.endsWith(".xls") && !nome.endsWith(".xlsx")) {
-    throw new Error("Arquivos .xls antigos não são aceitos. No Excel, use Salvar como → .xlsx ou .csv.");
+    throw new ErroLegivel("Arquivos .xls antigos não são aceitos. No Excel, use Salvar como → .xlsx ou .csv.");
   }
   if (nome.endsWith(".xlsx") || file.type.includes("spreadsheetml")) {
     const { default: lerExcel } = await import("read-excel-file/universal-single-thread");
@@ -77,6 +78,9 @@ async function lerArquivo(file: File): Promise<Arquivo["abas"]> {
   if (nome.endsWith(".ofx") || nome.endsWith(".qfx") || ehOFX(texto)) return [{ nome: file.name, linhas: lerOFX(texto) }];
   return [{ nome: file.name, linhas: lerCSV(texto) }];
 }
+
+/** Erro com mensagem escrita para a pessoa; os outros viram um aviso comum. */
+class ErroLegivel extends Error {}
 
 export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; categorias: string[]; regras: RegraCategorizacao[] }) {
   const [arquivo, setArquivo] = useState<Arquivo | null>(null);
@@ -100,11 +104,12 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
   async function montar(cels: Celula[][], m: MapaColunas, cab: number, s: SentidoPositivo) {
     const itens = lerPlanilha(cels, { hoje, mapa: m, linhaCabecalho: cab, sentidoPositivo: s, categorias, regras });
     const comValor = itens.map((it, i) => ({ it, i })).filter((x) => x.it.valorCentavos !== null);
-    const dup = new Set(
-      (await verificarDuplicatas(comValor.map(({ it }) => ({ data: it.data, valorCentavos: it.valorCentavos!, descricao: it.descricao })))).map(
-        (k) => comValor[k].i,
-      ),
+    const repetidas = await verificarDuplicatas(comValor.map(({ it }) => ({ data: it.data, valorCentavos: it.valorCentavos!, descricao: it.descricao }))).catch(
+      () => null,
     );
+    // Sem essa conferência, importar poderia duplicar tudo: melhor parar aqui.
+    if (!repetidas) throw new ErroLegivel("Não deu para conferir se esses lançamentos já existem. Verifique sua internet e escolha o arquivo de novo.");
+    const dup = new Set(repetidas.map((k) => comValor[k].i));
     setLinhas(
       itens.map((it, i) => {
         const avisos = dup.has(i) ? [...it.avisos, "duplicata" as const] : it.avisos;
@@ -131,21 +136,33 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
     await montar(cels, m, cab, s);
   }
 
+  /** Monta a lista de novo (outra aba, coluna ou sentido). Se falhar, limpa: a lista antiga não vale mais. */
+  async function remontar(f: () => Promise<void>) {
+    setErro(null);
+    try {
+      await f();
+    } catch (e) {
+      setArquivo(null);
+      setLinhas([]);
+      setErro(e instanceof ErroLegivel ? e.message : "Não foi possível ler esse arquivo.");
+    }
+  }
+
   async function escolher(file: File | undefined) {
     if (!file) return;
     setErro(null);
     setResultado(null);
     setLendo(true);
     try {
-      if (file.size > 10 * 1024 * 1024) throw new Error("O arquivo passa de 10 MB.");
+      if (file.size > 10 * 1024 * 1024) throw new ErroLegivel("O arquivo passa de 10 MB.");
       const abas = (await lerArquivo(file)).filter((a) => a.linhas.some((l) => l.some((c) => c != null && c !== "")));
-      if (!abas.length) throw new Error("A planilha está vazia.");
+      if (!abas.length) throw new ErroLegivel("A planilha está vazia.");
       setArquivo({ nome: file.name, abas, aba: 0 });
       await prepararAba(abas[0].linhas);
     } catch (e) {
       setArquivo(null);
       setLinhas([]);
-      setErro(e instanceof Error ? e.message : "Não foi possível ler esse arquivo.");
+      setErro(e instanceof ErroLegivel ? e.message : "Não foi possível ler esse arquivo.");
     } finally {
       setLendo(false);
     }
@@ -175,19 +192,21 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
 
   function salvar() {
     iniciar(async () => {
-      const r = await importarPlanilha({
-        nomeArquivo: arquivo?.nome ?? "planilha",
-        totalLido: linhas.length,
-        itens: validas.map((l) => ({
-          data: l.data,
-          descricao: l.descricao.trim(),
-          valorCentavos: parseValorBR(l.valorTexto)!,
-          tipo: l.tipo,
-          categoria: l.tipo === "saida" ? l.categoria : null,
-          pessoa: l.pessoa?.trim() || null,
-          ehPagamentoFatura: l.ehPagamentoFatura,
-        })),
-      });
+      const r = await semQueda(() =>
+        importarPlanilha({
+          nomeArquivo: arquivo?.nome ?? "planilha",
+          totalLido: linhas.length,
+          itens: validas.map((l) => ({
+            data: l.data,
+            descricao: l.descricao.trim(),
+            valorCentavos: parseValorBR(l.valorTexto)!,
+            tipo: l.tipo,
+            categoria: l.tipo === "saida" ? l.categoria : null,
+            pessoa: l.pessoa?.trim() || null,
+            ehPagamentoFatura: l.ehPagamentoFatura,
+          })),
+        }),
+      );
       if (r.ok) {
         setResultado({ importacaoId: r.importacaoId, salvos: r.salvos });
         setLinhas([]);
@@ -211,14 +230,21 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
             disabled={salvando}
             onClick={() =>
               iniciar(async () => {
-                await desfazerImportacao(resultado.importacaoId);
-                setResultado(null);
+                setErro(null);
+                const r = await semQueda(() => desfazerImportacao(resultado.importacaoId));
+                if (r.ok) setResultado(null);
+                else setErro(r.erro);
               })
             }
           >
             <Undo2 className="size-4" /> Desfazer importação
           </button>
         </div>
+        {erro && (
+          <p role="alert" className="text-perigo text-sm">
+            {erro}
+          </p>
+        )}
       </div>
     );
   }
@@ -285,7 +311,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                 onChange={(e) => {
                   const aba = Number(e.target.value);
                   setArquivo({ ...arquivo, aba });
-                  prepararAba(arquivo.abas[aba].linhas);
+                  void remontar(() => prepararAba(arquivo.abas[aba].linhas));
                 }}
               >
                 {arquivo.abas.map((a, i) => (
@@ -319,7 +345,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                   onChange={(e) => {
                     const s = e.target.value as SentidoPositivo;
                     setSentido(s);
-                    montar(celulas, mapa, linhaCabecalho, s);
+                    void remontar(() => montar(celulas, mapa, linhaCabecalho, s));
                   }}
                 >
                   <option value="saida">gastos</option>
@@ -346,7 +372,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
                     onChange={(e) => {
                       const m = { ...mapa, [campo]: e.target.value === "" ? undefined : Number(e.target.value) };
                       setMapa(m);
-                      montar(celulas, m, linhaCabecalho, sentido);
+                      void remontar(() => montar(celulas, m, linhaCabecalho, sentido));
                     }}
                   >
                     <option value="">— não tem —</option>

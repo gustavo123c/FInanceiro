@@ -153,7 +153,8 @@ sincronização fica registrada com início, fim, origem e quantidades importada
 A interface de provedor está em `src/lib/bancos/tipos.ts` (`ProvedorBancario`: listar instituições e contas, saldos,
 transações paginadas, desconectar). Hoje só existe o **provedor simulado** (`src/lib/bancos/simulado.ts`), com dados
 inventados e o aviso "Ambiente simulado" nas telas. Para incluir um provedor real, crie outra implementação da mesma
-interface e registre em `src/lib/bancos/indice.ts`. Telas, sincronização e regras não mudam.
+interface e registre em `src/lib/bancos/indice.ts`. Telas, sincronização e regras não mudam. Enquanto só houver o
+simulado, a tela Bancos fica escondida em produção; `BANCOS_SIMULADOS=1` a mostra na demonstração em Docker.
 
 ## Documentos
 
@@ -175,6 +176,8 @@ Em 22/12/2026 foi publicada a migration `20261222000001_protecoes.sql`, com as c
 não é usada pelo site e não deve estar nas variáveis da hospedagem.
 
 Em 23/12/2026 foi publicada a `20261223000001_autor_verdadeiro.sql`: o autor de cada registro é sempre quem está logado.
+No mesmo dia, a `20261223000002_operacoes_seguras.sql` (contas fixas, recebimentos e envio único). Em outro ambiente, ela
+precisa estar no banco antes do código que a usa.
 
 ## Fora desta fase
 

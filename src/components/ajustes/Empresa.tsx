@@ -20,9 +20,8 @@ export function SecaoEmpresa() {
   const [nome, setNome] = useState(e.nome);
   const [documento, setDocumento] = useState(e.documento ?? "");
   const [logo, setLogo] = useState(e.logo_url ?? "");
-  const [moeda, setMoeda] = useState(e.moeda);
   const { pendente, rodar } = useAcao();
-  const mudou = nome !== e.nome || documento !== (e.documento ?? "") || logo !== (e.logo_url ?? "") || moeda !== e.moeda;
+  const mudou = nome !== e.nome || documento !== (e.documento ?? "") || logo !== (e.logo_url ?? "");
 
   return (
     <Secao
@@ -39,7 +38,7 @@ export function SecaoEmpresa() {
         className="space-y-4"
         onSubmit={(ev) => {
           ev.preventDefault();
-          rodar(() => salvarEmpresa({ nome, documento, logoUrl: logo, moeda }), "Dados da empresa salvos");
+          rodar(() => salvarEmpresa({ nome, documento, logoUrl: logo }), "Dados da empresa salvos");
         }}
       >
         <fieldset disabled={!ehAdmin} className="grid grid-cols-1 gap-4 md:grid-cols-[auto_1fr]">
@@ -64,14 +63,6 @@ export function SecaoEmpresa() {
             <label className="block space-y-1">
               <span className="rotulo">Logo (endereço https)</span>
               <input className="campo" type="url" value={logo} onChange={(ev) => setLogo(ev.target.value)} placeholder="https://…/logo.png" />
-            </label>
-            <label className="block space-y-1">
-              <span className="rotulo">Moeda</span>
-              <select className="campo" value={moeda} onChange={(ev) => setMoeda(ev.target.value)}>
-                <option value="BRL">Real (R$)</option>
-                <option value="USD">Dólar (US$)</option>
-                <option value="EUR">Euro (€)</option>
-              </select>
             </label>
           </div>
         </fieldset>

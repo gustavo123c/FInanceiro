@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import type { AvisoToast } from "./contexto";
 
@@ -29,8 +30,11 @@ function Item({ t, remover }: { t: ToastAtivo; remover: (id: number) => void }) 
           disabled={ocupado}
           onClick={async () => {
             setOcupado(true);
-            await t.acao!.executar();
-            onFechar();
+            try {
+              await t.acao!.executar();
+            } finally {
+              onFechar();
+            }
           }}
           className="text-marca hover:bg-marca-suave h-8 shrink-0 rounded-md px-3 font-semibold disabled:opacity-50"
           style={{ color: "color-mix(in srgb, var(--marca) 70%, var(--fundo))" }}
@@ -50,15 +54,42 @@ function Item({ t, remover }: { t: ToastAtivo; remover: (id: number) => void }) 
   );
 }
 
+/** A janela aberta por cima de todas (a que está se fechando não conta). */
+const janelaAberta = () => [...document.querySelectorAll<HTMLDialogElement>("dialog[open]:not([data-fechando])")].at(-1) ?? null;
+
+/**
+ * Avisos. Com uma janela (dialog) aberta, o resto da página fica inerte e por baixo dela: por isso os avisos
+ * entram na própria janela, e como popover ficam acima de tudo, clicáveis e lidos pelo leitor de tela.
+ */
 export function Toasts({ lista, remover }: { lista: ToastAtivo[]; remover: (id: number) => void }) {
-  return (
+  const ref = useRef<HTMLDivElement>(null);
+  const [janela, setJanela] = useState<HTMLElement | null>(null);
+  const vazia = lista.length === 0;
+
+  useEffect(() => {
+    if (vazia) return;
+    const conferir = () => setJanela(janelaAberta());
+    conferir();
+    window.addEventListener("saldo-janela", conferir); // ver Folha.tsx
+    return () => window.removeEventListener("saldo-janela", conferir);
+  }, [vazia, lista]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!vazia && el?.isConnected && el.showPopover && !el.matches(":popover-open")) el.showPopover();
+  }, [vazia, janela]);
+
+  const avisos = (
     <div
+      ref={ref}
+      popover="manual"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6"
+      className="text-texto pointer-events-none fixed inset-x-0 top-auto bottom-[calc(84px+env(safe-area-inset-bottom))] z-[60] m-0 flex w-auto max-w-none flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 px-4 md:bottom-6"
     >
       {lista.slice(-3).map((t) => (
         <Item key={t.id} t={t} remover={remover} />
       ))}
     </div>
   );
+  return janela && !vazia ? createPortal(avisos, janela) : avisos;
 }

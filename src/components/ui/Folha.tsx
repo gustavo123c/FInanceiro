@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
+/** Avisa os Toasts que uma janela abriu ou fechou: eles acompanham a que está por cima. */
+const mudouJanela = () => window.dispatchEvent(new Event("saldo-janela"));
+
 /**
  * Janela acessível (dialog nativo: prende o foco e fecha com Esc).
  * Computador: "centro" (modal), "lado" (painel à direita) ou "topo" (paleta).
@@ -40,10 +43,12 @@ export function Folha({
     if (aberta) {
       d.removeAttribute("data-fechando");
       if (!d.open) d.showModal();
+      mudouJanela();
       return;
     }
     if (!d.open) return;
     d.setAttribute("data-fechando", "");
+    mudouJanela();
     // Com "reduzir movimento" a saída é só um esmaecer (ver globals.css), com a mesma duração.
     const t = setTimeout(() => {
       d.close();
@@ -52,6 +57,8 @@ export function Folha({
     }, 190);
     return () => clearTimeout(t);
   }, [aberta]);
+  // Saiu da página ainda aberta.
+  useEffect(() => () => void setTimeout(mudouJanela), []);
 
   return (
     <dialog

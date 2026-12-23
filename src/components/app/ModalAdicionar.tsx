@@ -29,6 +29,7 @@ import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
 import { MAX_POR_VEZ } from "@/lib/anexos";
 import { enviarAnexo } from "@/lib/enviar-anexo";
 import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
+import { semQueda } from "@/lib/acao-cliente";
 
 export function ModalAdicionar({
   aberta,
@@ -51,6 +52,7 @@ export function ModalAdicionar({
   const [erro, setErro] = useState<string | null>(null);
   const [duplicata, setDuplicata] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
+  const ultimoEnvio = useRef<{ conteudo: string; id: string | undefined } | null>(null);
   const [parcelas, setParcelas] = useState(1);
   const podeParcelar = estado.tipo === "saida" && !!estado.data;
   const [arquivos, setArquivos] = useState<File[]>([]);
@@ -198,8 +200,14 @@ export function ModalAdicionar({
       confirmarDuplicata,
       categoriaSugeridaId: sugeridaId,
       ...(podeParcelar && parcelas > 1 && { parcelas }),
+      empresaId: dados.empresa.id,
     };
+    // Tentar de novo sem mudar nada repete o mesmo código: se o primeiro pedido chegou, o banco não grava outro.
+    const conteudo = JSON.stringify(envio);
+    if (ultimoEnvio.current?.conteudo !== conteudo) ultimoEnvio.current = { conteudo, id: crypto.randomUUID?.() };
+    envio.envioId = ultimoEnvio.current.id;
     const proximo = () => {
+      ultimoEnvio.current = null;
       setParcelas(1);
       setArquivos([]);
       if (outro) {
@@ -213,7 +221,7 @@ export function ModalAdicionar({
     // Sem internet: guarda no aparelho e envia sozinho quando a conexão voltar.
     const guardar = (talvezEnviado: boolean) => {
       const resumo = `${envio.descricao || envio.pessoa || "Lançamento"} ${formatarBRL(envio.valorCentavos)}`;
-      adicionarNaFila(dados.perfil.id, envio, resumo, talvezEnviado);
+      adicionarNaFila(dados.perfil.id, envio, resumo, talvezEnviado, dados.empresa.nome);
       navigator.vibrate?.(10);
       toast({
         mensagem: `Sem internet: “${resumo}” ficou guardado e será enviado quando a conexão voltar.${arquivos.length ? " Os arquivos não: anexe de novo depois." : ""}`,
@@ -244,7 +252,8 @@ export function ModalAdicionar({
         acao: {
           rotulo: "Desfazer",
           executar: async () => {
-            await cancelarLancamentos(r.ids ?? [r.id]);
+            const c = await semQueda(() => cancelarLancamentos(r.ids ?? [r.id]));
+            if (!c.ok) toast({ mensagem: "Não foi possível desfazer. O lançamento continua salvo.", tipo: "erro" });
           },
         },
       });

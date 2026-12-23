@@ -3,9 +3,12 @@
 import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import { excluirMinhaConta } from "@/app/acoes";
+import { useApp } from "@/components/app/contexto";
 import { Folha } from "@/components/ui/Folha";
+import { semQueda } from "@/lib/acao-cliente";
 
 export function ExcluirConta() {
+  const { toast } = useApp();
   const [aberto, setAberto] = useState(false);
   const [confirmacao, setConfirmacao] = useState("");
   const [excluindo, iniciar] = useTransition();
@@ -28,7 +31,12 @@ export function ExcluirConta() {
               type="button"
               className="btn bg-perigo text-white hover:opacity-90"
               disabled={confirmacao.trim() !== "EXCLUIR" || excluindo}
-              onClick={() => iniciar(() => excluirMinhaConta())}
+              onClick={() =>
+                iniciar(async () => {
+                  const r = await semQueda(() => excluirMinhaConta());
+                  if (r && !r.ok) toast({ mensagem: r.erro, tipo: "erro" });
+                })
+              }
             >
               {excluindo ? "Excluindo…" : "Excluir tudo para sempre"}
             </button>
@@ -39,6 +47,10 @@ export function ExcluirConta() {
           <p className="text-texto-2 text-[14px]">
             Isso apaga <b className="text-texto">para sempre</b> sua conta, lançamentos, categorias, pessoas, metas e arquivos importados. Não dá para desfazer.
             Se quiser guardar uma cópia, exporte seus dados antes.
+          </p>
+          <p className="text-texto-2 text-[13px]">
+            As cópias de segurança automáticas do site ainda guardam esses dados por até 8 semanas e depois são apagadas. Os dados de empresas que você divide
+            com outras pessoas continuam com elas.
           </p>
           <label className="block">
             <span className="rotulo">

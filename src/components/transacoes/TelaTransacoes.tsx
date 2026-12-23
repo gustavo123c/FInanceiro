@@ -20,6 +20,7 @@ import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { useApp } from "@/components/app/contexto";
 import { FiltroOpcoes, FiltroValor } from "./Filtro";
 import { QuemDeve } from "./QuemDeve";
+import { semQueda } from "@/lib/acao-cliente";
 
 const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "saida", rotulo: "Gastos" },
@@ -221,7 +222,7 @@ export function TelaTransacoes({
 
   async function mudarFluxo(mudanca: Parameters<typeof atualizarFluxo>[1], mensagem: string) {
     const ids = [...sel];
-    const r = await atualizarFluxo(ids, mudanca);
+    const r = await semQueda(() => atualizarFluxo(ids, mudanca));
     if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
     setSel(new Set());
     toast({ mensagem: `${mensagem} · ${r.alterados} ${r.alterados === 1 ? "lançamento" : "lançamentos"}` });
@@ -482,17 +483,22 @@ export function TelaTransacoes({
                     const cat = dados.categorias.find((c) => c.id === e.target.value);
                     if (!cat) return;
                     const ids = [...sel];
-                    const antes = selecionadas.map((t) => ({ id: t.id, categoriaId: t.categoriaId }));
-                    await alterarCategoriaEmMassa(ids, cat.id);
+                    const antes = selecionadas.filter((t) => t.tipo === "saida").map((t) => ({ id: t.id, categoriaId: t.categoriaId }));
+                    const r = await semQueda(() => alterarCategoriaEmMassa(ids, cat.id));
+                    const mudadas = "alteradas" in r ? r.alteradas : 0;
+                    if (!mudadas) return toast({ mensagem: "Nada mudou. Só gastos mudam por aqui: confira a seleção e tente de novo.", tipo: "erro" });
                     setSel(new Set());
                     toast({
-                      mensagem: `${ids.length} movida${ids.length === 1 ? "" : "s"} para ${cat.nome}`,
+                      mensagem: `${mudadas} movida${mudadas === 1 ? "" : "s"} para ${cat.nome}${r.ok ? "" : ". As outras não mudaram: tente de novo"}`,
+                      ...(!r.ok && { tipo: "erro" as const }),
                       acao: {
                         rotulo: "Desfazer",
                         executar: async () => {
                           const porCat = new Map<string, string[]>();
                           antes.forEach((a) => a.categoriaId && porCat.set(a.categoriaId, [...(porCat.get(a.categoriaId) ?? []), a.id]));
-                          for (const [c, lista] of porCat) await alterarCategoriaEmMassa(lista, c);
+                          let falhou = false;
+                          for (const [c, lista] of porCat) falhou = !(await semQueda(() => alterarCategoriaEmMassa(lista, c))).ok || falhou;
+                          if (falhou) toast({ mensagem: "Nem tudo voltou à categoria de antes. Confira a lista.", tipo: "erro" });
                         },
                       },
                     });

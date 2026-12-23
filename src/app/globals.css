@@ -20,7 +20,7 @@
   --borda-forte: rgba(255, 255, 255, 0.12);
   --texto: #ededef;
   --texto-2: #a0a0a8;
-  --texto-3: #6e6e78;
+  --texto-3: #888892; /* 4,5:1 ou mais em todos os fundos */
   --tinta: #ededef; /* botão primário: tinta clara sobre fundo escuro */
   --tinta-hover: #ffffff;
   --tinta-texto: #09090b;
@@ -55,7 +55,7 @@
   --borda-forte: rgba(20, 20, 15, 0.14);
   --texto: #18181b;
   --texto-2: #5f5f66;
-  --texto-3: #8a8a91;
+  --texto-3: #66666d; /* 4,5:1 ou mais em todos os fundos */
   --tinta: #18181b;
   --tinta-hover: #2c2c31;
   --tinta-texto: #ffffff;

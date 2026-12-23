@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Landmark } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { AvisoSimulado, Conexao, NovaConexao, type ConexaoVista } from "@/components/bancos/Bancos";
 import { HistoricoSincronizacoes } from "@/components/contas/Historico";
-import { obterProvedor, provedorAtual } from "@/lib/bancos/indice";
+import { bancosDisponiveis, obterProvedor, provedorAtual } from "@/lib/bancos/indice";
 import { ErroProvedor } from "@/lib/bancos/tipos";
 import { exigirUsuario, listarSincronizacoes, type Cliente } from "@/lib/dados";
 import { FUSO } from "@/lib/financas/datas";
@@ -66,6 +67,7 @@ async function carregar(supabase: Cliente) {
 
 async function Conteudo() {
   const { supabase } = await exigirUsuario();
+  if (!bancosDisponiveis()) notFound();
   const { vistas, historico, simulado, livres, instituicoes } = await carregar(supabase);
   return (
     <div className="mx-auto max-w-[900px] space-y-5">

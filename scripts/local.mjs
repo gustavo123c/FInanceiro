@@ -45,6 +45,7 @@ const env = {
   // Entrada rápida em /auth/dev com um usuário de demonstração (só fora de produção).
   DEV_LOGIN_EMAIL: "marina@meusgastos.local",
   DEV_LOGIN_SENHA: process.env.SEED_SENHA || "saldo-demo-2026",
+  BANCOS_SIMULADOS: "1",
   // Vazios de propósito: o ambiente local não usa nenhum serviço de fora, mesmo que o .env.local tenha as chaves.
   ANTHROPIC_API_KEY: "",
   CRON_SECRET: "",

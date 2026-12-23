@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
-import { obterProvedor, provedorAtual } from "@/lib/bancos/indice";
+import { bancosDisponiveis, obterProvedor, provedorAtual } from "@/lib/bancos/indice";
 import { sincronizarConta } from "@/lib/bancos/sincronizar";
 import { ErroProvedor, type TransacaoDoBanco } from "@/lib/bancos/tipos";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -48,6 +48,7 @@ async function conexaoAtiva(u: Sessao, id: string) {
 
 export async function conectarInstituicao(instituicaoId: string): Promise<R> {
   return executar(true, async (u) => {
+    if (!bancosDisponiveis()) throw new ErroVisivel("A conexão com bancos ainda não está disponível.");
     const provedor = provedorAtual();
     const { externoId, instituicao } = await provedor.conectar(externa.parse(instituicaoId));
     const { data: jaTem } = await u.supabase

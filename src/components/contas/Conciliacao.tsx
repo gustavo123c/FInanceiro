@@ -27,6 +27,7 @@ import { EnviarExtrato } from "./EnviarExtrato";
 import { HistoricoSincronizacoes } from "./Historico";
 import { LinhaPar } from "./LinhaPar";
 import { SaldoInicial } from "./SaldoInicial";
+import { semQueda } from "@/lib/acao-cliente";
 
 const PAGINA = 50;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -147,7 +148,7 @@ export function Conciliacao({
 
   function rodar<T extends object>(f: () => Promise<({ ok: true } & T) | { ok: false; erro: string }>, depois?: (r: T) => void) {
     iniciar(async () => {
-      const r = await f();
+      const r = await semQueda(f);
       if (!r.ok) toast({ mensagem: r.erro, tipo: "erro" });
       else depois?.(r);
     });

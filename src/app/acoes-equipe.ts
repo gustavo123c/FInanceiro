@@ -5,6 +5,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { semErro } from "@/lib/dados";
 import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { PADRAO_USUARIO } from "@/lib/login";
@@ -146,6 +147,7 @@ export async function atividadeDoLancamento(transacaoId: string): Promise<ItemAt
       .order("criado_em")
       .limit(100),
   ]);
+  for (const r of [coment, audit, arquivos]) semErro(r, "atividade");
   const itens: ItemAtividade[] = [
     ...(coment.data ?? []).map((c) => ({ id: c.id, tipo: "comentario" as const, autorId: c.autor_id, quando: c.criado_em, texto: c.texto })),
     ...(audit.data ?? []).map((a) => ({
@@ -191,10 +193,13 @@ export async function registroDeAuditoria(filtro: { pagina?: number; tabela?: st
   let consulta = u.supabase.from("auditoria").select("id, usuario_id, tabela, acao, antes, depois, criado_em");
   if (filtro.tabela) consulta = consulta.eq("tabela", filtro.tabela);
   // Um a mais do que cabe na página: diz se existe a próxima.
-  const { data } = await consulta
-    .order("criado_em", { ascending: false })
-    .order("id", { ascending: false })
-    .range(inicio, inicio + POR_PAGINA);
+  const { data } = semErro(
+    await consulta
+      .order("criado_em", { ascending: false })
+      .order("id", { ascending: false })
+      .range(inicio, inicio + POR_PAGINA),
+    "histórico de alterações",
+  );
   return (data ?? []).map((a) => {
     const linha = (a.depois ?? a.antes ?? {}) as Record<string, unknown>;
     const nome = String(linha.descricao ?? linha.nome ?? "");
@@ -211,7 +216,7 @@ export async function registroDeAuditoria(filtro: { pagina?: number; tabela?: st
 }
 
 // ---------------------------------------------------------------- empresa
-export async function salvarEmpresa(e: { nome: string; documento: string; logoUrl: string; moeda: string }): Promise<R> {
+export async function salvarEmpresa(e: { nome: string; documento: string; logoUrl: string }): Promise<R> {
   return executar(async (u) => {
     await exigirPapel(u, ["admin"]);
     const { data: atual } = await u.supabase.rpc("empresa_atual");
@@ -219,7 +224,6 @@ export async function salvarEmpresa(e: { nome: string; documento: string; logoUr
       nome: z.string().trim().min(1, "Digite o nome da empresa").max(80).parse(e.nome),
       documento: z.string().trim().max(20).parse(e.documento) || null,
       logo_url: e.logoUrl.trim() ? z.url({ protocol: /^https$/, message: "O logo precisa ser um endereço https://" }).parse(e.logoUrl.trim()) : null,
-      moeda: z.enum(["BRL", "USD", "EUR"]).parse(e.moeda),
     };
     const { error } = await u.supabase
       .from("empresas")
@@ -292,12 +296,14 @@ export async function alterarMembro(usuarioId: string, mudanca: { papel?: Papel;
       ...(mudanca.cargo !== undefined && { cargo: z.string().trim().max(60).parse(mudanca.cargo) || null }),
     };
     const { data: empresaId } = await u.supabase.rpc("empresa_atual");
-    const { error } = await u.supabase
+    const { data, error } = await u.supabase
       .from("membros")
       .update(dados)
       .eq("empresa_id", empresaId as string)
-      .eq("usuario_id", uuid.parse(usuarioId));
+      .eq("usuario_id", uuid.parse(usuarioId))
+      .select("usuario_id");
     erroBanco(error);
+    if (!data?.length) throw new ErroVisivel("Essa pessoa não está mais na equipe. Atualize a página.");
     return { ok: true };
   });
 }

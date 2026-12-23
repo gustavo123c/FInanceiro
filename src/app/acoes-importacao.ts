@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { erroDoBanco } from "@/lib/seguranca";
+import { erroDoBanco, registrarErro } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { padronizarCategoria } from "@/lib/financas/categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "@/lib/financas/texto";
@@ -27,21 +27,25 @@ async function contaPrincipal(supabase: NonNullable<Awaited<ReturnType<typeof us
   return data?.id ?? null;
 }
 
-/** Devolve os índices dos itens que já existem no banco (mesma data, valor, descrição e conta). */
-export async function verificarDuplicatas(itens: { data: string | null; valorCentavos: number; descricao: string }[]): Promise<number[]> {
+/** Devolve os índices dos itens que já existem no banco (mesma data, valor, descrição e conta). null: não deu para conferir. */
+export async function verificarDuplicatas(itens: { data: string | null; valorCentavos: number; descricao: string }[]): Promise<number[] | null> {
   const u = await usuarioAtual();
-  if (!u) return [];
+  if (!u) return null;
   const contaId = await contaPrincipal(u.supabase);
   const chaves = itens.map((i) => chaveDuplicata({ ...i, contaId }));
   const existentes = new Set<string>();
   const unicas = [...new Set(chaves)];
   for (let i = 0; i < unicas.length; i += 150) {
-    const { data } = await u.supabase
+    const { data, error } = await u.supabase
       .from("transacoes")
       .select("chave_dedup")
       .in("chave_dedup", unicas.slice(i, i + 150))
       .neq("status", "cancelado");
-    data?.forEach((d) => existentes.add(d.chave_dedup));
+    if (error) {
+      registrarErro("conferir duplicatas", error);
+      return null;
+    }
+    data.forEach((d) => existentes.add(d.chave_dedup));
   }
   return chaves.flatMap((c, i) => (existentes.has(c) ? [i] : []));
 }
@@ -129,11 +133,20 @@ export async function importarPlanilha(entrada: { nomeArquivo: string; totalLido
   return { ok: true, importacaoId: imp.id, salvos: linhas.length };
 }
 
-export async function desfazerImportacao(importacaoId: string) {
+/** Cancela tudo o que veio da importação. */
+export async function desfazerImportacao(importacaoId: string): Promise<{ ok: true } | { ok: false; erro: string }> {
   const u = await usuarioAtual();
-  if (!u) return;
-  const id = z.uuid().parse(importacaoId);
-  await u.supabase.from("transacoes").update({ status: "cancelado" }).eq("importacao_id", id).neq("status", "cancelado");
-  await u.supabase.from("importacoes").update({ status: "desfeito", itens_salvos: 0 }).eq("id", id);
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const id = z.uuid().safeParse(importacaoId);
+  if (!id.success) return { ok: false, erro: "Importação não encontrada." };
+  const { error } = await u.supabase.from("transacoes").update({ status: "cancelado" }).eq("importacao_id", id.data).neq("status", "cancelado");
+  if (error) {
+    registrarErro("desfazer importação", error);
+    return { ok: false, erro: "Não foi possível desfazer. Os lançamentos continuam aqui: tente de novo." };
+  }
+  // Daqui em diante os lançamentos já saíram; a marca na importação é só registro.
+  const { error: semMarca } = await u.supabase.from("importacoes").update({ status: "desfeito", itens_salvos: 0 }).eq("id", id.data);
+  if (semMarca) registrarErro("marcar importação desfeita", semMarca);
   revalidatePath("/", "layout");
+  return { ok: true };
 }

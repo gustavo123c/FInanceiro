@@ -944,3 +944,124 @@ describe("proteções da auditoria", () => {
     });
   });
 });
+
+describe("operações de dinheiro: inteiras ou nada", () => {
+  const F = "00000000-0000-0000-0000-0000000000f2";
+  const G = "00000000-0000-0000-0000-0000000000f3"; // consulta na empresa de F
+  let empresa: string;
+  beforeAll(async () => {
+    await db.exec(`insert into privado.config values ('cadastro_aberto', 'sim') on conflict (chave) do update set valor = 'sim';
+      insert into auth.users (id, email) values ('${F}', 'operacoes@x.test'), ('${G}', 'consulta-op@x.test');
+      delete from privado.config where chave = 'cadastro_aberto';`);
+    empresa = (await db.query<{ e: string }>(`select empresa_atual_id e from public.usuarios where id = '${F}'`)).rows[0].e;
+    await db.exec(`insert into public.membros (empresa_id, usuario_id, papel) values ('${empresa}', '${G}', 'visualizador');
+      update public.usuarios set empresa_atual_id = '${empresa}' where id = '${G}';`);
+  });
+
+  const recorrencia = async (frequencia: string, data: string, dia: number | null) =>
+    (
+      await como(F, () =>
+        db.query<{ id: string }>(
+          `insert into public.recorrencias (descricao, tipo, valor_centavos, frequencia, dia, proxima_data) values ('Aluguel', 'saida', 100000, $1, $2, $3) returning id`,
+          [frequencia, dia, data],
+        ),
+      )
+    ).rows[0].id;
+  const lancar = (id: string, data: string, quem = F) => como(quem, () => db.query(`select public.lancar_recorrencia($1, $2, 'aluguel')`, [id, data]));
+  const proxima = async (id: string) =>
+    (await db.query<{ d: string }>(`select to_char(proxima_data, 'YYYY-MM-DD') d from public.recorrencias where id = '${id}'`)).rows[0].d;
+
+  it("recorrência: o segundo clique é recusado e só um lançamento existe", async () => {
+    const id = await recorrencia("mensal", "2027-01-31", 31);
+    await lancar(id, "2027-01-31");
+    await expect(lancar(id, "2027-01-31")).rejects.toThrow(/já foi lançado/);
+    const r = await db.query<{ n: number; chave: string }>(
+      `select count(*)::int n, min(chave_dedup) chave from public.transacoes where recorrencia_id = '${id}'`,
+    );
+    expect(r.rows[0].n).toBe(1);
+    expect(r.rows[0].chave).toMatch(/^2027-01-31\|100000\|aluguel\|/);
+  });
+
+  it("recorrência: dia 31 passa por fevereiro e volta a ser 31; 29/02 anual; semanal soma 7", async () => {
+    const id = await recorrencia("mensal", "2027-01-31", 31);
+    const datas = [];
+    for (let i = 0; i < 4; i++) {
+      await lancar(id, await proxima(id));
+      datas.push(await proxima(id));
+    }
+    expect(datas).toEqual(["2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]);
+    const anual = await recorrencia("anual", "2028-02-29", 29);
+    await lancar(anual, "2028-02-29");
+    expect(await proxima(anual)).toBe("2029-02-28");
+    const semanal = await recorrencia("semanal", "2026-12-29", null);
+    await lancar(semanal, "2026-12-29");
+    expect(await proxima(semanal)).toBe("2027-01-05");
+    const semDia = await recorrencia("mensal", "2026-12-15", null);
+    await lancar(semDia, "2026-12-15");
+    expect(await proxima(semDia)).toBe("2027-01-15");
+  });
+
+  it("recorrência: pausada, de outra empresa ou com papel de consulta não lança", async () => {
+    const id = await recorrencia("mensal", "2027-01-10", 10);
+    await expect(lancar(id, "2027-01-10", B)).rejects.toThrow(/não encontrada/);
+    await expect(lancar(id, "2027-01-10", G)).rejects.toThrow(/não encontrada/);
+    await db.query(`update public.recorrencias set ativa = false where id = '${id}'`);
+    await expect(lancar(id, "2027-01-10")).rejects.toThrow(/pausada/);
+    expect((await db.query(`select 1 from public.transacoes where recorrencia_id = '${id}'`)).rows).toHaveLength(0);
+  });
+
+  const naEspera = async () =>
+    (
+      await como(F, () =>
+        db.query<{ id: string }>(`insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup, observacao)
+          values ('entrada', 10000, null, 'Parte do Zé', 'parte do ze', 'sem-data|10000|parte do ze|', 'nota') returning id`),
+      )
+    ).rows[0].id;
+  const receber = (id: string, valor: number, quem = F, esperado = 10000) =>
+    como(quem, () =>
+      db.query<{ novo_id: string | null; valor_antes: number }>(`select * from public.receber_da_espera($1, '2026-12-20', $2, $3)`, [id, valor, esperado]),
+    );
+  const linha = async (id: string) =>
+    (
+      await db.query<{ v: number; d: string | null; s: string; c: string }>(
+        `select valor_centavos::int v, to_char(data, 'YYYY-MM-DD') d, status::text s, chave_dedup c from public.transacoes where id = '${id}'`,
+      )
+    ).rows[0];
+
+  it("recebimento parcial: o total não muda, e desfazer devolve tudo", async () => {
+    const id = await naEspera();
+    const { novo_id } = (await receber(id, 4000)).rows[0];
+    expect(await linha(novo_id!)).toEqual({ v: 4000, d: "2026-12-20", s: "pago", c: "2026-12-20|4000|parte do ze|" });
+    expect(await linha(id)).toEqual({ v: 6000, d: null, s: "pago", c: "sem-data|6000|parte do ze|" });
+    // Um segundo clique com o valor da tela antiga não pode passar do que sobrou.
+    await expect(receber(id, 10000)).rejects.toThrow(/maior que o esperado/);
+    // Nem um segundo clique com o mesmo valor, que ainda caberia no que sobrou.
+    await expect(receber(id, 4000)).rejects.toThrow(/já mudou/);
+    await como(F, () => db.query(`select public.desfazer_recebimento($1, $2, 10000)`, [id, novo_id]));
+    expect((await linha(novo_id!)).s).toBe("cancelado");
+    expect(await linha(id)).toEqual({ v: 10000, d: null, s: "pago", c: "sem-data|10000|parte do ze|" });
+    // Desfazer duas vezes não soma de novo.
+    await expect(como(F, () => db.query(`select public.desfazer_recebimento($1, $2, 10000)`, [id, novo_id]))).rejects.toThrow(/mudou depois/);
+  });
+
+  it("recebimento inteiro: uma vez só; consulta e outra empresa não recebem", async () => {
+    const id = await naEspera();
+    await expect(receber(id, 10000, G)).rejects.toThrow(/não encontrado/);
+    await expect(receber(id, 10000, B)).rejects.toThrow(/não encontrado/);
+    expect((await receber(id, 10000)).rows).toEqual([{ novo_id: null, valor_antes: 10000 }]);
+    await expect(receber(id, 10000)).rejects.toThrow(/não está mais na espera/);
+    await como(F, () => db.query(`select public.desfazer_recebimento($1, null, 10000)`, [id]));
+    expect((await linha(id)).d).toBeNull();
+  });
+
+  it("envio repetido: o banco aceita o mesmo código uma vez por empresa", async () => {
+    const codigo = "00000000-0000-4000-8000-0000000000aa";
+    await como(F, () => inserirTransacao(", envio_id", `, '${codigo}'`));
+    await expect(como(F, () => inserirTransacao(", envio_id", `, '${codigo}'`))).rejects.toThrow(/transacoes_envio_unico/);
+    await como(A, () => inserirTransacao(", envio_id", `, '${codigo}'`));
+  });
+
+  it("sem login ninguém chama as funções", async () => {
+    await expect(comoAnon(() => db.query(`select public.desfazer_recebimento(gen_random_uuid(), null, 1)`))).rejects.toThrow(/permission denied/);
+  });
+});

@@ -11,6 +11,7 @@ import { AnexosDoRegistro } from "./Anexos";
 import { useApp } from "./contexto";
 import { Atividade, CamposAgrupadores, CamposFluxo } from "./Fluxo";
 import { SeloStatus } from "@/components/ui/Equipe";
+import { semQueda } from "@/lib/acao-cliente";
 
 const ORIGEM: Record<string, string> = {
   manual: "Digitado por você",
@@ -50,15 +51,22 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
     const envio = paraEnvio(estado, dados);
     const mudouCategoria = envio.tipo === "saida" && envio.categoriaId && envio.categoriaId !== t.categoriaId;
     iniciar(async () => {
-      const r = await atualizarLancamento(t.id, envio);
+      const r = await semQueda(() => atualizarLancamento(t.id, envio));
       if (!r.ok) return setErro("erro" in r ? r.erro : "Não foi possível salvar.");
       onFechar();
       toast({
         mensagem: "Alterações salvas",
-        acao: { rotulo: "Desfazer", executar: async () => void (await atualizarLancamento(t.id, r.anterior)) },
+        acao: {
+          rotulo: "Desfazer",
+          executar: async () => {
+            const d = await semQueda(() => atualizarLancamento(t.id, r.anterior));
+            if (!d.ok) toast({ mensagem: "Não foi possível desfazer. A alteração continua salva.", tipo: "erro" });
+          },
+        },
       });
       if (mudouCategoria) {
-        const { total, descricao } = await contarSemelhantes(t.id, envio.categoriaId!);
+        // Só uma sugestão: se falhar, a edição já está salva.
+        const { total, descricao } = await contarSemelhantes(t.id, envio.categoriaId!).catch(() => ({ total: 0, descricao: "" }));
         const nome = dados.categorias.find((c) => c.id === envio.categoriaId)?.nome;
         if (total > 0 && nome) {
           toast({
@@ -68,8 +76,11 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
             acao: {
               rotulo: "Aplicar",
               executar: async () => {
-                const a = await aplicarCategoriaSemelhantes(t.id, envio.categoriaId!);
-                toast({ mensagem: `${a.alteradas} ${a.alteradas === 1 ? "transação atualizada" : "transações atualizadas"}. As próximas já virão certas.` });
+                const a = await semQueda(() => aplicarCategoriaSemelhantes(t.id, envio.categoriaId!));
+                if (!a.ok || !("alteradas" in a)) return toast({ mensagem: "Não foi possível mudar as outras transações.", tipo: "erro" });
+                toast({
+                  mensagem: `${a.alteradas} ${a.alteradas === 1 ? "transação atualizada" : "transações atualizadas"}.${a.regra ? " As próximas já virão certas." : ""}`,
+                });
               },
             },
           });
