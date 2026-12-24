@@ -1,106 +1,130 @@
 "use client";
 
-import { useCallback, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { Marca } from "@/components/Marca";
 import { entrarComGoogle } from "../acoes";
 import { FormCriar } from "./FormCriar";
 import { FormEntrar } from "./FormEntrar";
-import { useHash } from "./movimento";
+import { useHash } from "./hash";
 
 type Modo = "entrar" | "criar";
 
-const TEXTOS: Record<Modo, { titulo: string; sub: string }> = {
-  entrar: { titulo: "Bem-vindo de volta 👋", sub: "Entre para ver como está o seu mês." },
-  criar: { titulo: "Bora organizar? ✨", sub: "Só um usuário e uma senha. Sem e-mail, sem cartão." },
-};
+const LINHAS = [
+  ["Ontem", "Mercado", "R$ 187,40"],
+  ["Ontem", "Uber", "R$ 24,50"],
+  ["Segunda", "Farmácia", "R$ 42,90"],
+  ["Domingo", "Almoço", "R$ 68,00"],
+];
 
-export function PainelAcesso({ google }: { google: boolean }) {
+export function PainelAcesso({ google, avisos }: { google: boolean; avisos: ReactNode }) {
   const hash = useHash();
   const [escolhido, setModo] = useState<Modo | null>(null);
   const modo: Modo = escolhido ?? (hash === "#criar" ? "criar" : "entrar");
-  const cartao = useRef<HTMLDivElement>(null);
+  const [nome, setNome] = useState("");
+  const painel = useRef<HTMLDivElement>(null);
+  const abas = useRef<HTMLDivElement>(null);
 
   const trocar = (m: Modo) => {
     setModo(m);
     history.replaceState(null, "", m === "criar" ? "#criar" : window.location.pathname + window.location.search);
   };
-
-  const tremer = useCallback(() => {
-    const el = cartao.current;
-    if (!el) return;
-    el.removeAttribute("data-tremer");
-    void el.offsetWidth;
-    el.setAttribute("data-tremer", "");
-  }, []);
-
-  const luz = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-    e.currentTarget.style.setProperty("--luz", "1");
+  const setas = (e: KeyboardEvent) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const m: Modo = e.key === "Home" ? "entrar" : e.key === "End" ? "criar" : modo === "entrar" ? "criar" : "entrar";
+    trocar(m);
+    abas.current?.querySelector<HTMLButtonElement>(`#aba-${m}`)?.focus();
   };
 
+  const tremer = useCallback(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    painel.current?.animate({ transform: ["none", "translateX(-7px)", "translateX(5px)", "translateX(-3px)", "none"] }, { duration: 320, easing: "ease-out" });
+  }, []);
+
   return (
-    <div
-      ref={cartao}
-      className="login-cartao login-surge space-y-6 p-5 sm:p-7"
-      style={{ "--atraso": "250ms" } as React.CSSProperties}
-      onPointerMove={luz}
-      onPointerLeave={(e) => e.currentTarget.style.setProperty("--luz", "0")}
-      onAnimationEnd={(e) => e.animationName === "login-tremer" && e.currentTarget.removeAttribute("data-tremer")}
-    >
-      <div className="login-abas" data-modo={modo} role="tablist" aria-label="Entrar ou criar conta">
-        <span className="login-aba-indicador" aria-hidden />
-        <button type="button" role="tab" aria-selected={modo === "entrar"} onClick={() => trocar("entrar")}>
-          Entrar
-        </button>
-        <button type="button" role="tab" aria-selected={modo === "criar"} onClick={() => trocar("criar")}>
-          Criar conta
-        </button>
-      </div>
+    <div className="acesso" data-modo={modo}>
+      <section className="acesso-capa">
+        <Link href="/" aria-label="Saldo, página inicial" className="acesso-marca">
+          <Marca sobreMarca />
+        </Link>
+        <div className="acesso-titulos">
+          <p data-de="entrar" aria-hidden={modo !== "entrar"}>
+            Seu mês,
+            <br />
+            linha por linha.
+          </p>
+          <p data-de="criar" aria-hidden={modo !== "criar"}>
+            {nome.trim() ? (
+              <>
+                As contas de
+                <br />
+                <span className="acesso-nome">{nome.trim()}.</span>
+              </>
+            ) : (
+              <>
+                Suas contas
+                <br />
+                começam aqui.
+              </>
+            )}
+          </p>
+        </div>
+        {/* Na conta nova a folha está em branco: as linhas do exemplo se apagam e sobra a primeira, para preencher. */}
+        <ol className="acesso-folha" aria-hidden>
+          <li>
+            <span>Hoje</span>
+            <span className="acesso-troca">
+              <span data-de="entrar">Café</span>
+              <span data-de="criar">Seu primeiro lançamento</span>
+            </span>
+            <span data-de="entrar">R$ 8,50</span>
+          </li>
+          {LINHAS.map(([dia, texto, valor]) => (
+            <li key={texto}>
+              <span data-de="entrar">{dia}</span>
+              <span data-de="entrar">{texto}</span>
+              <span data-de="entrar">{valor}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-      <div key={`titulo-${modo}`} className="login-form space-y-1">
-        <h2 className="text-xl font-semibold tracking-tight">{TEXTOS[modo].titulo}</h2>
-        <p className="text-texto-2 text-sm">{TEXTOS[modo].sub}</p>
-      </div>
-
-      {modo === "entrar" ? <FormEntrar key="entrar" aoErrar={tremer} /> : <FormCriar key="criar" aoErrar={tremer} />}
-
-      {modo === "entrar" && google && (
-        <>
-          <div className="text-texto-3 flex items-center gap-3 text-sm">
-            <span className="bg-borda h-px flex-1" /> ou <span className="bg-borda h-px flex-1" />
+      <main className="acesso-lado">
+        <div ref={painel} className="acesso-painel">
+          {avisos}
+          <div ref={abas} className="acesso-abas" role="tablist" aria-label="Entrar ou criar conta" onKeyDown={setas}>
+            {(["entrar", "criar"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                id={`aba-${m}`}
+                aria-selected={modo === m}
+                aria-controls="painel-acesso"
+                tabIndex={modo === m ? 0 : -1}
+                onClick={() => trocar(m)}
+              >
+                {m === "entrar" ? "Entrar" : "Criar conta"}
+              </button>
+            ))}
           </div>
-          <form action={entrarComGoogle}>
-            <button className="btn btn-secundario border-borda h-12 w-full rounded-[14px] border">
-              <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-                <path
-                  fill="#EA4335"
-                  d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z"
-                />
-              </svg>
-              Entrar com Google
-            </button>
-          </form>
-        </>
-      )}
 
-      <p className="text-texto-2 text-center text-sm">
-        {modo === "entrar" ? (
-          <>
-            Ainda não tem conta?{" "}
-            <button type="button" className="text-marca font-semibold hover:underline" onClick={() => trocar("criar")}>
-              Crie uma agora
-            </button>
-          </>
-        ) : (
-          <>
-            Já tem conta?{" "}
-            <button type="button" className="text-marca font-semibold hover:underline" onClick={() => trocar("entrar")}>
-              Entrar
-            </button>
-          </>
-        )}
-      </p>
+          <div id="painel-acesso" role="tabpanel" aria-labelledby={`aba-${modo}`}>
+            <h1 className="sr-only">{modo === "entrar" ? "Entrar no Saldo" : "Criar conta no Saldo"}</h1>
+            {modo === "entrar" ? <FormEntrar aoErrar={tremer} /> : <FormCriar aoErrar={tremer} aoNomear={setNome} />}
+            {modo === "entrar" && google && (
+              <form action={entrarComGoogle} className="mt-3">
+                <button className="acesso-botao acesso-botao-claro">Entrar com Google</button>
+              </form>
+            )}
+          </div>
+
+          <p className="acesso-pe">
+            Sem cartão. <Link href="/privacidade">Como cuidamos dos seus dados</Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

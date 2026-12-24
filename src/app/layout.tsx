@@ -1,13 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ENDERECO } from "@/lib/endereco";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(ENDERECO),
   title: { default: "Saldo", template: "%s · Saldo" },
-  description: "Gestão financeira para equipes: lançamentos, aprovações, contas a pagar e relatórios.",
+  description: "Controle de gastos para você e para o seu negócio.",
   applicationName: "Saldo",
   // No iPhone: "Adicionar à Tela de Início" abre em tela cheia, com ícone próprio.
   appleWebApp: { capable: true, title: "Saldo", statusBarStyle: "black-translucent" },

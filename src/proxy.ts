@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookieSeguro } from "@/lib/seguranca";
 import { REDE, SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
-const PUBLICAS = ["/entrar", "/auth", "/api/avisos"];
+const PUBLICAS = ["/entrar", "/auth", "/api/avisos", "/inicio", "/privacidade", "/robots.txt", "/sitemap.xml"];
 
 // Renova a sessão do Supabase e manda quem não está logado para /entrar.
 export async function proxy(request: NextRequest) {
@@ -38,6 +38,21 @@ export async function proxy(request: NextRequest) {
   const logado = !!data?.claims?.sub;
   const { pathname } = request.nextUrl;
 
+  // O mesmo endereço serve às duas: quem não entrou vê a página inicial; quem entrou, a Visão geral.
+  if (!logado && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/inicio";
+    const pagina = NextResponse.rewrite(url, { request });
+    response.cookies.getAll().forEach((c) => pagina.cookies.set(c));
+    // Sem isto a página pronta sai com cache longo, e um servidor no meio do caminho a mostraria também a quem entrou.
+    pagina.headers.set("Cache-Control", "private, no-cache");
+    return pagina;
+  }
+  if (pathname === "/inicio") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    return NextResponse.redirect(url);
+  }
   if (!logado && !PUBLICAS.some((p) => pathname.startsWith(p))) {
     const url = request.nextUrl.clone();
     url.pathname = "/entrar";

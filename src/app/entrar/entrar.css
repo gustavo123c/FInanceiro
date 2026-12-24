@@ -1,0 +1,312 @@
+/* Entrar e criar conta: a capa em cobalto à esquerda, o formulário no papel à direita. */
+.acesso {
+  --sai: cubic-bezier(0.23, 1, 0.32, 1);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.acesso-capa {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 28px clamp(28px, 4vw, 56px) 0;
+  overflow: hidden;
+  background: var(--marca);
+  color: var(--marca-texto);
+}
+.acesso-marca {
+  align-self: flex-start;
+}
+.acesso-titulos {
+  display: grid;
+  margin-block: auto;
+  font-size: clamp(3rem, 6.5vw, 7.25rem);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 0.92;
+}
+.acesso-titulos > p,
+.acesso-troca > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.acesso-nome {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.18em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Troca de modo: o que sai some rápido, o que entra vem logo depois. */
+.acesso [data-de] {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.acesso[data-modo="entrar"] [data-de="entrar"],
+.acesso[data-modo="criar"] [data-de="criar"] {
+  opacity: 1;
+  transition: opacity 320ms ease 100ms;
+}
+.acesso-folha li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  height: 52px;
+  font-size: 16px;
+}
+.acesso-folha li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--marca-texto) 34%, transparent);
+  transform-origin: left;
+  animation: acesso-risca 700ms var(--sai) both;
+}
+.acesso-folha li:nth-child(2)::before {
+  animation-delay: 70ms;
+}
+.acesso-folha li:nth-child(3)::before {
+  animation-delay: 130ms;
+}
+.acesso-folha li:nth-child(4)::before {
+  animation-delay: 180ms;
+}
+.acesso-folha li:nth-child(5)::before {
+  animation-delay: 220ms;
+}
+.acesso-folha li > :last-child {
+  font-family: var(--font-mono);
+  letter-spacing: -0.03em;
+}
+.acesso-troca {
+  display: grid;
+}
+
+.acesso-lado {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 40px clamp(20px, 4vw, 56px);
+}
+.acesso-painel {
+  width: min(100%, 420px);
+}
+.acesso-painel > [role] + .acesso-abas {
+  margin-top: 24px;
+}
+.acesso-abas {
+  display: flex;
+  gap: 28px;
+  margin-bottom: 30px;
+}
+.acesso-abas button {
+  min-height: 44px;
+  color: var(--texto-3);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  transition: color 180ms ease;
+}
+.acesso-abas button[aria-selected="true"] {
+  color: var(--texto);
+}
+.acesso-form {
+  display: grid;
+  gap: 20px;
+}
+.acesso-campo > label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 550;
+}
+.acesso-campo > label > span,
+.acesso-campo > p {
+  color: var(--texto-2);
+  font-weight: 400;
+}
+.acesso-campo > p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.acesso-campo > p[data-erro],
+.acesso-erro {
+  color: var(--perigo);
+}
+.acesso-campo input {
+  width: 100%;
+  height: 48px;
+  border-bottom: 2px solid var(--borda-forte);
+  border-radius: 0;
+  background: none;
+  font-size: 19px;
+  outline: none;
+  transition: border-color 180ms ease;
+}
+.acesso-campo input::placeholder {
+  color: var(--texto-3);
+}
+.acesso-campo input:focus {
+  border-color: var(--marca);
+}
+.acesso-campo input[aria-invalid="true"] {
+  border-color: var(--perigo);
+}
+.acesso-senha {
+  position: relative;
+  display: block;
+}
+.acesso-senha input {
+  padding-right: 88px;
+}
+/* O Edge põe um "olho" próprio; já temos o botão. */
+.acesso-senha input::-ms-reveal {
+  display: none;
+}
+.acesso-senha button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  padding-inline: 10px 0;
+  color: var(--texto-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.acesso-forca {
+  display: block;
+  height: 2px;
+  margin-top: -2px;
+  position: relative;
+  transform: scaleX(var(--parte));
+  transform-origin: left;
+  transition:
+    transform 280ms var(--sai),
+    background-color 200ms ease;
+}
+.acesso-aviso {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--superficie-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.acesso-erro {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.acesso-botao {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 12px;
+  background: var(--tinta);
+  color: var(--tinta-texto);
+  font-size: 17px;
+  font-weight: 600;
+  transition:
+    transform 160ms var(--sai),
+    background-color 160ms ease,
+    opacity 160ms ease;
+}
+.acesso-botao:active {
+  transform: scale(0.98);
+}
+.acesso-botao:disabled {
+  opacity: 0.6;
+}
+.acesso-botao-claro {
+  border: 1px solid var(--borda-forte);
+  background: none;
+  color: var(--texto);
+}
+.acesso-ajuda summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--texto-2);
+  font-size: 15px;
+  cursor: pointer;
+  list-style: none;
+}
+.acesso-ajuda summary::-webkit-details-marker {
+  display: none;
+}
+.acesso-ajuda p {
+  color: var(--texto-2);
+  font-size: 15px;
+}
+.acesso-pe {
+  margin-top: 22px;
+  color: var(--texto-2);
+  font-size: 14px;
+}
+.acesso-pe a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .acesso-botao:not(.acesso-botao-claro):hover:enabled {
+    background: var(--tinta-hover);
+  }
+  .acesso-abas button:hover,
+  .acesso-ajuda summary:hover {
+    color: var(--texto);
+  }
+}
+
+@media (max-width: 860px) {
+  .acesso {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .acesso-capa {
+    gap: 22px;
+    padding: 16px 20px 20px;
+  }
+  .acesso-titulos {
+    font-size: clamp(2.25rem, 10.5vw, 4rem);
+  }
+  .acesso-folha {
+    display: none;
+  }
+  .acesso-lado {
+    align-items: start;
+    padding-block: 18px 32px;
+  }
+  .acesso-abas {
+    margin-bottom: 14px;
+  }
+  .acesso-abas button {
+    font-size: 24px;
+  }
+  .acesso-form {
+    gap: 12px;
+  }
+  .acesso-campo input {
+    height: 42px;
+  }
+  .acesso-aviso {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 860px) and (max-height: 720px) {
+  .acesso[data-modo="criar"] .acesso-titulos {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acesso-folha li::before {
+    animation: none;
+  }
+  .acesso-forca {
+    transition: none;
+  }
+}
+@keyframes acesso-risca {
+  from {
+    transform: scaleX(0);
+  }
+}

@@ -1,0 +1,878 @@
+/* Página inicial: um extrato vivo. Tinta sobre papel, linhas de livro-caixa e o cobalto da marca numa cena só.
+   Movimento: cada cena tem um protagonista e ele explica algo (o papel anda, a linha entra no total, o mês se desenha).
+   Só transform, opacity e clip-path; o que responde à pessoa usa transição, para poder ser interrompido. */
+
+.inicio {
+  --sai: cubic-bezier(0.23, 1, 0.32, 1);
+  --move: cubic-bezier(0.77, 0, 0.175, 1);
+  --margem: clamp(20px, 4vw, 56px);
+  --respiro: clamp(96px, 15vw, 208px);
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-x: clip;
+}
+.ini-largura {
+  width: min(100% - 2 * var(--margem), 1360px);
+  margin-inline: auto;
+}
+.inicio h1,
+.inicio h2 {
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.inicio h2 {
+  font-size: clamp(2.25rem, 5.4vw, 4.75rem);
+  line-height: 0.98;
+}
+
+/* ---------- topo e botões ---------- */
+.ini-topo,
+.ini-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 20px;
+}
+.ini-topo nav,
+.ini-rodape nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ini-topo nav > a:not(.ini-botao),
+.ini-rodape nav > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.ini-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 10px;
+  background: var(--tinta);
+  color: var(--tinta-texto);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--sai),
+    background-color 160ms ease;
+}
+.ini-botao:active {
+  transform: scale(0.97);
+}
+.ini-botao-grande {
+  min-height: 60px;
+  padding-inline: 30px;
+  border-radius: 14px;
+  font-size: 18px;
+}
+
+/* ---------- número que rola ---------- */
+.numero {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.numero-visor {
+  user-select: none;
+  display: inline-flex;
+  line-height: 1.15;
+}
+.numero-casa {
+  display: inline-block;
+  height: 1.15em;
+  /* Corta só em cima e embaixo: o espaço entre letras é negativo e o algarismo passa da própria casa. */
+  overflow-x: visible;
+  overflow-y: clip;
+}
+.numero-fita {
+  display: block;
+  transition: transform 620ms var(--sai);
+}
+.numero-fita > span {
+  display: block;
+  height: 1.15em;
+}
+
+/* ---------- abertura ---------- */
+.ini-abertura {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0 clamp(24px, 3.4vw, 56px);
+  padding-top: clamp(24px, 3.4vw, 48px);
+}
+.ini-abertura > .livro {
+  grid-column: 1 / -1;
+}
+.ini-abertura h1 {
+  font-size: clamp(3.25rem, min(12.3vw, 18.5vh), 11.75rem);
+  line-height: 0.88;
+  letter-spacing: -0.055em;
+  margin-left: -0.045em;
+  /* Só desliza: visível desde o primeiro quadro. */
+  animation: ini-desliza 800ms var(--sai) both;
+}
+.ini-abertura > p {
+  max-width: 30ch;
+  padding-bottom: 0.9em;
+  color: var(--texto-2);
+  font-size: clamp(1.0625rem, 1.4vw, 1.3rem);
+  line-height: 1.4;
+  text-wrap: pretty;
+  animation: ini-chega 600ms var(--sai) 90ms both;
+}
+.livro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: clamp(28px, 3.4vw, 56px);
+}
+.livro > * {
+  grid-column: 1 / -1;
+}
+.livro-campo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 10px;
+}
+/* A linha onde se escreve. No foco, o cobalto passa por cima dela, da esquerda para a direita. */
+.livro-campo::before,
+.livro-campo::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--texto);
+  transform-origin: left;
+  animation: ini-risca 900ms var(--sai) 160ms both;
+}
+.livro-campo::after {
+  background: var(--marca);
+  transform: scaleX(0);
+  animation: none;
+  transition: transform 420ms var(--sai);
+}
+.livro-campo:focus-within::after {
+  transform: none;
+}
+.livro-campo input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: clamp(1.625rem, 4.2vw, 3.5rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1.3;
+  caret-color: var(--marca);
+  outline: none;
+}
+.livro-campo input::placeholder {
+  color: var(--texto-3);
+  opacity: 0.55;
+}
+.livro > .livro-dica {
+  grid-column: 1;
+  align-self: center;
+  padding-block: 18px;
+  color: var(--texto-2);
+  font-size: 15px;
+}
+.livro-dica[role="alert"] {
+  color: var(--perigo);
+}
+.livro-dica button {
+  padding-block: 4px;
+  color: var(--texto);
+  text-decoration: underline;
+  text-decoration-color: var(--borda-forte);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 160ms ease;
+}
+.livro > .livro-saldo {
+  grid-column: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  align-self: center;
+  font-size: clamp(1.5rem, 2.7vw, 2.4rem);
+}
+.livro-saldo > span:first-child {
+  color: var(--texto-2);
+  font-size: 15px;
+}
+
+.livro-linha {
+  --alta: 54px;
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1.5fr) minmax(0, 1fr) 10rem 11rem;
+  align-items: center;
+  height: var(--alta);
+  border-top: 1px solid var(--borda-forte);
+  font-size: 16px;
+}
+.livro-linha > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.livro-linha > :nth-child(1),
+.livro-linha > :nth-child(3),
+.livro-linha > :nth-child(5) {
+  color: var(--texto-2);
+}
+.livro-linha > :nth-child(2) {
+  font-weight: 550;
+}
+.livro-linha > :nth-child(n + 4) {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  text-align: right;
+}
+/* O que está sendo escrito já aparece na linha, em cobalto. Ao lançar, vira tinta. */
+.livro-previa {
+  position: relative;
+  z-index: 1;
+  background: var(--fundo);
+}
+.livro-previa > span:nth-child(n) {
+  color: var(--marca);
+}
+.livro-previa[data-vazia] > span:nth-child(n) {
+  color: var(--texto-3);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.livro-janela {
+  height: calc(5 * 54px);
+  overflow: hidden;
+}
+.livro-linha[data-nova] > span {
+  animation: ini-tinta 1400ms ease both;
+}
+
+/* ---------- cena 1: do extrato ao resumo ---------- */
+.cena-extrato {
+  --l: 46px;
+  --alto: calc(10 * var(--l));
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(32px, 7vw, 120px);
+  margin-top: var(--respiro);
+}
+.extrato-passos {
+  grid-column: 1;
+  grid-row: 1;
+}
+.extrato-passos > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 82vh;
+  color: var(--texto-3);
+  transition: color 320ms ease;
+}
+.extrato-passos > div[data-ativo] {
+  color: var(--texto);
+}
+.extrato-passos p {
+  max-width: 36ch;
+  margin-top: 20px;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.45;
+}
+.extrato-passos > div[data-ativo] p {
+  color: var(--texto-2);
+}
+.extrato-folha {
+  position: sticky;
+  top: calc(50vh - (var(--alto) + 60px) / 2);
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.extrato-area {
+  position: relative;
+  height: var(--alto);
+}
+.extrato-linha,
+.extrato-grupo {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  align-items: center;
+}
+.extrato-linha {
+  height: var(--l);
+  grid-template-columns: minmax(0, 1fr) auto 7.5rem;
+  gap: 16px;
+  border-top: 1px solid var(--borda-forte);
+  transform: translateY(calc(var(--i) * var(--l)));
+  transition:
+    transform 640ms var(--move),
+    opacity 260ms ease 0ms;
+}
+.extrato-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extrato-valor {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.extrato-cat,
+.extrato-grupo > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-sans);
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+.extrato-folha i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.extrato-cat {
+  opacity: 0;
+  transform: translateX(14px);
+  transition:
+    transform 300ms var(--sai),
+    opacity 200ms ease;
+}
+.extrato-folha:not([data-passo-atual="0"]) .extrato-cat {
+  opacity: 1;
+  transform: none;
+  transition-duration: 460ms, 300ms;
+  /* As de cima primeiro, com intervalos que encurtam: lê como uma onda. */
+  transition-delay: calc(var(--i) * 46ms - var(--i) * var(--i) * 1.6ms);
+}
+.extrato-grupo {
+  --passo: calc(var(--alto) / 6);
+  height: var(--passo);
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  row-gap: 12px;
+  font-size: 19px;
+  opacity: 0;
+  transform: translateY(calc(var(--g) * var(--passo)));
+  transition: opacity 160ms ease;
+}
+.extrato-grupo b {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: var(--texto);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms var(--sai);
+}
+/* Cada linha viaja até o grupo dela e some ali; o total aparece quando elas estão chegando. */
+.extrato-folha[data-passo-atual="2"] .extrato-linha {
+  opacity: 0;
+  transform: translateY(calc((var(--g) + 0.22) * var(--alto) / 6));
+  transition-delay: 0ms, 220ms;
+}
+.extrato-folha[data-passo-atual="2"] .extrato-grupo {
+  opacity: 1;
+  transition: opacity 320ms ease 360ms;
+}
+.extrato-folha[data-passo-atual="2"] .extrato-grupo b {
+  transform: scaleX(var(--parte));
+  transition: transform 720ms var(--sai) calc(460ms + var(--g) * 40ms);
+}
+.extrato-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 18px;
+  border-top: 2px solid var(--texto);
+  font-size: 19px;
+  font-weight: 600;
+}
+.extrato-total > :first-child {
+  font-family: var(--font-sans);
+}
+
+/* ---------- cena 2: o mês ---------- */
+.cena-mes {
+  margin-top: var(--respiro);
+}
+.mes-topo {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: end;
+  gap: 40px;
+}
+.mes-topo h2 {
+  max-width: 20ch;
+}
+.mes-topo > div > h2 + p {
+  max-width: 44ch;
+  margin-top: 22px;
+  color: var(--texto-2);
+}
+.mes-leitura {
+  text-align: right;
+  font-size: clamp(2.25rem, 5vw, 4.5rem);
+}
+.mes-leitura > p {
+  color: var(--texto-2);
+  font-size: 16px;
+}
+.mes-grafico {
+  position: relative;
+  height: clamp(220px, 38vh, 400px);
+  margin-top: 48px;
+  overflow-x: clip;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+.mes-grafico svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mes-grafico path {
+  fill: none;
+  stroke: var(--texto);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.mes-grafico .mes-previsto {
+  stroke: var(--marca);
+  stroke-dasharray: 3 8;
+  stroke-linecap: round;
+}
+/* O que já aconteceu se desenha primeiro; a previsão continua dali. */
+.mes-real {
+  clip-path: inset(-10% 100% -10% 0);
+  transition: clip-path 900ms var(--move);
+}
+.mes-previsto {
+  clip-path: inset(-10% 100% -10% 0);
+  transition: clip-path 900ms var(--sai) 780ms;
+}
+.mes-grafico[data-visto] path {
+  clip-path: inset(-10% 0 -10% 0);
+}
+.mes-zero {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--borda-forte);
+}
+.mes-cursor,
+.mes-ponto {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 140ms var(--sai),
+    opacity 300ms ease 1300ms;
+}
+.mes-grafico[data-visto] :is(.mes-cursor, .mes-ponto) {
+  opacity: 1;
+}
+.mes-cursor::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 1px;
+  background: var(--texto-3);
+}
+.mes-ponto::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid var(--fundo);
+  background: var(--marca);
+}
+.mes-grafico input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.mes-grafico:has(input:focus-visible) {
+  outline: 2px solid var(--marca);
+  outline-offset: -2px;
+}
+.mes-contas {
+  position: relative;
+  height: 54px;
+  color: var(--texto-3);
+  font-size: 14px;
+}
+.mes-contas li {
+  position: absolute;
+  top: 12px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+.mes-contas li[data-perto] {
+  color: var(--texto);
+}
+
+/* ---------- cena 3: o negócio, em cobalto ---------- */
+.cena-negocio {
+  margin-top: var(--respiro);
+  padding-block: clamp(80px, 10vw, 150px);
+  background: var(--marca);
+  color: var(--marca-texto);
+}
+.cena-negocio h2 {
+  max-width: 18ch;
+}
+.cena-negocio dl {
+  margin-top: clamp(48px, 7vw, 104px);
+}
+.cena-negocio dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: baseline;
+  gap: 8px 40px;
+  padding-block: clamp(16px, 1.9vw, 28px);
+  border-top: 1px solid color-mix(in srgb, var(--marca-texto) 32%, transparent);
+}
+.cena-negocio dt {
+  font-size: clamp(1.75rem, 3.7vw, 3.25rem);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+/* A folha azul abre até as bordas conforme entra. Sem suporte, ela só já está aberta. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cena-negocio {
+      animation: ini-abre linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+  }
+}
+
+/* ---------- dados, perguntas, fecho ---------- */
+.cena-dados,
+.cena-perguntas {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 40px clamp(32px, 6vw, 96px);
+  margin-top: var(--respiro);
+}
+.cena-dados h2,
+.cena-perguntas h2 {
+  font-size: clamp(2rem, 3.9vw, 3.4rem);
+  line-height: 1.02;
+}
+.cena-dados dl > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 4px 24px;
+  padding-block: 20px;
+  border-top: 1px solid var(--borda-forte);
+}
+.cena-dados dt {
+  font-weight: 600;
+}
+.cena-dados dd,
+.cena-perguntas details p {
+  max-width: 58ch;
+  color: var(--texto-2);
+  text-wrap: pretty;
+}
+.cena-perguntas {
+  margin-top: clamp(80px, 10vw, 140px);
+}
+.cena-perguntas details {
+  border-top: 1px solid var(--borda-forte);
+  interpolate-size: allow-keywords;
+}
+.cena-perguntas summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 68px;
+  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  list-style: none;
+}
+.cena-perguntas summary::-webkit-details-marker {
+  display: none;
+}
+.cena-perguntas summary::after {
+  content: "+";
+  flex-shrink: 0;
+  color: var(--texto-2);
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 400;
+  transition: transform 200ms var(--sai);
+}
+.cena-perguntas details[open] summary::after {
+  transform: rotate(45deg);
+}
+.cena-perguntas details p {
+  padding-bottom: 26px;
+}
+
+.cena-fecho {
+  margin-top: var(--respiro);
+  overflow: hidden;
+}
+.fecho-conta {
+  color: var(--texto-2);
+}
+.fecho-numero {
+  display: block;
+  margin-left: -0.04em;
+  font-size: clamp(3rem, 15.2vw, 15.5rem);
+  letter-spacing: -0.085em;
+}
+.fecho-numero .numero-visor {
+  line-height: 1.05;
+}
+.fecho-numero .numero-casa,
+.fecho-numero .numero-fita > span {
+  height: 1.05em;
+}
+.fecho-convite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px 40px;
+  margin-top: clamp(28px, 4vw, 56px);
+  padding-top: clamp(28px, 4vw, 56px);
+  border-top: 2px solid var(--texto);
+}
+.ini-rodape {
+  margin-top: clamp(72px, 9vw, 128px);
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ini-botao:hover {
+    background: var(--tinta-hover);
+  }
+  .livro-dica button:hover {
+    text-decoration-color: var(--marca);
+  }
+  .ini-topo nav > a:not(.ini-botao):hover,
+  .ini-rodape nav > a:hover {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+}
+
+/* ---------- celular e tablet ---------- */
+@media (max-width: 900px) {
+  .ini-abertura {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ini-abertura h1 {
+    font-size: clamp(3.25rem, 15.4vw, 8rem);
+  }
+  .ini-abertura > p {
+    max-width: 36ch;
+    margin-top: 20px;
+    padding-bottom: 0;
+  }
+  .livro > .livro-dica,
+  .livro > .livro-saldo {
+    grid-column: 1 / -1;
+  }
+  .livro > .livro-saldo {
+    justify-content: space-between;
+    padding-bottom: 14px;
+    font-size: 1.875rem;
+  }
+  .livro-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 16px;
+  }
+  .livro-linha > :nth-child(1) {
+    grid-area: 2 / 2;
+    text-align: right;
+    font-size: 13px;
+  }
+  .livro-linha > :nth-child(2) {
+    grid-area: 1 / 1;
+  }
+  .livro-linha > :nth-child(3) {
+    grid-area: 2 / 1;
+    font-size: 13px;
+  }
+  .livro-linha > :nth-child(4) {
+    grid-area: 1 / 2;
+  }
+  .livro-linha > :nth-child(5) {
+    display: none;
+  }
+  .livro-linha {
+    --alta: 60px;
+    line-height: 1.35;
+  }
+  .livro-janela {
+    height: calc(4 * 60px);
+  }
+
+  .cena-extrato {
+    --l: clamp(27px, 4.6svh, 40px);
+    display: block;
+  }
+  .extrato-folha {
+    top: 0;
+    z-index: 1;
+    margin-inline: calc(-1 * var(--margem));
+    padding: 16px var(--margem) 14px;
+    background: var(--fundo);
+    border-bottom: 1px solid var(--borda);
+    font-size: 13px;
+  }
+  .extrato-linha {
+    grid-template-columns: minmax(0, 1fr) auto 5.4rem;
+    gap: 10px;
+  }
+  .extrato-cat {
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .extrato-grupo {
+    row-gap: 7px;
+    font-size: 15px;
+  }
+  .extrato-grupo b {
+    height: 4px;
+  }
+  .extrato-total {
+    padding-top: 10px;
+    font-size: 16px;
+  }
+  .extrato-passos > div {
+    min-height: 62svh;
+    justify-content: flex-start;
+    padding-top: 28px;
+  }
+  .mes-topo,
+  .cena-dados,
+  .cena-perguntas,
+  .cena-negocio dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mes-leitura {
+    text-align: left;
+    font-size: clamp(2.5rem, 12vw, 4rem);
+  }
+  .mes-grafico {
+    margin-top: 24px;
+  }
+  .mes-contas span {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .cena-dados dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fecho-convite .ini-botao {
+    width: 100%;
+  }
+}
+
+/* ---------- movimento reduzido: nada anda; o que muda só esmaece ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ini-abertura h1,
+  .ini-abertura > p {
+    animation: none;
+  }
+  .livro-campo::before {
+    animation: none;
+  }
+  .numero-fita,
+  .livro-campo::after,
+  .extrato-grupo b,
+  .mes-real,
+  .mes-previsto,
+  .mes-cursor,
+  .mes-ponto,
+  .cena-perguntas summary::after {
+    transition: none !important;
+  }
+  .extrato-linha {
+    transition: opacity 200ms ease !important;
+  }
+  .extrato-folha[data-passo-atual="2"] .extrato-linha {
+    transform: translateY(calc(var(--i) * var(--l)));
+  }
+  .extrato-cat {
+    transform: none;
+    transition: opacity 200ms ease !important;
+  }
+}
+
+@keyframes ini-desliza {
+  from {
+    transform: translateY(22px);
+  }
+}
+@keyframes ini-chega {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes ini-risca {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ini-tinta {
+  0%,
+  35% {
+    color: var(--marca);
+  }
+}
+@keyframes ini-abre {
+  from {
+    clip-path: inset(0 var(--margem) round 28px);
+  }
+  to {
+    clip-path: inset(0 0 round 0);
+  }
+}
