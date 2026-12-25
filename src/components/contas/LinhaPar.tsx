@@ -28,7 +28,7 @@ export function LinhaPar({
 }) {
   const { podeEditar, abrirEdicao } = useApp();
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-5">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
       <div className="min-w-0 flex-1 basis-64">
         <p className="flex items-baseline justify-between gap-3 text-[14px]">
           <span className="min-w-0 truncate" title={i.descricao}>

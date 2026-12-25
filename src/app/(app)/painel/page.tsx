@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { EsqueletoPagina } from "@/components/Esqueleto";
 import { Filtros } from "@/components/gerencial/Filtros";
 import { GraficoFluxo } from "@/components/graficos/GraficoFluxo";
 import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
-import { exigirUsuario } from "@/lib/dados";
+import { exigirComDados, modoDoCartao } from "@/lib/dados";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { agrupar, type Contas, type Folego, type LinhaGrupo, type Par } from "@/lib/financas/gerencial";
@@ -113,14 +114,20 @@ function Despesas({ titulo, grupos, href }: { titulo: string; grupos: LinhaGrupo
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["searchParams"] }) {
-  const { supabase, perfil, empresa } = await exigirUsuario();
+  const sp = await searchParams;
+  await io(); // o relógio só vale depois daqui: a partir deste ponto roda a cada visita
   const hoje = hojeISO();
-  const lido = lerFiltroGerencial(await searchParams, hoje);
+  const lido = lerFiltroGerencial(sp, hoje);
   const semSaldo = !!(lido.recorte.categoria || lido.recorte.centro || lido.recorte.empreendimento);
-  const [d, folego] = await Promise.all([
-    carregarGerencial(supabase, lido.filtro, perfil.modo_cartao, hoje),
-    semSaldo ? null : carregarFolego(supabase, lido.recorte, perfil.modo_cartao, hoje),
-  ]);
+  const {
+    empresa,
+    dados: [d, folego],
+  } = await exigirComDados((u) =>
+    Promise.all([
+      carregarGerencial(u.supabase, lido.filtro, modoDoCartao(), hoje),
+      semSaldo ? null : carregarFolego(u.supabase, lido.recorte, modoDoCartao(), hoje),
+    ]),
+  );
   const { resumo: r, vencidasAntes: antes } = d;
   const relatorio = (rel: string) => {
     const q = new URLSearchParams(lido.params);

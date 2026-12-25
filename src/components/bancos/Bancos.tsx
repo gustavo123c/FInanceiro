@@ -107,8 +107,8 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
     });
 
   return (
-    <section aria-label={c.instituicao} className="card overflow-hidden p-0">
-      <div className="border-borda flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 md:px-5">
+    <section aria-label={c.instituicao} className="solta">
+      <div className="border-borda flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-3">
         <div className="min-w-0 flex-1 basis-48">
           <h2 className="text-[15px] font-semibold">{c.instituicao}</h2>
           <p className="text-texto-3 text-[12.5px]">{c.ultima ? `Última sincronização: ${c.ultima}` : "Ainda não sincronizada"}</p>
@@ -130,13 +130,13 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
         )}
       </div>
       {c.erro && (
-        <p role="alert" className="text-perigo px-4 pt-3 text-[13.5px] md:px-5">
+        <p role="alert" className="text-perigo pt-3 text-[13.5px]">
           {c.erro}
         </p>
       )}
       <ul className="divide-borda divide-y">
         {c.contas.map((x) => (
-          <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-5">
+          <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
             <span className="min-w-0 flex-1 basis-52">
               <span className="block text-[14px] font-medium">
                 {x.nome} <span className="text-texto-3 font-normal">final {x.final}</span>

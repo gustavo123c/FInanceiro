@@ -80,7 +80,7 @@ async function Conteudo() {
       </div>
       {simulado && <AvisoSimulado />}
       {vistas.length === 0 ? (
-        <div className="card vazio">
+        <div className="solta vazio">
           <span className="vazio-icone">
             <Landmark className="size-5" aria-hidden />
           </span>
@@ -90,8 +90,8 @@ async function Conteudo() {
       ) : (
         vistas.map((c) => <Conexao key={c.id} c={c} livres={livres} />)
       )}
-      <section aria-label="Histórico" className="card overflow-hidden p-0">
-        <h2 className="titulo-secao border-borda border-b px-4 py-3 md:px-5">Histórico de importações e sincronizações</h2>
+      <section aria-label="Histórico" className="solta">
+        <h2 className="titulo-secao border-borda border-b py-3">Histórico de importações e sincronizações</h2>
         <HistoricoSincronizacoes lista={historico} comConta />
       </section>
     </div>

@@ -2,6 +2,7 @@
 import type { Agrupador, Papel, Prioridade, StatusLancamento } from "./tipos-app";
 import { formatarBRL } from "./financas/dinheiro";
 import { documentoOculto } from "./financas/documento";
+import { FORMAS_PAGAMENTO, type FormaPagamento } from "./financas/tipos";
 
 export const STATUS: Record<StatusLancamento, { rotulo: string; tom: "neutro" | "info" | "alerta" | "ok" | "apagado" }> = {
   pendente: { rotulo: "Pendente", tom: "alerta" },
@@ -40,6 +41,7 @@ const CAMPOS: Record<string, string> = {
   conta_id: "Conta",
   conta_destino_id: "Conta de destino",
   pessoa_id: "Pessoa",
+  forma_pagamento: "Forma de pagamento",
   observacao: "Nota",
   categoria: "Tipo de documento",
   transacao_id: "Lançamento",
@@ -98,6 +100,7 @@ function legivel(coluna: string, v: unknown): string | null {
   if (coluna === "status") return STATUS[v as StatusLancamento]?.rotulo ?? String(v);
   if (coluna === "prioridade") return PRIORIDADE[v as Prioridade]?.rotulo ?? String(v);
   if (coluna === "papel") return PAPEIS[v as Papel]?.rotulo ?? String(v);
+  if (coluna === "forma_pagamento") return FORMAS_PAGAMENTO[v as FormaPagamento] ?? String(v);
   if (coluna === "tipo") return TIPOS[String(v)] ?? String(v);
   if (coluna === "valor_centavos" || coluna === "saldo_inicial_centavos") return formatarBRL(Number(v));
   if (typeof v === "boolean") return v ? "Sim" : "Não";

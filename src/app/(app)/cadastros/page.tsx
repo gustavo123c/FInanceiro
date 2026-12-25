@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building, ChevronRight, Landmark, Shapes, Tags } from "lucide-react";
+import { Building, Landmark, Shapes, Tags } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoClientesFornecedores, SecaoTitulares, type PessoaCadastro, type TitularCadastro } from "@/components/Cadastros";
 import { exigirUsuario, lerPaginado } from "@/lib/dados";
@@ -38,12 +38,10 @@ async function Conteudo() {
         <h1 className="titulo-pagina">Cadastros</h1>
         <p className="text-texto-2 text-[13px]">Arquivar tira o cadastro das próximas escolhas, sem mexer no que já foi lançado.</p>
       </div>
-      <nav aria-label="Outros cadastros" className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+      <nav aria-label="Outros cadastros" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {OUTROS.map(({ href, rotulo, Icone }) => (
-          <Link key={href} href={href} className="card toque flex min-h-14 items-center gap-2.5 p-3 text-[13.5px] font-medium">
-            <Icone className="text-texto-2 size-4 shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1">{rotulo}</span>
-            <ChevronRight className="text-texto-3 size-4 shrink-0 max-sm:hidden" aria-hidden />
+          <Link key={href} href={href} className="chip shrink-0">
+            <Icone className="text-texto-2 size-4 shrink-0" aria-hidden /> {rotulo}
           </Link>
         ))}
       </nav>

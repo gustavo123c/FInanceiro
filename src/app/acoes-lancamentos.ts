@@ -79,6 +79,7 @@ export async function montarLinha(supabase: Cliente, t: DadosLancamento) {
       ...(t.centroCustoId !== undefined && { centro_custo_id: t.centroCustoId }),
       ...(t.empreendimentoId !== undefined && { empreendimento_id: t.empreendimentoId }),
       ...(t.conferido !== undefined && { conferido: t.conferido }),
+      ...(t.formaPagamento !== undefined && { forma_pagamento: t.tipo === "transferencia" ? null : t.formaPagamento }),
     },
     descricao,
   };
@@ -231,7 +232,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
   const { data: antes } = await supabase
     .from("transacoes")
     .select(
-      "tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id, conferido, pessoa:pessoas(nome)",
+      "tipo, valor_centavos, data, descricao, categoria_id, conta_id, conta_destino_id, observacao, eh_pagamento_fatura, status, prioridade, responsavel_id, vencimento, centro_custo_id, empreendimento_id, conferido, forma_pagamento, pessoa:pessoas(nome)",
     )
     .eq("id", uuid.parse(id))
     .single<{
@@ -251,6 +252,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
       centro_custo_id: string | null;
       empreendimento_id: string | null;
       conferido: boolean;
+      forma_pagamento: DadosLancamento["formaPagamento"];
       pessoa: { nome: string } | null;
     }>();
   if (!antes) return { ok: false, erro: "Lançamento não encontrado." };
@@ -280,6 +282,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
         centroCustoId: antes.centro_custo_id,
         empreendimentoId: antes.empreendimento_id,
         conferido: antes.conferido,
+        formaPagamento: antes.forma_pagamento,
       },
     };
   } catch (e) {

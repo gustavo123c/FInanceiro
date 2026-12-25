@@ -44,6 +44,21 @@ export const exigirUsuario = cache(async () => {
   return { ...u, perfil: perfil as Perfil, empresa, papel: papel as Papel };
 });
 
+/**
+ * Perfil e dados da tela na mesma ida ao banco. Quem decide o que a pessoa vê é o RLS, não o perfil:
+ * esperar um para pedir o outro só somava o tempo dos dois.
+ */
+export async function exigirComDados<T>(buscar: (u: NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>) => Promise<T>) {
+  const u = await usuarioAtual();
+  if (!u) redirect("/entrar");
+  const dados = buscar(u);
+  dados.catch(() => {}); // sessão recusada: o login vem antes do erro dos dados
+  const sessao = await exigirUsuario();
+  return { ...sessao, dados: await dados };
+}
+
+export const modoDoCartao = async () => (await exigirUsuario()).perfil.modo_cartao;
+
 export type Cliente = Awaited<ReturnType<typeof exigirUsuario>>["supabase"];
 
 /** Lê tudo em páginas de 1000 (o máximo que o PostgREST devolve por vez). */

@@ -69,7 +69,7 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
 
   if (!contas.length)
     return (
-      <div className="card vazio">
+      <div className="solta vazio">
         <span className="vazio-icone">
           <CalendarClock className="size-5" aria-hidden />
         </span>
@@ -78,8 +78,8 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
     );
 
   return (
-    <section aria-label="Contas" className="card overflow-hidden p-0">
-      <div className="border-borda flex items-center justify-between gap-3 border-b px-4 py-2.5 md:px-5">
+    <section aria-label="Contas" className="solta">
+      <div className="border-borda flex items-center justify-between gap-3 border-b py-2.5">
         <p className="text-texto-2 text-[13px]">
           {contas.length} {contas.length === 1 ? "conta" : "contas"} ·{" "}
           <span className="valor">{formatarBRL(contas.reduce((s, t) => s + t.valorCentavos, 0))}</span>
@@ -97,15 +97,15 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
           const situacao = situacaoDe(t, hoje);
           const ref = t.vencimento ?? dataReferencia(t);
           return (
-            <li key={t.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-5 ${destacado === t.id ? "bg-marca-suave" : ""}`}>
-              <button type="button" className="min-w-0 flex-1 basis-56 py-1 text-left" onClick={() => abrirEdicao(t)}>
+            <li key={t.id} className={`flex items-center gap-x-4 py-3 ${destacado === t.id ? "bg-marca-suave" : ""}`}>
+              <button type="button" className="min-w-0 flex-1 py-1 text-left" onClick={() => abrirEdicao(t)}>
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-[14.5px] font-medium hover:underline">{t.descricao}</span>
+                  <span className="truncate text-[15px] font-medium hover:underline">{t.descricao}</span>
                   <SeloSituacao situacao={situacao} tipo={t.tipo} />
                 </span>
-                <span className="text-texto-3 block text-[12.5px]">
+                <span className="text-texto-3 mt-0.5 block text-[13px]">
                   {[
-                    ref ? `Vence em ${formatarData(ref)}` : "Sem data",
+                    ref ? `${ref < hoje ? "Venceu" : "Vence"} em ${formatarData(ref)}` : "Sem data",
                     situacao === "paga" && t.data ? `${verbo} em ${formatarData(t.data)}` : null,
                     t.pessoa,
                     t.categoria,
@@ -116,46 +116,48 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
                     .join(" · ")}
                 </span>
               </button>
-              <span className="valor text-[15px] font-medium">{formatarBRL(t.valorCentavos)}</span>
-              {podeEditar && (
-                <span className="ml-auto flex items-center gap-1">
-                  {(situacao === "aberta" || situacao === "vencida") && (
-                    <>
+              <span className="flex shrink-0 flex-col items-end gap-x-4 gap-y-1.5 md:flex-row md:items-center">
+                <span className="valor text-[15px] font-medium">{formatarBRL(t.valorCentavos)}</span>
+                {podeEditar && (
+                  <span className="flex items-center gap-1">
+                    {(situacao === "aberta" || situacao === "vencida") && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secundario btn-sm"
+                          aria-label={`Marcar ${t.descricao} como ${verbo}`}
+                          onClick={() => {
+                            setData(hoje);
+                            setPagando(t);
+                          }}
+                        >
+                          <Check className="size-4" aria-hidden /> {tipo === "saida" ? "Paguei" : "Recebi"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-fantasma btn-icone size-11 md:size-8"
+                          aria-label={`Cancelar ${t.descricao}`}
+                          data-dica="Cancelar"
+                          onClick={() => void cancelar([t.id])}
+                        >
+                          <Ban className="size-4" />
+                        </button>
+                      </>
+                    )}
+                    {situacao === "cancelada" && (
                       <button
                         type="button"
                         className="btn btn-secundario btn-sm"
-                        aria-label={`Marcar ${t.descricao} como ${verbo}`}
-                        onClick={() => {
-                          setData(hoje);
-                          setPagando(t);
-                        }}
+                        disabled={pendente}
+                        aria-label={`Reabrir ${t.descricao}`}
+                        onClick={() => reabrir(t)}
                       >
-                        <Check className="size-4" aria-hidden /> {tipo === "saida" ? "Paguei" : "Recebi"}
+                        <RotateCcw className="size-4" aria-hidden /> Reabrir
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-fantasma btn-icone size-11 md:size-8"
-                        aria-label={`Cancelar ${t.descricao}`}
-                        data-dica="Cancelar"
-                        onClick={() => void cancelar([t.id])}
-                      >
-                        <Ban className="size-4" />
-                      </button>
-                    </>
-                  )}
-                  {situacao === "cancelada" && (
-                    <button
-                      type="button"
-                      className="btn btn-secundario btn-sm"
-                      disabled={pendente}
-                      aria-label={`Reabrir ${t.descricao}`}
-                      onClick={() => reabrir(t)}
-                    >
-                      <RotateCcw className="size-4" aria-hidden /> Reabrir
-                    </button>
-                  )}
-                </span>
-              )}
+                    )}
+                  </span>
+                )}
+              </span>
             </li>
           );
         })}

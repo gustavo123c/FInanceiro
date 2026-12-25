@@ -30,6 +30,7 @@ export const esquemaLancamento = z.object({
   centroCustoId: uuid.nullable().optional(),
   empreendimentoId: uuid.nullable().optional(),
   conferido: z.boolean().optional(),
+  formaPagamento: z.enum(["pix", "debito", "credito", "dinheiro", "boleto", "outro"]).nullable().optional(),
 });
 
 export type DadosLancamento = z.infer<typeof esquemaLancamento>;

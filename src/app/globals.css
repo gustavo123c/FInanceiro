@@ -233,6 +233,47 @@ body {
   .resumo-linhas > li + li {
     border-top: 1px solid var(--borda-forte);
   }
+  /* Lista solta: pendurada numa linha forte, sem caixa em volta */
+  .solta {
+    border-top: 1.5px solid var(--texto);
+  }
+  .medidor-envio {
+    display: block;
+    width: 100%;
+    height: 6px;
+    appearance: none;
+    border: 0;
+    border-radius: 3px;
+    background: var(--superficie-3);
+    overflow: hidden;
+  }
+  .medidor-envio::-webkit-progress-bar {
+    background: var(--superficie-3);
+  }
+  .medidor-envio::-webkit-progress-value {
+    background: var(--marca);
+    transition: width 200ms ease-out;
+  }
+  .medidor-envio::-moz-progress-bar {
+    background: var(--marca);
+  }
+  /* Bloco que abre e fecha: a mesma ideia, com a linha fina */
+  .dobra {
+    border-top: 1px solid var(--borda-forte);
+  }
+  /* Linha que responde ao toque: o fundo passa um pouco do texto, que continua alinhado com o resto da página */
+  .linha-toque {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    padding-inline: 12px;
+    border-radius: 10px;
+    transition: background-color 150ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .linha-toque:hover {
+      background: var(--superficie-2);
+    }
+  }
   .linha-resumo {
     display: flex;
     align-items: center;

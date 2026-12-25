@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { DadosApp, Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
-import type { TipoMovimento } from "@/lib/financas/tipos";
+import { FORMAS_PAGAMENTO, type FormaPagamento, type TipoMovimento } from "@/lib/financas/tipos";
 import type { DadosLancamento } from "@/lib/acoes-comum";
 import { somarDias } from "@/lib/financas/datas";
 import { CATEGORIA_CARTAO } from "@/lib/financas/categorias";
@@ -27,6 +27,7 @@ export interface EstadoLancamento {
   centroCustoId: string | null;
   empreendimentoId: string | null;
   conferido: boolean;
+  formaPagamento: FormaPagamento | null;
 }
 
 export const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
@@ -55,6 +56,7 @@ export function estadoVazio(dados: DadosApp, tipo: TipoMovimento, hoje: string):
     centroCustoId: null,
     empreendimentoId: null,
     conferido: false,
+    formaPagamento: null,
   };
 }
 
@@ -77,6 +79,7 @@ export function estadoDe(t: TransacaoVista): EstadoLancamento {
     centroCustoId: t.centroCustoId,
     empreendimentoId: t.empreendimentoId,
     conferido: t.conferido,
+    formaPagamento: t.formaPagamento ?? null,
   };
 }
 
@@ -100,6 +103,7 @@ export function paraEnvio(e: EstadoLancamento, dados: DadosApp): DadosLancamento
     centroCustoId: e.centroCustoId,
     empreendimentoId: e.empreendimentoId,
     conferido: e.conferido,
+    formaPagamento: e.tipo === "transferencia" ? null : e.formaPagamento,
   };
 }
 
@@ -113,6 +117,17 @@ const semPrefixo = (c: number) => {
 /** Trocar o tipo solta a categoria: a sugerida para um gasto não serve para uma entrada. */
 export const aoTrocarTipo = (antes: TipoMovimento, tipo: TipoMovimento): Partial<EstadoLancamento> =>
   antes === tipo ? {} : { tipo, categoriaId: null, categoriaManual: false };
+
+/** Compra no cartão é crédito: escolher a conta do cartão já marca a forma, e sair dela desmarca. */
+export function aoTrocarConta(
+  e: Pick<EstadoLancamento, "contaId" | "formaPagamento">,
+  contaId: string | null,
+  contas: DadosApp["contas"],
+): Partial<EstadoLancamento> {
+  const ehCartao = (id: string | null) => contas.find((c) => c.id === id)?.tipo === "cartao";
+  if (ehCartao(contaId)) return { contaId, formaPagamento: e.formaPagamento ?? "credito" };
+  return { contaId, formaPagamento: ehCartao(e.contaId) && e.formaPagamento === "credito" ? null : e.formaPagamento };
+}
 
 export function AbasTipo({ tipo, onTipo }: { tipo: TipoMovimento; onTipo: (t: TipoMovimento) => void }) {
   return (
@@ -303,7 +318,12 @@ export function CamposLancamento({
           <label htmlFor={ids.conta} className="rotulo">
             {estado.tipo === "transferencia" ? "De" : "Conta"}
           </label>
-          <select id={ids.conta} value={estado.contaId ?? ""} onChange={(e) => mudar({ contaId: e.target.value || null })} className="campo mt-1">
+          <select
+            id={ids.conta}
+            value={estado.contaId ?? ""}
+            onChange={(e) => mudar(aoTrocarConta(estado, e.target.value || null, dados.contas))}
+            className="campo mt-1"
+          >
             {dados.contas.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome}
@@ -334,6 +354,24 @@ export function CamposLancamento({
           </div>
         )}
       </div>
+
+      {estado.tipo !== "transferencia" && (
+        <fieldset>
+          <legend className="rotulo">
+            Forma de pagamento <span className="text-texto-3 font-normal">(opcional)</span>
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(Object.entries(FORMAS_PAGAMENTO) as [FormaPagamento, string][]).map(([forma, rotulo]) => {
+              const sel = estado.formaPagamento === forma;
+              return (
+                <button key={forma} type="button" className="chip" aria-pressed={sel} onClick={() => mudar({ formaPagamento: sel ? null : forma })}>
+                  {rotulo}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
 
       <div>
         <label htmlFor={ids.desc} className="rotulo">

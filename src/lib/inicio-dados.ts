@@ -1,6 +1,7 @@
+import { io } from "next/cache";
 import "server-only";
 import {
-  exigirUsuario,
+  exigirComDados,
   listarRecorrencias,
   rotuloDoRecorte,
   saldosDasContas,
@@ -26,26 +27,32 @@ const DIAS_HORIZONTE = 90;
 
 /** Tudo o que a Visão geral mostra, já calculado. */
 export async function carregarInicio(sp: Record<string, string | string[] | undefined>) {
-  const { supabase, perfil, id, empresa } = await exigirUsuario();
+  await io(); // o relógio só vale depois daqui: a partir deste ponto roda a cada visita
   const hoje = hojeISO();
   const mes = mesSelecionado(sp.mes, hoje);
   const ehMesAtual = mes === hoje.slice(0, 7);
   const recorte = lerRecorte(sp);
   const filtrado = recorteAtivo(recorte);
-  const modo = perfil.modo_cartao;
   const { inicio, fim } = limitesDoMes(mes);
 
-  const [comCanceladas, esperaTodas, recorrencias, total, abertosTodos, metasDb, catsDb, rotuloFiltro, contas] = await Promise.all([
-    transacoesDoPeriodo(supabase, `${deslocarMes(mes, -3)}-01`, fim),
-    transacoesSemData(supabase),
-    listarRecorrencias(supabase),
-    supabase.from("transacoes").select("id", { count: "exact", head: true }),
-    transacoesDaFila(supabase, "abertos", id),
-    supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
-    supabase.from("categorias").select("id, nome, cor"),
-    rotuloDoRecorte(supabase, recorte),
-    filtrado ? [] : saldosDasContas(supabase).catch(() => []), // sem o saldo das contas, o horizonte parte do saldo do mês
-  ]);
+  const {
+    empresa,
+    perfil,
+    dados: [comCanceladas, esperaTodas, recorrencias, total, abertosTodos, metasDb, catsDb, rotuloFiltro, contas],
+  } = await exigirComDados(({ supabase, id }) =>
+    Promise.all([
+      transacoesDoPeriodo(supabase, `${deslocarMes(mes, -3)}-01`, fim),
+      transacoesSemData(supabase),
+      listarRecorrencias(supabase),
+      supabase.from("transacoes").select("id", { count: "exact", head: true }),
+      transacoesDaFila(supabase, "abertos", id),
+      supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
+      supabase.from("categorias").select("id, nome, cor"),
+      rotuloDoRecorte(supabase, recorte),
+      filtrado ? [] : saldosDasContas(supabase).catch(() => []), // sem o saldo das contas, o horizonte parte do saldo do mês
+    ]),
+  );
+  const modo = perfil.modo_cartao;
   for (const x of [total, metasDb, catsDb]) semErro(x, "visão geral");
 
   const abertos = abertosTodos.filter((t) => noRecorte(t, recorte));

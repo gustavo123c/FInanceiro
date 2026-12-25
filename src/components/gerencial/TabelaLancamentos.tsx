@@ -21,18 +21,22 @@ export function TabelaLancamentos({ itens, hoje }: { itens: { t: TransacaoVista;
           <li key={t.id}>
             <button
               type="button"
-              className="hover:bg-superficie-2 flex w-full flex-wrap items-center gap-x-3 px-4 py-2.5 text-left md:px-5"
+              className="linha-toque grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-3 text-left md:grid-cols-[5.5rem_minmax(0,1fr)_auto_8.5rem] md:py-2.5"
               onClick={() => abrirEdicao(t)}
             >
-              <span className="valor text-texto-2 w-20 shrink-0 text-[12.5px]">{formatarData(dataReferencia(t))}</span>
-              <span className="min-w-0 flex-1 basis-40">
-                <span className="block truncate text-[14px] font-medium">{t.descricao}</span>
-                <span className="text-texto-3 block truncate text-[12.5px]">
+              <span className="valor text-texto-2 text-[12.5px] max-md:hidden">{formatarData(dataReferencia(t))}</span>
+              <span className="min-w-0 max-md:contents">
+                <span className="block truncate text-[15px] font-medium max-md:col-start-1 max-md:row-start-1 md:text-[14px]">{t.descricao}</span>
+                <span className="text-texto-3 block truncate text-[13px] max-md:col-start-1 max-md:row-start-2 md:text-[12.5px]">
+                  <span className="valor md:hidden">{formatarData(dataReferencia(t))} · </span>
                   {[tipo, t.pessoa, t.categoria, t.centroCusto, t.contaNome].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <SeloSituacao situacao={situacaoDe(t, hoje)} tipo={t.tipo} />
-              <span className="valor ml-auto text-[14px] font-medium">{formatarBRL(valor)}</span>
+              {/* No celular, só o que foge do comum: quase tudo aqui já foi pago. */}
+              <span className={`justify-self-end max-md:col-start-2 max-md:row-start-2 ${situacaoDe(t, hoje) === "paga" ? "max-md:hidden" : ""}`}>
+                <SeloSituacao situacao={situacaoDe(t, hoje)} tipo={t.tipo} />
+              </span>
+              <span className="valor text-right text-[15px] font-medium max-md:col-start-2 max-md:row-start-1 md:text-[14px]">{formatarBRL(valor)}</span>
             </button>
           </li>
         ))}

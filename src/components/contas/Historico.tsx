@@ -19,11 +19,11 @@ const SITUACOES = {
 
 /** Cada importação ou sincronização: quando começou e terminou, de onde veio e o que aconteceu com os itens. */
 export function HistoricoSincronizacoes({ lista, comConta }: { lista: Sincronizacao[]; comConta?: boolean }) {
-  if (!lista.length) return <p className="text-texto-2 px-4 py-4 text-[13.5px] md:px-5">Nenhuma importação ainda.</p>;
+  if (!lista.length) return <p className="text-texto-2 py-4 text-[13.5px]">Nenhuma importação ainda.</p>;
   return (
     <ul className="divide-borda divide-y">
       {lista.map((s) => (
-        <li key={s.id} className="space-y-1 px-4 py-3 text-[13.5px] md:px-5">
+        <li key={s.id} className="space-y-1 py-3 text-[13.5px]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium">{ORIGENS[s.origem] ?? s.origem}</span>
             {comConta && <span className="text-texto-2">{s.contaNome}</span>}

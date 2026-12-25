@@ -1,5 +1,13 @@
 export type TipoMovimento = "entrada" | "saida" | "investimento" | "transferencia";
 export type FormaPagamento = "pix" | "debito" | "credito" | "dinheiro" | "boleto" | "outro";
+export const FORMAS_PAGAMENTO: Record<FormaPagamento, string> = {
+  pix: "Pix",
+  credito: "Crédito",
+  debito: "Débito",
+  dinheiro: "Dinheiro",
+  boleto: "Boleto",
+  outro: "Outra",
+};
 export type ModoCartao = "por_compra" | "so_fatura";
 export type Origem = "manual" | "print" | "extrato" | "planilha" | "recorrencia";
 

@@ -655,6 +655,32 @@ describe("saldo por conta e conciliação", () => {
   });
 });
 
+describe("importação de planilha em lotes", () => {
+  const IMP = "aaaaaaaa-0000-4000-8000-000000000001";
+  const LOTE = "aaaaaaaa-0000-4000-8000-0000000000b1";
+  const gravar = (quem: string) =>
+    como(quem, () =>
+      db.query(
+        `insert into transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup, origem, importacao_id, envio_id)
+         select 'saida', 100 + n, '2026-12-05', 'Linha ' || n, 'linha ' || n, 'lote' || n, 'planilha', $1, case when n = 1 then $2::uuid end
+         from generate_series(1, 20) n returning id`,
+        [IMP, LOTE],
+      ),
+    );
+
+  it("o código vem do navegador, e o mesmo lote não entra duas vezes nem pela metade", async () => {
+    await como(A, () => db.query(`insert into importacoes (id, tipo, status) values ($1, 'planilha', 'processando')`, [IMP]));
+    expect((await gravar(A)).rows).toHaveLength(20);
+    await expect(gravar(A)).rejects.toThrow(/transacoes_envio_unico/);
+    const { rows } = await como(A, () => db.query(`select id from transacoes where importacao_id = $1`, [IMP]));
+    expect(rows).toHaveLength(20);
+  });
+
+  it("outra empresa não grava na importação de alguém", async () => {
+    await expect(gravar(B)).rejects.toThrow(/row-level security|transacoes_importacao_fk/);
+  });
+});
+
 describe("importação de extratos", () => {
   const E = "00000000-0000-0000-0000-0000000000e1";
   let conta: string;

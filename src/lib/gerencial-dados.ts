@@ -27,15 +27,16 @@ type Cliente = NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>["supabase"]
 
 const abertos = `(${STATUS_ABERTOS.join(",")})`;
 
-export async function carregarGerencial(supabase: Cliente, f: FiltroGerencial, modo: ModoCartao, hoje: string) {
+export async function carregarGerencial(supabase: Cliente, f: FiltroGerencial, modoCartao: ModoCartao | PromiseLike<ModoCartao>, hoje: string) {
   const de = f.inicio < hoje ? f.inicio : hoje; // período futuro: o previsto até lá entra no saldo inicial
   const ateSaldo = f.fim < hoje ? f.fim : hoje;
-  const [contas, contasNoFim, doPeriodo, atrasadas] = await Promise.all([
+  const [contas, contasNoFim, doPeriodo, atrasadas, modo] = await Promise.all([
     saldosDasContas(supabase, undefined, { arquivadas: true }),
     ateSaldo === hoje ? null : saldosDasContas(supabase, undefined, { arquivadas: true, data: ateSaldo }),
     lerTransacoes(supabase, (q) => q.neq("status", "cancelado").or(`and(data.gte.${de},data.lte.${f.fim}),and(vencimento.gte.${de},vencimento.lte.${f.fim})`)),
     // Em aberto que já tinham vencido antes do período: não entram nele, mas a tela avisa.
     lerTransacoes(supabase, (q) => q.or(`and(status.in.${abertos},vencimento.lt.${de}),and(status.in.${abertos},vencimento.is.null,data.lt.${de})`)),
+    modoCartao,
   ]);
   const daConta = contasDoFiltro(contas, f);
   const filtrar = (ts: TransacaoVista[]) =>
@@ -68,10 +69,11 @@ export async function carregarGerencial(supabase: Cliente, f: FiltroGerencial, m
 export const DIAS_FOLEGO = 60;
 
 /** Próximos dias do caixa com tudo o que está em aberto, inclusive o vencido, em três cenários de atraso dos clientes. */
-export async function carregarFolego(supabase: Cliente, recorte: Recorte, modo: ModoCartao, hoje: string): Promise<Folego[]> {
-  const [contas, ts] = await Promise.all([
+export async function carregarFolego(supabase: Cliente, recorte: Recorte, modoCartao: ModoCartao | PromiseLike<ModoCartao>, hoje: string): Promise<Folego[]> {
+  const [contas, ts, modo] = await Promise.all([
     saldosDasContas(supabase, undefined, { arquivadas: true }),
     lerTransacoes(supabase, (q) => q.or(`status.in.${abertos},and(status.eq.pago,data.gt.${hoje},data.lte.${somarDias(hoje, DIAS_FOLEGO)})`)),
+    modoCartao,
   ]);
   const daConta = contasDoFiltro(contas, recorte);
   const caixa = contasDeCaixa(contas, recorte);

@@ -118,6 +118,7 @@ export function ModalAdicionar({
       categoriaId: catId,
       categoriaManual: false,
       pessoa: r.pessoa ?? "",
+      formaPagamento: r.formaPagamento ?? e.formaPagamento,
     }));
     navigator.vibrate?.([8, 40, 8]);
   }
@@ -168,6 +169,7 @@ export function ModalAdicionar({
       categoriaId: catId,
       categoriaManual: false,
       pessoa: r.pessoa ?? "",
+      formaPagamento: r.formaPagamento ?? e.formaPagamento,
     }));
     setRapido("");
   }

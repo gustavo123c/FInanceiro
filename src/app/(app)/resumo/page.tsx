@@ -1,7 +1,8 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, transacoesDoPeriodo } from "@/lib/dados";
+import { exigirComDados, listarRecorrencias, rotuloDoRecorte, transacoesDoPeriodo } from "@/lib/dados";
 import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/financas/recorte";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { ResultadoPorGrupo } from "@/components/ResultadoPorGrupo";
@@ -50,14 +51,13 @@ function Variacao({ atual, anterior, rotulo, bomSubir }: { atual: number; anteri
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["searchParams"] }) {
-  const { supabase, perfil, empresa } = await exigirUsuario();
-  const hoje = hojeISO();
   const sp = await searchParams;
+  await io(); // o relógio só vale depois daqui: a partir deste ponto roda a cada visita
+  const hoje = hojeISO();
   const mes = mesSelecionado(sp.mes, hoje);
   const periodo: Periodo = ehPeriodo(sp.periodo) ? sp.periodo : "mes";
   const de = typeof sp.de === "string" ? sp.de : undefined;
   const ate = typeof sp.ate === "string" ? sp.ate : undefined;
-  const modo = perfil.modo_cartao;
   const recorte = lerRecorte(sp);
   const filtrado = recorteAtivo(recorte);
 
@@ -68,11 +68,17 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const inicioBusca = [anterior.inicio, `${mesesBarras[0]}-01`].sort()[0];
   // O detetive olha sempre os últimos 6 meses até hoje, qualquer que seja o período escolhido.
   const inicioDetetive = `${deslocarMes(hoje.slice(0, 7), -6)}-01`;
-  const [comCanceladas, recorrencias, rotuloFiltro] = await Promise.all([
-    transacoesDoPeriodo(supabase, [inicioBusca, inicioDetetive].sort()[0], [atual.fim, hoje].sort()[1]),
-    listarRecorrencias(supabase),
-    rotuloDoRecorte(supabase, recorte),
-  ]);
+  const {
+    perfil: { modo_cartao: modo },
+    empresa,
+    dados: [comCanceladas, recorrencias, rotuloFiltro],
+  } = await exigirComDados(({ supabase }) =>
+    Promise.all([
+      transacoesDoPeriodo(supabase, [inicioBusca, inicioDetetive].sort()[0], [atual.fim, hoje].sort()[1]),
+      listarRecorrencias(supabase),
+      rotuloDoRecorte(supabase, recorte),
+    ]),
+  );
   const todas = comCanceladas.filter((t) => t.status !== "cancelado" && noRecorte(t, recorte));
   // Assinaturas e contas fixas são da empresa toda: não fazem sentido dentro de um filtro.
   const detetive = filtrado ? null : detetiveDeAssinaturas(todas, recorrencias, hoje);
@@ -167,7 +173,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       </div>
 
       {periodo === "personalizado" && (
-        <form className="card flex flex-wrap items-end gap-3 p-4" action="/resumo">
+        <form className="border-borda-forte flex flex-wrap items-end gap-3 border-y py-4" action="/resumo">
           {typeof sp.mes === "string" && <input type="hidden" name="mes" value={sp.mes} />}
           <input type="hidden" name="periodo" value="personalizado" />
           {[...new URLSearchParams(paramsDoRecorte(recorte))].map(([k, v]) => (

@@ -10,7 +10,7 @@ import { NENHUM, type Recorte } from "@/lib/financas/recorte";
 import { atualizarFluxo } from "@/app/acoes-equipe";
 import { useMes } from "@/components/app/navegacao";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import type { ModoCartao, TipoMovimento } from "@/lib/financas/tipos";
+import { FORMAS_PAGAMENTO, type ModoCartao, type TipoMovimento } from "@/lib/financas/tipos";
 import { contaComoSaida } from "@/lib/financas/calculos";
 import { normalizar } from "@/lib/financas/texto";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -142,7 +142,7 @@ export function TelaTransacoes({
       transacoes.filter((t) => {
         if (termo) {
           const alvo = normalizar(
-            `${t.descricao} ${t.categoria ?? ""} ${t.pessoa ?? ""} ${t.empreendimento ?? ""} ${t.centroCusto ?? ""} ${t.observacao ?? ""} ${(t.valorCentavos / 100).toFixed(2).replace(".", ",")}`,
+            `${t.descricao} ${t.categoria ?? ""} ${t.pessoa ?? ""} ${t.empreendimento ?? ""} ${t.centroCusto ?? ""} ${t.observacao ?? ""} ${t.formaPagamento ? FORMAS_PAGAMENTO[t.formaPagamento] : ""} ${(t.valorCentavos / 100).toFixed(2).replace(".", ",")}`,
           );
           if (!termo.split(" ").every((p) => alvo.includes(p))) return false;
         }
@@ -352,7 +352,7 @@ export function TelaTransacoes({
       {fila === "espera" && <QuemDeve itens={filtradas} />}
 
       {filtradas.length === 0 ? (
-        <div className="card vazio">
+        <div className="solta vazio">
           <span className="vazio-icone">
             {temFiltro ? (
               <SearchX className="size-5" aria-hidden />

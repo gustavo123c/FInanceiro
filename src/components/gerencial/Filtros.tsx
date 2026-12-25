@@ -35,7 +35,7 @@ export function Filtros({ rota, lido, manter = {} }: { rota: string; lido: Retur
         ))}
       </nav>
       {periodo === "personalizado" && (
-        <form className="card flex flex-wrap items-end gap-3 p-4" action={rota}>
+        <form className="border-borda-forte flex flex-wrap items-end gap-3 border-y py-4" action={rota}>
           {[...params, ...Object.entries(manter)]
             .filter(([k]) => k !== "de" && k !== "ate")
             .map(([k, v]) => (

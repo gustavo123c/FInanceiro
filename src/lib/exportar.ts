@@ -1,8 +1,22 @@
 // Exportação no navegador: CSV (Excel em pt-BR abre direto) e XLSX.
 import type { TransacaoVista } from "@/lib/tipos-app";
+import { FORMAS_PAGAMENTO } from "./financas/tipos";
 
 const TIPO: Record<string, string> = { entrada: "Entrada", saida: "Gasto", investimento: "Investimento", transferencia: "Transferência" };
-const COLUNAS = ["Data", "Hora", "Descrição", "Tipo", "Categoria", "Pessoa", "Conta", "Empreendimento", "Centro de custo", "Valor", "Nota"];
+const COLUNAS = [
+  "Data",
+  "Hora",
+  "Descrição",
+  "Tipo",
+  "Categoria",
+  "Pessoa",
+  "Conta",
+  "Empreendimento",
+  "Centro de custo",
+  "Forma de pagamento",
+  "Valor",
+  "Nota",
+];
 
 /**
  * Neutraliza fórmulas em textos vindos do usuário ou de extratos importados
@@ -24,6 +38,7 @@ function linha(t: TransacaoVista) {
     conta: textoSeguro(t.contaNome ?? ""),
     empreendimento: textoSeguro(t.empreendimento ?? ""),
     centro: textoSeguro(t.centroCusto ?? ""),
+    forma: t.formaPagamento ? FORMAS_PAGAMENTO[t.formaPagamento] : "",
     valor,
     nota: textoSeguro(t.observacao ?? ""),
   };
@@ -35,7 +50,7 @@ export function paraCSV(ts: TransacaoVista[]): string {
   const corpo = ts.map((t) => {
     const l = linha(t);
     const valor = (l.valor / 100).toFixed(2).replace(".", ",");
-    return [l.data, l.hora, l.descricao, l.tipo, l.categoria, l.pessoa, l.conta, l.empreendimento, l.centro, valor, l.nota]
+    return [l.data, l.hora, l.descricao, l.tipo, l.categoria, l.pessoa, l.conta, l.empreendimento, l.centro, l.forma, valor, l.nota]
       .map((v) => celula(String(v)))
       .join(";");
   });
@@ -69,6 +84,7 @@ export async function paraXLSX(ts: TransacaoVista[]): Promise<Blob> {
       { value: l.conta },
       { value: l.empreendimento },
       { value: l.centro },
+      { value: l.forma },
       { value: l.valor / 100, type: Number, format: "#,##0.00" },
       { value: l.nota },
     ];
@@ -85,6 +101,7 @@ export async function paraXLSX(ts: TransacaoVista[]): Promise<Blob> {
       { width: 16 },
       { width: 24 },
       { width: 18 },
+      { width: 20 },
       { width: 12 },
       { width: 30 },
     ],

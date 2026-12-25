@@ -1,7 +1,8 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
-import { exigirUsuario, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
+import { exigirComDados, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { hojeISO } from "@/lib/financas/datas";
 import { lerRecorte, paramsDoRecorte } from "@/lib/financas/recorte";
 import { limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo";
@@ -13,15 +14,18 @@ const FILAS: Fila[] = ["espera", "revisao", "meus", "abertos"];
 const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 80) : undefined);
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/transacoes">["searchParams"] }) {
-  const { supabase, perfil, id } = await exigirUsuario();
-  const hoje = hojeISO();
   const sp = await searchParams;
+  await io(); // o relógio só vale depois daqui: a partir deste ponto roda a cada visita
+  const hoje = hojeISO();
   const mes = mesSelecionado(sp.mes, hoje);
   const { inicio, fim } = limitesDoMes(mes);
   const fila = FILAS.find((f) => f === sp.fila) ?? null;
-  const [doMes, semData] = fila
-    ? [await transacoesDaFila(supabase, fila, id), []]
-    : await Promise.all([transacoesDoPeriodo(supabase, inicio, fim), transacoesSemData(supabase)]);
+  const {
+    perfil,
+    dados: [doMes, semData],
+  } = await exigirComDados(({ supabase, id }) =>
+    Promise.all(fila ? [transacoesDaFila(supabase, fila, id), []] : [transacoesDoPeriodo(supabase, inicio, fim), transacoesSemData(supabase)]),
+  );
 
   return (
     <TelaTransacoes

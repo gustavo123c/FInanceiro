@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, Check, ChevronRight, Landmark, Plus } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
-import { exigirUsuario, saldosDasContas } from "@/lib/dados";
+import { exigirComDados, saldosDasContas } from "@/lib/dados";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { ContaComSaldo } from "@/lib/tipos-app";
@@ -37,10 +37,9 @@ function Situacao({ c }: { c: ContaComSaldo }) {
 }
 
 async function Conteudo() {
-  const { supabase, papel } = await exigirUsuario();
-  const contas = await saldosDasContas(supabase);
+  const { papel, dados: contas } = await exigirComDados((u) => saldosDasContas(u.supabase));
   return (
-    <div className="mx-auto max-w-[900px] space-y-5">
+    <div className="mx-auto max-w-[900px] space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Contas</h1>
@@ -56,15 +55,17 @@ async function Conteudo() {
         const lista = contas.filter((c) => tipos.includes(c.tipo));
         if (!lista.length) return null;
         return (
-          <section key={titulo} aria-label={titulo} className="card overflow-hidden p-0">
-            <div className="border-borda flex items-baseline justify-between gap-3 border-b px-4 py-3 md:px-5">
+          <section key={titulo} aria-label={titulo} className="solta">
+            <div className="border-borda flex items-baseline justify-between gap-3 border-b pt-4 pb-3">
               <h2 className="titulo-secao">{titulo}</h2>
-              <p className="valor text-[18px] font-semibold">{formatarBRL(lista.reduce((s, c) => s + c.saldo, 0))}</p>
+              <p className="valor text-[24px] leading-none font-medium tracking-[-0.03em] md:text-[28px]">
+                {formatarBRL(lista.reduce((s, c) => s + c.saldo, 0))}
+              </p>
             </div>
             <ul className="divide-borda divide-y">
               {lista.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/contas/${c.id}`} className="hover:bg-superficie-2 toque flex items-center gap-3 px-4 py-3.5 md:px-5">
+                  <Link href={`/contas/${c.id}`} className="linha-toque toque flex items-center gap-3 py-3.5">
                     <Landmark className="text-texto-2 size-5 shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-baseline justify-between gap-x-3">

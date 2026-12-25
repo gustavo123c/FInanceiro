@@ -52,8 +52,8 @@ function Quadro({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string
 
 function Bloco({ titulo, descricao, acao, children }: { titulo: string; descricao: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section aria-label={titulo} className="card overflow-hidden p-0">
-      <div className="border-borda flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 md:px-5">
+    <section aria-label={titulo} className="solta">
+      <div className="border-borda flex flex-wrap items-center justify-between gap-3 border-b py-3">
         <div className="min-w-0">
           <h2 className="titulo-secao">{titulo}</h2>
           <p className="text-texto-2 text-[13px]">{descricao}</p>
@@ -189,7 +189,7 @@ export function Conciliacao({
   const diferenca = conta.banco ? conta.banco.saldoNoDia - conta.banco.saldo : null;
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-4">
+    <div className="mx-auto max-w-[900px] space-y-6">
       <Link href="/contas" className="text-texto-2 hover:text-texto inline-flex min-h-9 items-center gap-1 text-[13px]">
         <ChevronLeft className="size-4" aria-hidden /> Contas
       </Link>
@@ -224,7 +224,7 @@ export function Conciliacao({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="faixa grid grid-cols-2 sm:grid-cols-3 [&>:last-child]:max-sm:order-first [&>:last-child]:max-sm:col-span-2">
         <Quadro rotulo="Saldo no site" valor={formatarBRL(conta.saldo)} detalhe={`Hoje, ${plural(conta.movimentos, "lançamento pago", "lançamentos pagos")}`} />
         <Quadro
           rotulo="Saldo no banco"
@@ -252,7 +252,7 @@ export function Conciliacao({
       </div>
 
       {!conta.saldoInicial.data && podeEditar && (
-        <div role="note" className="card flex flex-wrap items-center gap-3 p-4 text-[13.5px]">
+        <div role="note" className="border-borda-forte flex flex-wrap items-center gap-3 border-y py-4 text-[13.5px]">
           <AlertTriangle className="text-alerta size-5 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1 basis-60">
             {saldoSugerido ? (
@@ -343,7 +343,7 @@ export function Conciliacao({
           }
         >
           {podeEditar && (
-            <label className="border-borda flex min-h-11 items-center gap-3 border-b px-4 text-[13px] md:px-5">
+            <label className="border-borda flex min-h-11 items-center gap-3 border-b text-[13px]">
               <input
                 type="checkbox"
                 className="size-5 accent-[var(--marca)]"
@@ -361,14 +361,14 @@ export function Conciliacao({
               const e = edicao(i);
               if (!podeEditar)
                 return (
-                  <li key={i.id} className="flex items-baseline gap-3 px-4 py-3 text-[14px] md:px-5">
+                  <li key={i.id} className="flex items-baseline gap-3 py-3 text-[14px]">
                     <span className="text-texto-2 shrink-0 text-[12.5px]">{formatarData(i.data)}</span>
                     <span className="min-w-0 flex-1 truncate">{i.descricao}</span>
                     <ValorLiquido centavos={i.valorCentavos} className="font-medium" />
                   </li>
                 );
               return (
-                <li key={i.id} className={`flex gap-3 px-4 py-3 md:px-5 ${e.marcado ? "" : "opacity-60"}`}>
+                <li key={i.id} className={`flex gap-3 py-3 ${e.marcado ? "" : "opacity-60"}`}>
                   <input
                     type="checkbox"
                     aria-label={`Lançar ${i.descricao}`}
@@ -460,7 +460,7 @@ export function Conciliacao({
       )}
 
       {ultimo && pendentes.length === 0 && (
-        <div className="card flex items-center gap-3 p-4 text-[14px]">
+        <div className="dobra flex items-center gap-3 pt-4 text-[14px]">
           <Check className="text-entrada size-5 shrink-0" aria-hidden />
           <p>Todos os itens do extrato estão conferidos.</p>
         </div>
@@ -474,11 +474,7 @@ export function Conciliacao({
           <ul className="divide-borda divide-y">
             {sobram.slice(0, limites.sobram).map((t: TransacaoVista) => (
               <li key={t.id}>
-                <button
-                  type="button"
-                  className="hover:bg-superficie-2 flex min-h-12 w-full items-baseline gap-3 px-4 py-3 text-left text-[14px] md:px-5"
-                  onClick={() => abrirEdicao(t)}
-                >
+                <button type="button" className="linha-toque flex min-h-12 items-baseline gap-3 py-3 text-left text-[14px]" onClick={() => abrirEdicao(t)}>
                   <span className="text-texto-2 shrink-0 text-[12.5px]">{formatarData(t.data)}</span>
                   <span className="min-w-0 flex-1 truncate">{t.descricao}</span>
                   <ValorLiquido centavos={efeitoNaConta(t, conta.id)} className="shrink-0 font-medium" />
@@ -491,11 +487,11 @@ export function Conciliacao({
       )}
 
       {recusadas.length > 0 && (
-        <details className="card overflow-hidden p-0">
-          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">Sugestões recusadas ({recusadas.length})</summary>
+        <details className="dobra">
+          <summary className="titulo-secao min-h-12 cursor-pointer py-3.5">Sugestões recusadas ({recusadas.length})</summary>
           <ul className="divide-borda border-borda divide-y border-t">
             {recusadas.map(({ i, t }) => (
-              <li key={`${i.id}|${t.id}`} className="flex items-center gap-3 px-4 py-2.5 text-[13.5px] md:px-5">
+              <li key={`${i.id}|${t.id}`} className="flex items-center gap-3 py-2.5 text-[13.5px]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{i.descricao}</span>
                   <span className="text-texto-3 block truncate text-[12.5px]">não é “{t.descricao}”</span>
@@ -513,15 +509,15 @@ export function Conciliacao({
       )}
 
       {conferidos.length > 0 && (
-        <details className="card overflow-hidden p-0">
-          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">
+        <details className="dobra">
+          <summary className="titulo-secao min-h-12 cursor-pointer py-3.5">
             Conferidos e ignorados ({conferidos.length === 200 ? "200 mais recentes" : conferidos.length})
           </summary>
           <ul className="divide-borda border-borda divide-y border-t">
             {conferidos.slice(0, limites.feitos).map((i) => {
               const mudou = i.transacao && (i.transacao.status !== "pago" || efeitoNaConta(i.transacao, conta.id) !== i.valorCentavos);
               return (
-                <li key={i.id} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
+                <li key={i.id} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="flex items-baseline justify-between gap-3 text-[14px]">
                       <span className="min-w-0 truncate">{i.transacao?.descricao ?? i.descricao}</span>
@@ -553,11 +549,11 @@ export function Conciliacao({
       )}
 
       {extratos.length > 0 && (
-        <details className="card overflow-hidden p-0">
-          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">Extratos importados ({extratos.length})</summary>
+        <details className="dobra">
+          <summary className="titulo-secao min-h-12 cursor-pointer py-3.5">Extratos importados ({extratos.length})</summary>
           <ul className="divide-borda border-borda divide-y border-t">
             {extratos.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 md:px-5">
+              <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="truncate text-[14px]">{e.nomeArquivo}</p>
                   <p className="text-texto-3 text-[12.5px]">
@@ -607,8 +603,8 @@ export function Conciliacao({
       )}
 
       {historico.length > 0 && (
-        <details className="card overflow-hidden p-0">
-          <summary className="titulo-secao cursor-pointer px-4 py-3.5 md:px-5">Histórico de importações</summary>
+        <details className="dobra">
+          <summary className="titulo-secao min-h-12 cursor-pointer py-3.5">Histórico de importações</summary>
           <div className="border-borda border-t">
             <HistoricoSincronizacoes lista={historico} />
           </div>

@@ -1,4 +1,5 @@
 # Qualidade a cada push e pull request: formatação, lint, tipos, testes (inclui RLS no PGlite) e build.
+# Caminho completo: um navegador cria conta, lança, paga, desfaz e importa, contra um Supabase que só existe durante o teste.
 name: CI
 
 on:
@@ -41,3 +42,24 @@ jobs:
         run: npm run build
       - name: Auditoria de dependências
         run: npm audit --omit=dev --audit-level=high
+
+  caminho-completo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - name: Banco de teste
+        run: npx supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+      - name: Build
+        run: npm run build:local
+      - name: Criar conta, lançar, pagar, desfazer e importar
+        run: npm run test:caminho

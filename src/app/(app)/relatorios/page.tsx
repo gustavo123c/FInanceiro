@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { EsqueletoPagina } from "@/components/Esqueleto";
 import { Filtros } from "@/components/gerencial/Filtros";
 import { TabelaLancamentos } from "@/components/gerencial/TabelaLancamentos";
 import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
-import { exigirUsuario } from "@/lib/dados";
+import { exigirComDados, modoDoCartao } from "@/lib/dados";
 import { hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { agrupar, situacaoDe, type Situacao } from "@/lib/financas/gerencial";
@@ -28,13 +29,13 @@ function Vazio() {
 
 function Totais({ itens }: { itens: [string, number | null][] }) {
   return (
-    <dl className="border-borda grid grid-cols-2 gap-x-4 gap-y-3 border-b px-4 py-3 md:grid-cols-4 md:px-5">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 pb-4 md:grid-cols-4">
       {itens.map(
         ([r, v]) =>
           v !== null && (
             <div key={r} className="min-w-0">
               <dt className="text-texto-2 text-[12.5px]">{r}</dt>
-              <dd className="valor text-[15px] font-semibold break-words">{formatarBRL(v)}</dd>
+              <dd className="valor mt-0.5 text-[19px] font-medium break-words md:text-[22px]">{formatarBRL(v)}</dd>
             </div>
           ),
       )}
@@ -42,39 +43,91 @@ function Totais({ itens }: { itens: [string, number | null][] }) {
   );
 }
 
-type Celula = string | number | null;
-/** Tabela larga: rola de lado dentro do cartão no celular. */
-function Tabela({ colunas, linhas, total }: { colunas: string[]; linhas: Celula[][]; total: Celula[] }) {
-  const linha = (l: Celula[], altura: string) =>
-    l.map((v, j) => (
-      <td key={j} className={`px-4 md:px-5 ${altura} ${j ? "valor text-right whitespace-nowrap" : ""}`}>
-        {typeof v === "number" ? formatarBRL(v) : v}
-      </td>
-    ));
+type Valores = { realizado: number; previsto: number };
+interface LinhaTabela {
+  nome: string;
+  entrou: Valores;
+  saiu: Valores;
+  /** Fluxo de caixa: o saldo no fim do período. Sem ele, a última coluna é o resultado. */
+  saldo?: number | null;
+}
+const comPrevisto = (v: Valores) => v.realizado + v.previsto;
+/** Dinheiro da tabela: zero vira um traço, para os números de verdade saltarem. */
+const dinheiro = (v: number) => (v ? formatarBRL(v) : <span className="text-texto-3">–</span>);
+
+/** No computador, tabela com todas as colunas. No celular, uma linha por período ou grupo, sem rolar de lado. */
+function Tabela({
+  coluna,
+  nomes,
+  final,
+  linhas,
+  total,
+}: {
+  coluna: string;
+  nomes: [string, string];
+  final: string | null;
+  linhas: LinhaTabela[];
+  total: LinhaTabela;
+}) {
+  const ultimo = (l: LinhaTabela) => (l.saldo === undefined ? comPrevisto(l.entrou) - comPrevisto(l.saiu) : l.saldo);
+  const [entrou, saiu] = nomes;
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela do relatório">
-      <table className="w-full min-w-[680px] text-[13.5px]">
+    <>
+      <table className="hidden w-full text-[13.5px] md:table">
         <thead className="text-texto-2 text-left text-[12.5px]">
           <tr>
-            {colunas.map((c, i) => (
-              <th key={c} scope="col" className={`px-4 py-2.5 font-medium md:px-5 ${i ? "text-right" : ""}`}>
+            {[coluna, entrou, `${entrou}, previsto`, saiu, `${saiu}, previsto`, ...(final ? [final] : [])].map((c, i) => (
+              <th key={c} scope="col" className={`py-2.5 font-medium ${i ? "pl-5 text-right" : ""}`}>
                 {c}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {linhas.map((l, i) => (
-            <tr key={i} className="border-borda border-t">
-              {linha(l, "py-2")}
+          {[...linhas, total].map((l, i) => (
+            <tr key={i} className={i === linhas.length ? "border-borda-forte border-t font-semibold" : "border-borda border-t"}>
+              <th scope="row" className={`py-2.5 text-left ${i === linhas.length ? "" : "font-normal"}`}>
+                {l.nome}
+              </th>
+              {[l.entrou.realizado, l.entrou.previsto, l.saiu.realizado, l.saiu.previsto, ...(final ? [ultimo(l) ?? 0] : [])].map((v, k) => (
+                <td key={k} className={`valor py-2.5 pl-5 text-right whitespace-nowrap ${k === 4 ? "font-medium" : ""}`}>
+                  {dinheiro(v)}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
-        <tfoot>
-          <tr className="border-borda-forte border-t font-semibold">{linha(total, "py-2.5")}</tr>
-        </tfoot>
       </table>
-    </div>
+
+      <div className="md:hidden">
+        <p className="text-texto-3 flex justify-between gap-3 py-2 text-[12.5px]" aria-hidden>
+          <span>{coluna}</span>
+          <span>{final}</span>
+        </p>
+        <ul>
+          {[...linhas, total].map((l, i) => {
+            const previsto = [
+              l.entrou.previsto ? `entra ${formatarBRL(l.entrou.previsto)}` : "",
+              l.saiu.previsto ? `sai ${formatarBRL(l.saiu.previsto)}` : "",
+            ].filter(Boolean);
+            const feito = [
+              l.entrou.realizado ? `${entrou} ${formatarBRL(l.entrou.realizado)}` : "",
+              l.saiu.realizado ? `${saiu} ${formatarBRL(l.saiu.realizado)}` : "",
+            ].filter(Boolean);
+            return (
+              <li key={i} className={`py-3 ${i === linhas.length ? "border-t-[1.5px] border-[var(--texto)]" : "border-borda border-t"}`}>
+                <p className={`flex items-baseline justify-between gap-4 text-[15px] ${i === linhas.length ? "font-semibold" : "font-medium"}`}>
+                  <span className="min-w-0 break-words">{l.nome}</span>
+                  {final && <span className="valor shrink-0">{formatarBRL(ultimo(l) ?? 0)}</span>}
+                </p>
+                {feito.length > 0 && <p className="text-texto-2 valor mt-0.5 text-[13px]">{feito.join(" · ")}</p>}
+                {previsto.length > 0 && <p className="text-texto-3 valor mt-0.5 text-[13px]">Previsto: {previsto.join(" · ")}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </>
   );
 }
 
@@ -97,18 +150,13 @@ function Corpo({ rel, d, hoje }: { rel: Relatorio; d: DadosGerenciais; hoje: str
           ]}
         />
         <Tabela
-          colunas={["Período", "Entradas realizadas", "Entradas previstas", "Saídas realizadas", "Saídas previstas", ...(saldo ? ["Saldo"] : [])]}
-          linhas={comMovimento.map((f) => [
-            f.rotulo,
-            f.entradas.realizado,
-            f.entradas.previsto,
-            f.saidas.realizado,
-            f.saidas.previsto,
-            ...(saldo ? [f.saldo] : []),
-          ])}
-          total={["Total", e.realizado, e.previsto, s.realizado, s.previsto, ...(saldo ? [fluxo.saldoFinal] : [])]}
+          coluna="Período"
+          nomes={["Entrou", "Saiu"]}
+          final={saldo ? "Saldo" : null}
+          linhas={comMovimento.map((f) => ({ nome: f.rotulo, entrou: f.entradas, saiu: f.saidas, saldo: f.saldo }))}
+          total={{ nome: "Total", entrou: e, saiu: s, saldo: fluxo.saldoFinal }}
         />
-        <p className="text-texto-3 border-borda border-t px-4 py-3 text-[12.5px] md:px-5">
+        <p className="text-texto-3 border-borda border-t py-3 text-[12.5px]">
           É o dinheiro que passou pelas contas correntes e carteiras do filtro. Compra no cartão só aparece quando a fatura é paga, por isso o total pode ser
           diferente do de despesas. Conta vencida e não paga entra no dia de hoje.
         </p>
@@ -158,21 +206,23 @@ function Corpo({ rel, d, hoje }: { rel: Relatorio; d: DadosGerenciais; hoje: str
     <>
       {totais}
       <Tabela
-        colunas={[GRUPOS[rel].coluna, "Receitas realizadas", "Receitas previstas", "Despesas realizadas", "Despesas previstas"]}
-        linhas={agrupar(d.linhas, GRUPOS[rel].por).map((g) => [g.nome, g.receitas.realizado, g.receitas.previsto, g.despesas.realizado, g.despesas.previsto])}
-        total={["Total", r.receitas.realizado, r.receitas.previsto, r.despesas.realizado, r.despesas.previsto]}
+        coluna={GRUPOS[rel].coluna}
+        nomes={["Receitas", "Despesas"]}
+        final="Resultado"
+        linhas={agrupar(d.linhas, GRUPOS[rel].por).map((g) => ({ nome: g.nome, entrou: g.receitas, saiu: g.despesas }))}
+        total={{ nome: "Total", entrou: r.receitas, saiu: r.despesas }}
       />
     </>
   );
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorios">["searchParams"] }) {
-  const { supabase, perfil, empresa } = await exigirUsuario();
-  const hoje = hojeISO();
   const sp = await searchParams;
+  await io(); // o relógio só vale depois daqui: a partir deste ponto roda a cada visita
+  const hoje = hojeISO();
   const rel = lerRelatorio(sp.rel);
   const lido = lerFiltroGerencial(sp, hoje);
-  const d = await carregarGerencial(supabase, lido.filtro, perfil.modo_cartao, hoje);
+  const { empresa, dados: d } = await exigirComDados((u) => carregarGerencial(u.supabase, lido.filtro, modoDoCartao(), hoje));
   const link = (base: string, r: string) => {
     const q = new URLSearchParams(lido.params);
     q.set("rel", r);
@@ -208,8 +258,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorios
         ))}
       </nav>
       <Filtros rota="/relatorios" lido={lido} manter={{ rel }} />
-      <section aria-label={RELATORIOS[rel]} className="card overflow-hidden p-0">
-        <h2 className="titulo-secao px-4 pt-4 pb-3 md:px-5">{RELATORIOS[rel]}</h2>
+      <section aria-label={RELATORIOS[rel]} className="solta">
+        <h2 className="titulo-secao pt-4 pb-4">{RELATORIOS[rel]}</h2>
         <Corpo rel={rel} d={d} hoje={hoje} />
       </section>
     </div>

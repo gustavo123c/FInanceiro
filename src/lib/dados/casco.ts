@@ -6,7 +6,7 @@ import { hojeISO } from "@/lib/financas/datas";
 import { iaDisponivel } from "@/lib/ia";
 import type { Agrupador, Categoria, Conta, DadosApp, Papel, Pessoa, PixRecebedor, Titular } from "@/lib/tipos-app";
 import { ordenarEquipe } from "./cadastros";
-import { exigirUsuario, semErro } from "./sessao";
+import { exigirComDados, semErro } from "./sessao";
 
 /** O que a função dados_do_site devolve (20261225000001_base_rapida.sql). */
 interface DadosDoSite {
@@ -26,9 +26,14 @@ interface DadosDoSite {
 
 /** Tudo o que o "casco" do site precisa (topo, menu, janela de adicionar, ⌘K), numa ida só ao banco. */
 export async function carregarDadosApp(): Promise<DadosApp> {
-  const { supabase, perfil, email, empresa, papel, id } = await exigirUsuario();
-  const { data } = semErro(await supabase.rpc("dados_do_site", { p_hoje: hojeISO() }), "dados do site");
-  const d = data as DadosDoSite;
+  const {
+    perfil,
+    email,
+    empresa,
+    papel,
+    id,
+    dados: d,
+  } = await exigirComDados(async ({ supabase }) => semErro(await supabase.rpc("dados_do_site", { p_hoje: hojeISO() }), "dados do site").data as DadosDoSite);
   const usos = new Map<string, number>();
   for (const t of d.recentes) if (t.categoria_id) usos.set(t.categoria_id, (usos.get(t.categoria_id) ?? 0) + 1);
   return {

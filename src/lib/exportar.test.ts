@@ -43,10 +43,13 @@ describe("exportação", () => {
   });
 
   it("gera CSV com ; vírgula decimal e gasto negativo", () => {
-    const csv = paraCSV([base, { ...base, id: "2", tipo: "entrada", valorCentavos: 10000, descricao: "=1+1" }]);
+    const csv = paraCSV([
+      { ...base, formaPagamento: "pix" },
+      { ...base, id: "2", tipo: "entrada", valorCentavos: 10000, descricao: "=1+1" },
+    ]);
     const linhas = csv.replace(/^﻿/, "").split("\r\n");
-    expect(linhas[0]).toBe("Data;Hora;Descrição;Tipo;Categoria;Pessoa;Conta;Empreendimento;Centro de custo;Valor;Nota");
-    expect(linhas[1]).toBe("04/12/2026;;Uber;Gasto;Transporte;;Conta principal;;Marketing;-24,50;");
+    expect(linhas[0]).toBe("Data;Hora;Descrição;Tipo;Categoria;Pessoa;Conta;Empreendimento;Centro de custo;Forma de pagamento;Valor;Nota");
+    expect(linhas[1]).toBe("04/12/2026;;Uber;Gasto;Transporte;;Conta principal;;Marketing;Pix;-24,50;");
     expect(linhas[2]).toContain(";'=1+1;Entrada;");
     expect(linhas[2]).toContain(";100,00;");
   });

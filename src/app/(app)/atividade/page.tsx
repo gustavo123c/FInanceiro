@@ -89,7 +89,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
   const pessoa = (uid: string | null) => equipe.find((m) => m.id === uid) ?? null;
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-5">
+    <div className="mx-auto max-w-[900px] space-y-5">
       <div>
         <h1 className="titulo-pagina">Histórico de alterações</h1>
         <p className="text-texto-2 text-[13px]">
@@ -97,7 +97,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
         </p>
       </div>
 
-      <nav aria-label="Filtrar por tipo" className="flex gap-2 overflow-x-auto pb-1">
+      <nav aria-label="Filtrar por tipo" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {[
           undefined,
           "transacoes",
@@ -120,7 +120,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
       </nav>
 
       {eventos.length === 0 ? (
-        <div className="card vazio">
+        <div className="solta vazio">
           <span className="vazio-icone">
             <ShieldCheck className="size-5" aria-hidden />
           </span>
@@ -128,64 +128,50 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
           <p className="text-texto-2 text-[13px]">As alterações da equipe aparecem aqui assim que acontecerem.</p>
         </div>
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-[13px]">
-            <thead>
-              <tr className="border-borda text-texto-3 border-b">
-                <th className="sobrelinha px-4 py-2.5 font-medium">Quando</th>
-                <th className="sobrelinha px-4 py-2.5 font-medium">Quem</th>
-                <th className="sobrelinha px-4 py-2.5 font-medium">Ação</th>
-                <th className="sobrelinha px-4 py-2.5 font-medium">Registro</th>
-                <th className="sobrelinha px-4 py-2.5 font-medium">Antes e depois</th>
-              </tr>
-            </thead>
-            <tbody className="divide-borda divide-y">
-              {eventos.map((e) => {
-                const m = pessoa(e.usuarioId);
-                const a = ACOES[e.acao] ?? { rotulo: e.acao, tom: "neutro" };
-                return (
-                  <tr key={e.id} className="hover:bg-superficie-2/60">
-                    <td className="valor text-texto-2 px-4 py-2.5 text-[12px]">{quando.format(new Date(e.quando))}</td>
-                    <td className="px-4 py-2.5">
-                      <span className="flex items-center gap-2">
-                        <Avatar membro={m} tamanho={20} titulo={m?.nome ?? "Ex-membro ou sistema"} />
-                        <span className="truncate">{m?.nome ?? (e.usuarioId ? "Ex-membro" : "Sistema")}</span>
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="selo" data-tom={a.tom}>
-                        <span className="selo-ponto" aria-hidden />
-                        {a.rotulo}
-                      </span>
-                    </td>
-                    <td className="max-w-[260px] px-4 py-2.5">
-                      <span className="text-texto-3 block text-[12px]">{TABELAS[e.tabela] ?? e.tabela}</span>
-                      <span className="block truncate" title={e.resumo}>
-                        {e.resumo || "—"}
-                      </span>
-                    </td>
-                    <td className="max-w-[420px] px-4 py-2.5">
-                      {e.mudancas.length === 0 ? (
-                        <span className="text-texto-3">—</span>
-                      ) : (
-                        <ul className="space-y-0.5">
-                          {e.mudancas.map((m) => (
-                            <li key={m.coluna} className="flex flex-wrap items-center gap-x-1.5 text-[12.5px]">
-                              <span className="text-texto-3">{m.campo}:</span>
-                              <span className="text-texto-2 line-through decoration-1">{valor(m.coluna, m.de)}</span>
-                              <ArrowRight className="text-texto-3 size-3" aria-label="para" />
-                              <span className="font-medium">{valor(m.coluna, m.para)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ul className="solta divide-borda divide-y">
+          {eventos.map((e) => {
+            const m = pessoa(e.usuarioId);
+            const a = ACOES[e.acao] ?? { rotulo: e.acao, tom: "neutro" };
+            return (
+              <li key={e.id} className="grid gap-x-6 gap-y-1.5 py-3.5 md:grid-cols-[13rem_minmax(0,1fr)]">
+                <div className="flex items-center gap-2 text-[13px] md:items-start">
+                  <Avatar membro={m} tamanho={20} titulo={m?.nome ?? "Ex-membro ou sistema"} />
+                  <span className="min-w-0 truncate md:whitespace-normal">
+                    {m?.nome ?? (e.usuarioId ? "Ex-membro" : "Sistema")}
+                    <span className="text-texto-3 valor md:block">
+                      <span className="md:hidden"> · </span>
+                      {quando.format(new Date(e.quando))}
+                    </span>
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-[15px]">
+                    <span className="selo shrink-0" data-tom={a.tom}>
+                      <span className="selo-ponto" aria-hidden />
+                      {a.rotulo}
+                    </span>
+                    <span className="min-w-0 truncate font-medium" title={e.resumo}>
+                      {e.resumo || (TABELAS[e.tabela] ?? e.tabela)}
+                    </span>
+                    {e.resumo && <span className="text-texto-3 shrink-0 text-[13px]">{TABELAS[e.tabela] ?? e.tabela}</span>}
+                  </p>
+                  {e.mudancas.length > 0 && (
+                    <ul className="mt-1.5 space-y-1">
+                      {e.mudancas.map((m) => (
+                        <li key={m.coluna} className="flex flex-wrap items-center gap-x-1.5 text-[13px]">
+                          <span className="text-texto-3">{m.campo}:</span>
+                          <span className="text-texto-2 min-w-0 break-words line-through decoration-1">{valor(m.coluna, m.de)}</span>
+                          <ArrowRight className="text-texto-3 size-3 shrink-0" aria-label="para" />
+                          <span className="min-w-0 font-medium break-words">{valor(m.coluna, m.para)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {(pagina > 1 || achados.length > POR_PAGINA) && (
         <nav aria-label="Páginas" className="flex items-center justify-between gap-3">

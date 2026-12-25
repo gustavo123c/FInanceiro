@@ -20,7 +20,7 @@ async function Conteudo() {
         <p className="text-texto-2 text-[13px]">O que veio do banco e ainda não foi ligado a um lançamento. Nada é conciliado sem você confirmar.</p>
       </div>
       {pendencias.length === 0 ? (
-        <div className="card vazio">
+        <div className="solta vazio">
           <span className="vazio-icone">
             <CheckCheck className="size-5" aria-hidden />
           </span>

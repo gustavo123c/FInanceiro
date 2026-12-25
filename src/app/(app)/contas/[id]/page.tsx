@@ -16,7 +16,7 @@ async function Conteudo({ params }: { params: PageProps<"/contas/[id]">["params"
   const dados = z.uuid().safeParse(id).success ? await conciliacaoDaConta(supabase, id) : null;
   if (!dados) {
     return (
-      <div className="card vazio mx-auto max-w-[900px]">
+      <div className="solta vazio mx-auto max-w-[900px]">
         <span className="vazio-icone">
           <Landmark className="size-5" aria-hidden />
         </span>

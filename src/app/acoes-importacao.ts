@@ -6,6 +6,7 @@ import { erroDoBanco, registrarErro } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { padronizarCategoria } from "@/lib/financas/categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "@/lib/financas/texto";
+import { MAX_LINHAS, TAMANHO_LOTE } from "@/lib/importar-lotes";
 
 const item = z.object({
   data: z
@@ -22,7 +23,9 @@ const item = z.object({
 
 export type ItemParaSalvar = z.infer<typeof item>;
 
-async function contaPrincipal(supabase: NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>["supabase"]) {
+type Cliente = NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>["supabase"];
+
+async function contaPrincipal(supabase: Cliente) {
   const { data } = await supabase.from("contas").select("id").eq("arquivada", false).order("criado_em").limit(1).maybeSingle();
   return data?.id ?? null;
 }
@@ -35,33 +38,99 @@ export async function verificarDuplicatas(itens: { data: string | null; valorCen
   const chaves = itens.map((i) => chaveDuplicata({ ...i, contaId }));
   const existentes = new Set<string>();
   const unicas = [...new Set(chaves)];
-  for (let i = 0; i < unicas.length; i += 150) {
-    const { data, error } = await u.supabase
-      .from("transacoes")
-      .select("chave_dedup")
-      .in("chave_dedup", unicas.slice(i, i + 150))
-      .neq("status", "cancelado");
-    if (error) {
-      registrarErro("conferir duplicatas", error);
-      return null;
+  const grupos = Array.from({ length: Math.ceil(unicas.length / 150) }, (_, k) => unicas.slice(k * 150, (k + 1) * 150));
+  // Cinco consultas de cada vez: rápido sem ocupar o banco inteiro.
+  for (let i = 0; i < grupos.length; i += 5) {
+    const respostas = await Promise.all(
+      grupos.slice(i, i + 5).map((g) => u.supabase.from("transacoes").select("chave_dedup").in("chave_dedup", g).neq("status", "cancelado")),
+    );
+    for (const { data, error } of respostas) {
+      if (error) {
+        registrarErro("conferir duplicatas", error);
+        return null;
+      }
+      data.forEach((d) => existentes.add(d.chave_dedup));
     }
-    data.forEach((d) => existentes.add(d.chave_dedup));
   }
   return chaves.flatMap((c, i) => (existentes.has(c) ? [i] : []));
 }
 
-export type ResultadoImportacao = { ok: true; importacaoId: string; salvos: number } | { ok: false; erro: string };
+export type ResultadoImportacao = { ok: true } | { ok: false; erro: string };
 
-export async function importarPlanilha(entrada: { nomeArquivo: string; totalLido: number; itens: ItemParaSalvar[] }): Promise<ResultadoImportacao> {
+const lote = z.object({
+  /** Os dois códigos nascem no navegador: repetir o pedido não cria outra importação nem grava o lote de novo. */
+  importacaoId: z.uuid(),
+  loteId: z.uuid(),
+  primeiro: z.boolean(),
+  ultimo: z.boolean(),
+  nomeArquivo: z.string().max(200),
+  totalLido: z.number().int().min(0).max(MAX_LINHAS),
+  itens: z.array(item).min(1).max(TAMANHO_LOTE),
+});
+
+/** Grava uma parte da planilha. Cada parte entra inteira ou não entra. */
+export async function importarLote(entrada: z.infer<typeof lote>): Promise<ResultadoImportacao> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
-  const parse = z.object({ nomeArquivo: z.string().max(200), totalLido: z.number().int().min(0), itens: z.array(item).min(1).max(5000) }).safeParse(entrada);
+  const parse = lote.safeParse(entrada);
   if (!parse.success) return { ok: false, erro: "Algum item está incompleto. Confira valor e descrição." };
-  const { itens, nomeArquivo, totalLido } = parse.data;
+  const { itens, nomeArquivo, totalLido, importacaoId, loteId, primeiro, ultimo } = parse.data;
   const { supabase } = u;
 
+  const { data: salvo, error: es } = await supabase.from("transacoes").select("id").eq("envio_id", loteId).maybeSingle();
+  if (es) return { ok: false, erro: erroDoBanco(es, "Não foi possível conferir o que já foi salvo. Tente de novo.") };
+  if (!salvo) {
+    const falha = await gravarLote(supabase, { itens, nomeArquivo, totalLido, importacaoId, loteId, primeiro });
+    if (falha) return { ok: false, erro: falha };
+  }
+  if (ultimo) {
+    const { count } = await supabase
+      .from("transacoes")
+      .select("id", { count: "exact", head: true })
+      .eq("importacao_id", importacaoId)
+      .neq("status", "cancelado");
+    // Os lançamentos já entraram; a marca na importação é só registro.
+    const { error } = await supabase
+      .from("importacoes")
+      .update({ status: "concluido", itens_salvos: count ?? 0 })
+      .eq("id", importacaoId);
+    if (error) registrarErro("marcar importação concluída", error);
+    revalidatePath("/", "layout");
+  }
+  return { ok: true };
+}
+
+/** Procura em grupos: a lista de nomes vai no endereço do pedido e não pode crescer sem limite. */
+async function pessoasPorNome(supabase: Cliente, nomes: string[]) {
+  const mapa = new Map<string, string>();
+  for (let i = 0; i < nomes.length; i += 100) {
+    const { data, error } = await supabase
+      .from("pessoas")
+      .select("id, nome_normalizado")
+      .in("nome_normalizado", nomes.slice(i, i + 100));
+    if (error) throw error;
+    data.forEach((p) => mapa.set(p.nome_normalizado, p.id));
+  }
+  return mapa;
+}
+
+const REPETIDO = "23505";
+
+/** Devolve a mensagem de erro, ou null quando gravou. */
+async function gravarLote(
+  supabase: Cliente,
+  {
+    itens,
+    nomeArquivo,
+    totalLido,
+    importacaoId,
+    loteId,
+    primeiro,
+  }: Pick<z.infer<typeof lote>, "itens" | "nomeArquivo" | "totalLido" | "importacaoId" | "loteId" | "primeiro">,
+): Promise<string | null> {
   // Categorias: padroniza para as existentes e cria só as realmente novas.
-  const { data: cats } = await supabase.from("categorias").select("id, nome");
+  const { data: cats, error: ec } = await supabase.from("categorias").select("id, nome");
+  if (ec) return erroDoBanco(ec, "Não foi possível ler as categorias. Tente de novo.");
   const catPorNome = new Map((cats ?? []).map((c) => [c.nome, c.id]));
   const nomesCats = [...catPorNome.keys()];
   const novasCats = new Map<string, string>(); // normalizado → nome
@@ -79,35 +148,41 @@ export async function importarPlanilha(entrada: { nomeArquivo: string; totalLido
       .from("categorias")
       .insert([...novasCats.entries()].map(([norm, nome]) => ({ nome, nome_normalizado: norm, ordem: 50 })))
       .select("id, nome");
-    if (error) return { ok: false, erro: "Não foi possível criar as categorias novas." };
+    if (error) return "Não foi possível criar as categorias novas.";
     criadas.forEach((c) => catPorNome.set(c.nome, c.id));
   }
 
   // Pessoas
-  const { data: pessoasExist } = await supabase.from("pessoas").select("id, nome_normalizado");
-  const pessoaPorNorm = new Map((pessoasExist ?? []).map((p) => [p.nome_normalizado, p.id]));
-  const novasPessoas = new Map<string, string>();
+  const novasPessoas = new Map<string, string>(); // normalizado → nome
   for (const i of itens) {
-    if (!i.pessoa) continue;
-    const n = normalizar(i.pessoa);
-    if (n && !pessoaPorNorm.has(n)) novasPessoas.set(n, capitalizar(i.pessoa));
+    const n = i.pessoa && normalizar(i.pessoa);
+    if (n) novasPessoas.set(n, capitalizar(i.pessoa!));
   }
+  let pessoaPorNorm: Map<string, string>;
+  try {
+    pessoaPorNorm = await pessoasPorNome(supabase, [...novasPessoas.keys()]);
+  } catch (e) {
+    registrarErro("ler pessoas da importação", e);
+    return "Não foi possível ler as pessoas. Tente de novo.";
+  }
+  pessoaPorNorm.forEach((_, n) => novasPessoas.delete(n));
   if (novasPessoas.size) {
     const { data: criadas, error } = await supabase
       .from("pessoas")
       .insert([...novasPessoas.entries()].map(([norm, nome]) => ({ nome, nome_normalizado: norm })))
       .select("id, nome_normalizado");
-    if (error) return { ok: false, erro: "Não foi possível salvar as pessoas." };
+    if (error) return "Não foi possível salvar as pessoas.";
     criadas.forEach((p) => pessoaPorNorm.set(p.nome_normalizado, p.id));
   }
 
   const contaId = await contaPrincipal(supabase);
-  const { data: imp, error: ei } = await supabase
-    .from("importacoes")
-    .insert({ tipo: "planilha", nome_arquivo: nomeArquivo, status: "processando", itens_extraidos: totalLido })
-    .select("id")
-    .single();
-  if (ei) return { ok: false, erro: "Não foi possível registrar a importação." };
+  if (primeiro) {
+    const { error } = await supabase
+      .from("importacoes")
+      .insert({ id: importacaoId, tipo: "planilha", nome_arquivo: nomeArquivo, status: "processando", itens_extraidos: totalLido });
+    // Já existe: é a segunda tentativa do mesmo pedido.
+    if (error && error.code !== REPETIDO) return erroDoBanco(error, "Não foi possível registrar a importação.");
+  }
 
   const linhas = itens.map((i, k) => ({
     tipo: i.tipo,
@@ -120,33 +195,53 @@ export async function importarPlanilha(entrada: { nomeArquivo: string; totalLido
     pessoa_id: i.pessoa ? (pessoaPorNorm.get(normalizar(i.pessoa)) ?? null) : null,
     eh_pagamento_fatura: i.tipo === "saida" && i.ehPagamentoFatura,
     origem: "planilha",
-    importacao_id: imp.id,
+    importacao_id: importacaoId,
+    // O código do lote fica na primeira linha dele; o lote entra inteiro ou não entra.
+    envio_id: k === 0 ? loteId : null,
     chave_dedup: chaveDuplicata({ data: i.data, valorCentavos: i.valorCentavos, descricao: i.descricao, contaId }),
   }));
   const { error: et } = await supabase.from("transacoes").insert(linhas);
-  if (et) {
-    await supabase.from("importacoes").update({ status: "erro", erro: "falha ao salvar" }).eq("id", imp.id);
-    return { ok: false, erro: erroDoBanco(et, "Não foi possível salvar os lançamentos. Nada foi gravado.") };
-  }
-  await supabase.from("importacoes").update({ status: "concluido", itens_salvos: linhas.length }).eq("id", imp.id);
-  revalidatePath("/", "layout");
-  return { ok: true, importacaoId: imp.id, salvos: linhas.length };
+  // O mesmo lote chegou duas vezes ao mesmo tempo: o outro pedido já gravou.
+  if (!et || (et.code === REPETIDO && et.message.includes("transacoes_envio_unico"))) return null;
+  if (primeiro) await supabase.from("importacoes").update({ status: "erro", erro: "falha ao salvar" }).eq("id", importacaoId);
+  registrarErro("gravar lote da importação", et);
+  return erroDoBanco(et, "Não foi possível salvar os lançamentos.");
 }
 
-/** Cancela tudo o que veio da importação. */
-export async function desfazerImportacao(importacaoId: string): Promise<{ ok: true } | { ok: false; erro: string }> {
+const LOTE_DESFAZER = 200;
+
+/** Cancela o que veio da importação, até 2.000 por pedido: `faltam` diz se é preciso chamar de novo. */
+export async function desfazerImportacao(importacaoId: string): Promise<{ ok: true; faltam: boolean } | { ok: false; erro: string }> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
   const id = z.uuid().safeParse(importacaoId);
   if (!id.success) return { ok: false, erro: "Importação não encontrada." };
-  const { error } = await u.supabase.from("transacoes").update({ status: "cancelado" }).eq("importacao_id", id.data).neq("status", "cancelado");
-  if (error) {
-    registrarErro("desfazer importação", error);
-    return { ok: false, erro: "Não foi possível desfazer. Os lançamentos continuam aqui: tente de novo." };
+  const falhou = (e: unknown) => {
+    registrarErro("desfazer importação", e);
+    return { ok: false as const, erro: "Não foi possível desfazer tudo. Tente de novo." };
+  };
+  for (let k = 0; k < 10; k++) {
+    const { data, error } = await u.supabase
+      .from("transacoes")
+      .select("id")
+      .eq("importacao_id", id.data)
+      .neq("status", "cancelado")
+      .order("id")
+      .limit(LOTE_DESFAZER);
+    if (error) return falhou(error);
+    if (data.length) {
+      const ids = data.map((t) => t.id);
+      const { data: mudou, error: e2 } = await u.supabase.from("transacoes").update({ status: "cancelado" }).in("id", ids).select("id");
+      // Nada mudou: sem permissão. Sem esta conferência, o pedido se repetiria para sempre.
+      if (e2 || !mudou.length) return falhou(e2 ?? "nenhum lançamento mudou");
+    }
+    if (data.length < LOTE_DESFAZER) {
+      // Daqui em diante os lançamentos já saíram; a marca na importação é só registro.
+      const { error: semMarca } = await u.supabase.from("importacoes").update({ status: "desfeito", itens_salvos: 0 }).eq("id", id.data);
+      if (semMarca) registrarErro("marcar importação desfeita", semMarca);
+      revalidatePath("/", "layout");
+      return { ok: true, faltam: false };
+    }
   }
-  // Daqui em diante os lançamentos já saíram; a marca na importação é só registro.
-  const { error: semMarca } = await u.supabase.from("importacoes").update({ status: "desfeito", itens_salvos: 0 }).eq("id", id.data);
-  if (semMarca) registrarErro("marcar importação desfeita", semMarca);
-  revalidatePath("/", "layout");
-  return { ok: true };
+  return { ok: true, faltam: true };
 }

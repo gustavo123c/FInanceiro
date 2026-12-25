@@ -35,7 +35,7 @@ function Acoes({ tabela, item, onEditar }: { tabela: "titulares" | "pessoas"; it
   const { podeEditar } = useApp();
   const { pendente, rodar } = useAcao();
   return (
-    <>
+    <span className="-mr-3 flex shrink-0 items-center md:mr-0">
       <BotaoDocumentos vinculo={{ tipo: tabela === "titulares" ? "titular" : "pessoa", id: item.id }} nome={item.nome} />
       {podeEditar && !item.arquivado && (
         <button type="button" className="btn btn-fantasma btn-icone size-11 md:size-8" aria-label={`Editar ${item.nome}`} data-dica="Editar" onClick={onEditar}>
@@ -56,7 +56,7 @@ function Acoes({ tabela, item, onEditar }: { tabela: "titulares" | "pessoas"; it
           {item.arquivado ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
         </button>
       )}
-    </>
+    </span>
   );
 }
 
@@ -109,15 +109,15 @@ export function SecaoTitulares({ titulares }: { titulares: TitularCadastro[] }) 
           <p className="text-texto-2 text-[13px]">Cadastre a empresa e ligue as contas a ela para filtrar o painel por titular.</p>
         </div>
       ) : (
-        <ul className="divide-borda border-borda divide-y rounded-lg border">
+        <ul className="divide-borda divide-y">
           {titulares.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-x-3 px-3 py-2.5">
+            <li key={t.id} className="flex items-center gap-x-3 py-3">
               {t.tipo === "pj" ? (
                 <Building2 className="text-texto-3 size-5 shrink-0" aria-hidden />
               ) : (
                 <UserRound className="text-texto-3 size-5 shrink-0" aria-hidden />
               )}
-              <span className="min-w-0 flex-1 basis-48">
+              <span className="min-w-0 flex-1">
                 <span className={`block truncate text-[14px] font-medium ${t.arquivado ? "text-texto-3" : ""}`}>{t.nome}</span>
                 <span className="text-texto-3 block text-[12.5px]">
                   {[t.tipo === "pj" ? "Empresa" : "Pessoa física", documentoOculto(t.documento), t.contas.length ? t.contas.join(", ") : "Nenhuma conta ligada"]
@@ -249,10 +249,10 @@ export function SecaoClientesFornecedores({ pessoas }: { pessoas: PessoaCadastro
           <p className="font-medium">{pessoas.length ? "Ninguém com esse filtro" : "Nenhum cliente ou fornecedor"}</p>
         </div>
       ) : (
-        <ul className="divide-borda border-borda divide-y rounded-lg border">
+        <ul className="divide-borda divide-y">
           {lista.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-3 px-3 py-2.5">
-              <span className="min-w-0 flex-1 basis-48">
+            <li key={p.id} className="flex items-center gap-x-3 py-3">
+              <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-medium">{p.nome}</span>
                 <span className="text-texto-3 block text-[12.5px] break-words">
                   {[TIPO_PESSOA[p.tipo], documentoOculto(p.documento), p.email, p.telefone].filter(Boolean).join(" · ")}

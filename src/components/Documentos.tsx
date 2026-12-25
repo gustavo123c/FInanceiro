@@ -61,7 +61,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
       </div>
 
       {todos.length === 0 ? (
-        <div className="card vazio">
+        <div className="solta vazio">
           <span className="vazio-icone">
             <FileText className="size-5" aria-hidden />
           </span>
@@ -133,7 +133,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
           {filtrados.length === 0 ? (
             <p className="text-texto-2 py-10 text-center text-[14px]">Nenhum documento com esses filtros.</p>
           ) : (
-            <ul className="card divide-borda divide-y p-0">
+            <ul className="solta divide-borda divide-y">
               {filtrados.slice(0, limite).map((d) => (
                 <LinhaAnexo
                   key={d.id}

@@ -40,8 +40,8 @@ export function PendenciasDaConta({ conta, pendentes, candidatos, negados }: Pic
     });
 
   return (
-    <section aria-label={conta.nome} className="card overflow-hidden p-0">
-      <Link href={`/contas/${conta.id}`} className="border-borda hover:bg-superficie-2 flex items-center gap-3 border-b px-4 py-3 md:px-5">
+    <section aria-label={conta.nome} className="solta">
+      <Link href={`/contas/${conta.id}`} className="linha-toque border-borda flex items-center gap-3 border-b py-3">
         <span className="min-w-0 flex-1">
           <h2 className="titulo-secao truncate">{conta.nome}</h2>
           <span className="text-texto-2 block text-[13px]">
@@ -76,7 +76,7 @@ export function PendenciasDaConta({ conta, pendentes, candidatos, negados }: Pic
           />
         ))}
         {soltos.slice(0, MOSTRAR).map((i) => (
-          <li key={i.id} className="flex flex-wrap items-baseline gap-x-3 px-4 py-3 text-[14px] md:px-5">
+          <li key={i.id} className="flex flex-wrap items-baseline gap-x-3 py-3 text-[14px]">
             <span className="min-w-0 flex-1 truncate">{i.descricao}</span>
             <ValorLiquido centavos={i.valorCentavos} className="font-medium" />
             <span className="text-texto-3 w-full text-[12.5px]">{formatarData(i.data)} · Sem lançamento parecido</span>
