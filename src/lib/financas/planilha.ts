@@ -36,7 +36,21 @@ export type SentidoPositivo = "saida" | "entrada";
 
 // Nomes de coluna reconhecidos (já normalizados).
 const SINONIMOS: Record<Campo, string[]> = {
-  data: ["data", "dia", "date", "quando", "data lancamento", "data do lancamento", "data da compra", "data movimento", "dt"],
+  data: [
+    "data",
+    "dia",
+    "date",
+    "quando",
+    "data lancamento",
+    "data do lancamento",
+    "data da compra",
+    "data movimento",
+    "data mov",
+    "data hora",
+    "data e hora",
+    "release date",
+    "dt",
+  ],
   descricao: [
     "descricao",
     "historico",
@@ -55,17 +69,19 @@ const SINONIMOS: Record<Campo, string[]> = {
     "destino",
     "origem destino",
     "local",
+    "transaction type",
   ],
-  valor: ["valor", "valor r", "valor rs", "quantia", "montante", "amount", "preco", "total", "valor brl"],
+  valor: ["valor", "quantia", "montante", "amount", "preco", "total", "transaction net amount"],
   entrada: ["entrada", "entradas", "credito", "creditos", "recebido", "recebidos", "receita", "receitas"],
   saida: ["saida", "saidas", "debito", "debitos", "despesa", "despesas", "pago", "gasto", "gastos"],
-  tipo: ["tipo", "natureza", "movimento", "tipo de movimento", "entrada saida", "e s"],
+  tipo: ["tipo", "natureza", "movimento", "tipo de movimento", "entrada saida", "e s", "deb cred", "d c", "debito credito"],
   categoria: ["categoria", "category", "grupo", "classificacao"],
   pessoa: ["pessoa", "contato", "quem", "favorecido", "pagador", "beneficiario"],
 };
 
 function campoDoCabecalho(texto: string): Campo | null {
-  const n = normalizar(texto);
+  // "Crédito (R$)" e "Valor BRL" são a mesma coluna sem a moeda.
+  const n = normalizar(texto).replace(/ (r|rs|brl|em r|em reais)$/, "");
   if (!n) return null;
   for (const campo of Object.keys(SINONIMOS) as Campo[]) {
     if (SINONIMOS[campo].includes(n)) return campo;
@@ -130,7 +146,7 @@ export function lerData(c: Celula, hoje: string): string | null {
     return null;
   }
   const s = String(c).trim();
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? s.match(/^(20\d{2})(0[1-9]|1[0-2])([0-3]\d)$/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = s.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?(?:\s|$)/);
   if (m) {
@@ -155,6 +171,7 @@ export function lerValor(c: Celula): number | null {
   if (typeof c !== "string") return null;
   let s = c.trim().replace(/\s/g, "").replace(/^r\$/i, "").replace(/r\$/i, "");
   let negativo = false;
+  if (s.startsWith("+")) s = s.slice(1).replace(/^r\$/i, "");
   if (/^\(.*\)$/.test(s)) {
     negativo = true;
     s = s.slice(1, -1);
@@ -212,11 +229,37 @@ export interface OpcoesLeitura {
   regras?: RegraCategorizacao[];
 }
 
-/** Escolhe o sentido dos valores positivos: se a planilha tem negativos, positivo = entrada. */
+const RE_PAGAMENTO = /\b(pagamentos?|pagto|pgto)\b/;
+const RE_ABATE_FATURA = /\b(pagamentos?|pagto|pgto|estornos?|creditos?|devoluc\w*|reembolso|descontos?|cashback|ajuste|cancelamento)\b/;
+const RE_RECEBIDO = /\b(recebid[oa]s?|salario|remuneracao|proventos?|depositos?|rendimentos?|resgates?|pix|ted|cred)\b/;
+
+/**
+ * Na fatura do cartão a compra vem positiva e o pagamento negativo, ao contrário da conta. Só diz que sim quando os
+ * negativos são todos pagamento ou estorno, nada positivo parece dinheiro recebido e o arquivo tem cara de cartão.
+ */
+export function pareceFatura(cabecalho: Celula[], itens: { descricao: string; valor: number }[]): boolean {
+  const nomes = cabecalho.map((c) => normalizar(String(c ?? "")));
+  const desc = itens.map((i) => ({ d: normalizar(i.descricao), positivo: i.valor > 0 }));
+  const abates = desc.filter((i) => !i.positivo);
+  return (
+    desc.some((i) => i.positivo) &&
+    !desc.some((i) => i.positivo && RE_RECEBIDO.test(i.d)) &&
+    abates.every((i) => RE_ABATE_FATURA.test(i.d)) &&
+    (abates.some((i) => /\bpagamentos? (recebido|valido)/.test(i.d)) ||
+      nomes.some((n) => /^(estabelecimento|parcelas?|portador|final do cartao|cartao)\b/.test(n)) ||
+      (nomes.includes("title") && nomes.includes("amount")))
+  );
+}
+
+/** Escolhe o sentido dos valores positivos: se a planilha tem negativos, positivo = entrada, a não ser na fatura do cartão. */
 export function sentidoProvavel(linhas: Celula[][], mapa: MapaColunas, linhaCabecalho: number): SentidoPositivo {
   if (mapa.valor === undefined) return "saida";
-  const temNegativo = linhas.slice(linhaCabecalho + 1).some((l) => (lerValor(l[mapa.valor!]) ?? 0) < 0);
-  return temNegativo ? "entrada" : "saida";
+  const itens = linhas
+    .slice(linhaCabecalho + 1)
+    .map((l) => ({ descricao: mapa.descricao === undefined ? "" : String(l[mapa.descricao] ?? ""), valor: lerValor(l[mapa.valor!]) ?? 0 }))
+    .filter((i) => i.valor !== 0);
+  if (!itens.some((i) => i.valor < 0)) return "saida";
+  return pareceFatura(linhas[linhaCabecalho] ?? [], itens) ? "saida" : "entrada";
 }
 
 export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado[] {
@@ -244,7 +287,9 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
 
     const descricaoBruta = mapa.descricao !== undefined ? titulo(l[mapa.descricao]) : "";
     const descNorm = normalizar(descricaoBruta);
-    if (/^(total|saldo|subtotal)\b/.test(descNorm)) continue;
+    // Rodapé e linhas de saldo: a palavra pode estar na coluna da data ("Total;;;2.500,00").
+    const RE_TOTAL = /^(total|saldo|subtotal|s a l d o)\b/;
+    if (RE_TOTAL.test(descNorm) || (!descNorm && RE_TOTAL.test(normalizar(titulo(preenchidas[0]))))) continue;
 
     // Valor e tipo
     let valor: number | null = null;
@@ -271,7 +316,8 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
       if (v !== null && v !== 0) {
         valor = Math.abs(v);
         if (!tipo && !tipoDaSecao) {
-          if (v < 0) tipo = o.sentidoPositivo === "entrada" ? "saida" : "entrada";
+          // Pagar a fatura não é ganho: na fatura do cartão o pagamento vem negativo.
+          if (v < 0) tipo = o.sentidoPositivo === "entrada" ? "saida" : RE_PAGAMENTO.test(descNorm) ? "transferencia" : "entrada";
           else tipo = o.sentidoPositivo;
         }
       }
@@ -318,9 +364,20 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
 /** Lê CSV com separador ; , ou tab e aspas. */
 export function lerCSV(texto: string): string[][] {
   const t = texto.replace(/^﻿/, "");
-  const primeira = t.split(/\r?\n/, 1)[0] ?? "";
-  const contar = (sep: string) => primeira.split(sep).length;
-  const sep = [";", "\t", ","].sort((a, b) => contar(b) - contar(a))[0];
+  // O separador é o que mais se repete igual linha a linha: o começo do arquivo costuma ter só o nome do banco.
+  const amostra = t
+    .split(/\r?\n/, 40)
+    .map((l) => l.replace(/"[^"]*"/g, ""))
+    .filter((l) => l.trim());
+  const pontos = (sep: string) => {
+    const linhasPorQuantidade = new Map<number, number>();
+    for (const l of amostra) {
+      const n = l.split(sep).length - 1;
+      if (n) linhasPorQuantidade.set(n, (linhasPorQuantidade.get(n) ?? 0) + 1);
+    }
+    return Math.max(0, ...[...linhasPorQuantidade].map(([n, linhas]) => linhas + n / 1000));
+  };
+  const sep = [";", "\t", ","].sort((a, b) => pontos(b) - pontos(a))[0];
   const linhas: string[][] = [];
   let linha: string[] = [];
   let cel = "";

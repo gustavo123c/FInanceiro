@@ -8,7 +8,16 @@ import { Folha } from "@/components/ui/Folha";
 import { ValorLiquido } from "@/components/ui/Valor";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { detectarColunasExtrato, lerExtratoCSV, mapaCompleto, MAX_ITENS_EXTRATO, type CampoCSV, type ExtratoLido, type MapaCSV } from "@/lib/financas/extrato";
+import {
+  detectarColunasExtrato,
+  lerExtratoCSV,
+  mapaCompleto,
+  MAX_ITENS_EXTRATO,
+  sinalTrocado,
+  type CampoCSV,
+  type ExtratoLido,
+  type MapaCSV,
+} from "@/lib/financas/extrato";
 import { ehOFX, lerExtratos } from "@/lib/financas/ofx";
 import { lerCSV } from "@/lib/financas/planilha";
 import { lerTexto } from "@/lib/ler-texto";
@@ -25,6 +34,7 @@ const CAMPOS: { campo: CampoCSV; rotulo: string }[] = [
   { campo: "entrada", rotulo: "Valor que entrou" },
   { campo: "saida", rotulo: "Valor que saiu" },
   { campo: "saldo", rotulo: "Saldo depois" },
+  { campo: "natureza", rotulo: "Débito ou crédito (D/C)" },
 ];
 const PREVIA = 20;
 const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
@@ -77,7 +87,8 @@ export function EnviarExtrato({
       }
       const linhas = /\.(csv|tsv|txt)$/i.test(f.name) ? lerCSV(texto).filter((l, i, t) => i < t.length - 1 || l.some(Boolean)) : [];
       if (!linhas.some((l) => l.length > 1)) return erro("Esse arquivo não é um extrato em OFX ou CSV.");
-      setArquivo({ origem: "csv", nome: f.name, linhas, ...detectarColunasExtrato(linhas), inverter: false });
+      const colunas = detectarColunasExtrato(linhas);
+      setArquivo({ origem: "csv", nome: f.name, linhas, ...colunas, inverter: sinalTrocado(linhas, colunas) });
     });
   }
 

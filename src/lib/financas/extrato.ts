@@ -1,5 +1,5 @@
 // Formato único das transações do banco. OFX, CSV e provedores bancários viram isto antes de qualquer regra.
-import { lerData, lerValor, type Celula } from "./planilha";
+import { adivinharColunas, lerData, lerValor, pareceFatura, type Celula } from "./planilha";
 import { normalizar } from "./texto";
 
 export interface TransacaoExtrato {
@@ -61,16 +61,17 @@ export function ehLinhaDeSaldo(descricao: string): boolean {
 export const baseDoItem = (i: TransacaoExtrato) => `${i.data}|${i.valorCentavos}|${normalizar(i.descricao)}`;
 
 // ---------------------------------------------------------------- CSV
-export type CampoCSV = "data" | "descricao" | "valor" | "entrada" | "saida" | "saldo";
+export type CampoCSV = "data" | "descricao" | "valor" | "entrada" | "saida" | "saldo" | "natureza";
 export type MapaCSV = Partial<Record<CampoCSV, number>>;
 
 const NOMES: Record<CampoCSV, RegExp> = {
-  data: /^(data|date|dia|dt)\b/,
-  descricao: /^(descricao|historico|lancamento|memo|description|detalhes?|titulo|title|estabelecimento|complemento)\b/,
-  valor: /^(valor|amount|quantia|montante)\b/,
+  data: /^(data|date|dia|dt|release date)\b/,
+  descricao: /^(descricao|historico|lancamento|memo|description|detalhes?|titulo|title|estabelecimento|complemento|transaction type)\b/,
+  valor: /^(valor|amount|quantia|montante|transaction net amount)\b/,
   entrada: /^(entradas?|creditos?|valor (do )?credito|credit)\b/,
   saida: /^(saidas?|debitos?|valor (do )?debito|debit)\b/,
-  saldo: /^(saldo|balance)\b/,
+  saldo: /^(saldo|balance|partial balance)\b/,
+  natureza: /^(deb cred|d c|debito credito|natureza)$/,
 };
 
 /** Acha a linha de cabeçalho e as colunas. Sem cabeçalho, devolve -1 e o mapa vazio para a pessoa preencher. */
@@ -79,12 +80,27 @@ export function detectarColunasExtrato(linhas: Celula[][]): { linhaCabecalho: nu
     const mapa: MapaCSV = {};
     linhas[i].forEach((c, col) => {
       const n = normalizar(String(c ?? ""));
-      const campo = (Object.keys(NOMES) as CampoCSV[]).find((k) => NOMES[k].test(n));
+      const campo = NOMES.natureza.test(n) ? "natureza" : (Object.keys(NOMES) as CampoCSV[]).find((k) => NOMES[k].test(n));
       if (campo && mapa[campo] === undefined) mapa[campo] = col;
     });
     if (mapa.data !== undefined && (mapa.valor !== undefined || mapa.entrada !== undefined || mapa.saida !== undefined)) return { linhaCabecalho: i, mapa };
   }
+  // O CSV de alguns bancos já começa nos lançamentos.
+  const { data, valor, descricao } = adivinharColunas(linhas, "2099-12-31");
+  const serve = (l: Celula[]) => data !== undefined && valor !== undefined && lerData(l[data], "2099-12-31") !== null && lerValor(l[valor]) !== null;
+  if (linhas.length && serve(linhas[0]) && linhas.filter(serve).length >= linhas.length * 0.7) return { linhaCabecalho: -1, mapa: { data, valor, descricao } };
   return { linhaCabecalho: -1, mapa: {} };
+}
+
+/** O arquivo é a fatura do cartão (a compra vem positiva)? Então o sinal precisa ser trocado. */
+export function sinalTrocado(linhas: Celula[][], o: { mapa: MapaCSV; linhaCabecalho: number }): boolean {
+  const { valor, descricao, natureza } = o.mapa;
+  if (valor === undefined || natureza !== undefined) return false;
+  const itens = linhas
+    .slice(o.linhaCabecalho + 1)
+    .map((l) => ({ descricao: descricao === undefined ? "" : String(l[descricao] ?? ""), valor: lerValor(l[valor]) ?? 0 }))
+    .filter((i) => i.valor !== 0);
+  return pareceFatura(linhas[o.linhaCabecalho] ?? [], itens);
 }
 
 export const mapaCompleto = (m: MapaCSV) => m.data !== undefined && (m.valor !== undefined || m.entrada !== undefined || m.saida !== undefined);
@@ -128,6 +144,9 @@ export function lerExtratoCSV(linhas: Celula[][], o: { mapa: MapaCSV; linhaCabec
     else if (saida) valor = -Math.abs(saida);
     else if (mapa.valor !== undefined) valor = lerValor(celula(l, "valor"));
     else if (entrada === 0 || saida === 0) valor = 0;
+    // Coluna só com D ou C, e o valor sem sinal.
+    const natureza = normalizar(String(celula(l, "natureza") ?? ""));
+    if (valor !== null && /^(d|deb|debito)$/.test(natureza)) valor = -Math.abs(valor);
     if (valor !== null && o.inverter) valor = -valor;
 
     const t = normalizarTransacao({ data, valorCentavos: valor, descricao });
