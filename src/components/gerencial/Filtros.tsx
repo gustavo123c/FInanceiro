@@ -30,7 +30,7 @@ export function Filtros({ rota, lido, manter = {} }: { rota: string; lido: Retur
             data-ativo={periodo === p.valor}
             aria-current={periodo === p.valor ? "true" : undefined}
           >
-            {p.valor === "mes" ? "Mês" : p.rotulo}
+            {p.rotulo}
           </Link>
         ))}
       </nav>

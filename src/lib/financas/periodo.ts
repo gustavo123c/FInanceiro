@@ -57,7 +57,7 @@ export function rotuloDiaLongo(iso: string | null, hoje: string): string {
 export type Periodo = "mes" | "3m" | "6m" | "ano" | "personalizado";
 
 export const PERIODOS: { valor: Periodo; rotulo: string }[] = [
-  { valor: "mes", rotulo: "Este mês" },
+  { valor: "mes", rotulo: "Mês" },
   { valor: "3m", rotulo: "3 meses" },
   { valor: "6m", rotulo: "6 meses" },
   { valor: "ano", rotulo: "Ano" },

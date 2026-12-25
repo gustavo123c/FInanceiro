@@ -43,7 +43,7 @@ export function mensagemCobranca(d: Devedor): string {
   } else {
     corpo = `Passando para lembrar dos ${valor} que ficaram em aberto.`;
   }
-  return `Oi, ${primeiro}! Tudo bem? ${corpo}\nQuando puder, me avisa. Obrigado!`;
+  return `Oi, ${primeiro}! Tudo bem? ${corpo}\nQuando puder, me avisa. Valeu!`;
 }
 
 /** Abre o WhatsApp com a mensagem pronta; a pessoa escolhe o contato. */

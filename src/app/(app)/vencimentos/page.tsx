@@ -56,7 +56,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
   const vencidas = emAberto.filter((t) => situacaoDe(t, hoje) === "vencida");
   const semana = emAberto.filter((t) => ref(t) >= hoje && ref(t) <= somarDias(hoje, 7));
   const cartoes = [
-    ["Vencidas", vencidas, vencidas.length > 0 ? "text-alerta" : ""],
+    ["Vencidas", vencidas, vencidas.length > 0 ? "text-perigo" : ""],
     ["Até 7 dias", semana, ""],
     ["Em aberto", emAberto, ""],
   ] as const;

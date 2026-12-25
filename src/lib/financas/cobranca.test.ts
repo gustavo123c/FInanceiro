@@ -22,7 +22,7 @@ describe("cobrança da espera", () => {
 
   it("não repete a descrição quando ela é o próprio nome", () => {
     const [d] = agruparPorPessoa([item("1", null, "Caio", 6500)]);
-    expect(mensagemCobranca(d)).toBe("Oi, Caio! Tudo bem? Passando para lembrar dos R$ 65,00 que ficaram em aberto.\nQuando puder, me avisa. Obrigado!");
+    expect(mensagemCobranca(d)).toBe("Oi, Caio! Tudo bem? Passando para lembrar dos R$ 65,00 que ficaram em aberto.\nQuando puder, me avisa. Valeu!");
   });
 
   it("link do WhatsApp sem número, com texto codificado", () => {

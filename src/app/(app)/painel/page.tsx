@@ -39,7 +39,7 @@ function Vencimento({ titulo, c, href, alerta }: { titulo: string; c: Contas; hr
         <span className="block text-[14px] font-medium">{titulo}</span>
         <span className="text-texto-3 text-[12.5px]">{contas(c.quantidade)}</span>
       </span>
-      <span className={`valor text-[15px] font-medium ${alerta ? "text-alerta" : ""}`}>{formatarBRL(c.total)}</span>
+      <span className={`valor text-[15px] font-medium ${alerta ? "text-perigo" : ""}`}>{formatarBRL(c.total)}</span>
       <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
     </Link>
   );

@@ -42,6 +42,7 @@ function Linha({
   const deslizar = deslizarPedido && podeEditar && t.status !== "cancelado";
   const emAberto = t.status !== "pago" && t.status !== "cancelado";
   const vencido = emAberto && !!t.vencimento && t.vencimento < hojeISO();
+  const textoPrazo = t.vencimento ? `${vencido ? "venceu" : "vence"} ${prazo(t.vencimento, hojeISO())}` : "";
   const [dx, setDx] = useState(0);
   const [arrastando, setArrastando] = useState(false);
   const [saindo, setSaindo] = useState(false);
@@ -210,6 +211,8 @@ function Linha({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-medium md:text-[14px]">{t.descricao}</span>
             <span className="text-texto-3 block truncate text-[12px]">
+              {/* No celular não cabem os dois: numa conta em aberto, o prazo importa mais (o ícone já diz a categoria). */}
+              {emAberto && t.vencimento && <span className={`md:hidden ${vencido ? "text-perigo" : ""}`}>{textoPrazo}</span>}
               {t.anexos > 0 && (
                 <span title={t.anexos === 1 ? "1 anexo" : `${t.anexos} anexos`}>
                   <Paperclip className="-mt-0.5 mr-0.5 inline size-3" aria-hidden />
@@ -217,7 +220,7 @@ function Linha({
                   <span className="sr-only">{t.anexos === 1 ? " anexo" : " anexos"}</span> ·{" "}
                 </span>
               )}
-              {meta.join(" · ")}
+              <span className={emAberto && t.vencimento ? "max-md:hidden" : ""}>{meta.join(" · ")}</span>
               {faturaIgnorada && " · não entra no total (modo por compra)"}
             </span>
           </span>
@@ -226,8 +229,7 @@ function Linha({
             {(t.prioridade === "alta" || t.prioridade === "urgente") && emAberto && <IconePrioridade prioridade={t.prioridade} />}
             {emAberto && t.vencimento && (
               <span className={`valor text-[12px] ${vencido ? "text-perigo" : "text-texto-3"}`} title={vencido ? "Vencido" : "Vencimento"}>
-                {vencido ? "venceu " : "vence "}
-                {prazo(t.vencimento, hojeISO())}
+                {textoPrazo}
               </span>
             )}
             {t.status !== "pago" && <SeloStatus status={t.status} />}
