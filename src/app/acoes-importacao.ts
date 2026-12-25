@@ -6,7 +6,7 @@ import { erroDoBanco, registrarErro } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { padronizarCategoria } from "@/lib/financas/categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "@/lib/financas/texto";
-import { MAX_LINHAS, TAMANHO_LOTE } from "@/lib/importar-lotes";
+import { MAX_LINHAS, porTamanho, TAMANHO_LOTE } from "@/lib/importar-lotes";
 
 const item = z.object({
   data: z
@@ -37,8 +37,7 @@ export async function verificarDuplicatas(itens: { data: string | null; valorCen
   const contaId = await contaPrincipal(u.supabase);
   const chaves = itens.map((i) => chaveDuplicata({ ...i, contaId }));
   const existentes = new Set<string>();
-  const unicas = [...new Set(chaves)];
-  const grupos = Array.from({ length: Math.ceil(unicas.length / 150) }, (_, k) => unicas.slice(k * 150, (k + 1) * 150));
+  const grupos = porTamanho([...new Set(chaves)]);
   // Cinco consultas de cada vez: rápido sem ocupar o banco inteiro.
   for (let i = 0; i < grupos.length; i += 5) {
     const respostas = await Promise.all(
@@ -103,11 +102,8 @@ export async function importarLote(entrada: z.infer<typeof lote>): Promise<Resul
 /** Procura em grupos: a lista de nomes vai no endereço do pedido e não pode crescer sem limite. */
 async function pessoasPorNome(supabase: Cliente, nomes: string[]) {
   const mapa = new Map<string, string>();
-  for (let i = 0; i < nomes.length; i += 100) {
-    const { data, error } = await supabase
-      .from("pessoas")
-      .select("id, nome_normalizado")
-      .in("nome_normalizado", nomes.slice(i, i + 100));
+  for (const grupo of porTamanho(nomes)) {
+    const { data, error } = await supabase.from("pessoas").select("id, nome_normalizado").in("nome_normalizado", grupo);
     if (error) throw error;
     data.forEach((p) => mapa.set(p.nome_normalizado, p.id));
   }
@@ -208,7 +204,7 @@ async function gravarLote(
   return erroDoBanco(et, "Não foi possível salvar os lançamentos.");
 }
 
-const LOTE_DESFAZER = 200;
+const LOTE_DESFAZER = 150;
 
 /** Cancela o que veio da importação, até 2.000 por pedido: `faltam` diz se é preciso chamar de novo. */
 export async function desfazerImportacao(importacaoId: string): Promise<{ ok: true; faltam: boolean } | { ok: false; erro: string }> {

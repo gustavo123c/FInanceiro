@@ -98,7 +98,7 @@ test("planilha: importa, desfaz e respeita o limite do plano", async ({ page }) 
       await page.locator("input[type=file]").setInputFiles([]);
       await page.locator("input[type=file]").setInputFiles(planilha(n));
       await expect(salvar).toBeVisible({ timeout: 4000 });
-    }).toPass();
+    }).toPass({ timeout: 25_000 });
     await salvar.click();
   };
 

@@ -52,3 +52,22 @@ export async function enviarLotes<T>(
   }
   return { ok: true };
 }
+
+/**
+ * Divide uma lista de textos para um filtro "in": ela vai no endereço do pedido, e o servidor recusa endereços
+ * com mais de 8 mil caracteres. Conta o tamanho já codificado, porque acento e barra ocupam mais.
+ */
+export function porTamanho(valores: string[], maximo = 6000): string[][] {
+  const grupos: string[][] = [];
+  let usado = Infinity;
+  for (const v of valores) {
+    const tamanho = encodeURIComponent(v).length + 9; // vírgula e aspas, também codificadas
+    if (usado + tamanho > maximo) {
+      grupos.push([]);
+      usado = 0;
+    }
+    grupos[grupos.length - 1].push(v);
+    usado += tamanho;
+  }
+  return grupos;
+}

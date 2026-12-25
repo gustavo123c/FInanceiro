@@ -352,11 +352,11 @@ export async function cancelarLancamentos(ids: string[]): Promise<{ ok: boolean;
   if (!u || !lista.success) return { ok: false, ids: [] };
   const feitos: string[] = [];
   // Em lotes: o endereço da chamada tem limite de tamanho.
-  for (let i = 0; i < lista.data.length; i += 200) {
+  for (let i = 0; i < lista.data.length; i += 150) {
     const { data, error } = await u.supabase
       .from("transacoes")
       .update({ status: "cancelado" })
-      .in("id", lista.data.slice(i, i + 200))
+      .in("id", lista.data.slice(i, i + 150))
       .neq("status", "cancelado")
       .select("id");
     if (error) break;
@@ -408,11 +408,11 @@ export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string
   let alteradas = 0;
   let falhou = false;
   // Em lotes: o endereço da chamada tem limite de tamanho.
-  for (let i = 0; i < ids.length && !falhou; i += 200) {
+  for (let i = 0; i < ids.length && !falhou; i += 150) {
     const { data, error } = await u.supabase
       .from("transacoes")
       .update({ categoria_id: categoriaId })
-      .in("id", ids.slice(i, i + 200))
+      .in("id", ids.slice(i, i + 150))
       .eq("tipo", "saida")
       .select("id");
     if (error) registrarErro("categoria em massa", error);

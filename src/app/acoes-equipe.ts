@@ -81,11 +81,11 @@ export async function atualizarFluxo(
     if (!Object.keys(dados).length) return { ok: true, alterados: 0 };
     let alterados = 0;
     // Em lotes: o endereço da chamada tem limite de tamanho.
-    for (let i = 0; i < lista.length; i += 200) {
+    for (let i = 0; i < lista.length; i += 150) {
       const { data, error } = await u.supabase
         .from("transacoes")
         .update(dados)
-        .in("id", lista.slice(i, i + 200))
+        .in("id", lista.slice(i, i + 150))
         .select("id");
       if (error?.code === "23503") throw new ErroVisivel("Essa opção não existe mais na empresa. Atualize a página.");
       erroBanco(error);

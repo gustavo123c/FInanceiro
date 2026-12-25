@@ -172,3 +172,12 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Ordem da Visão geral:** quanto sobrou, quanto dá para gastar, o que fazer, o que vem pela frente, para onde foi. Cada número aparece uma vez.
 - **"E se eu comprar?"** usa a mesma previsão do gráfico e não grava nada. A tela diz de que saldo parte e qual média diária usou.
 - **Celular:** alvo de toque de 44 px, e toda tela alcançável em dois toques (barra de baixo ou "Mais").
+
+## Segunda passada (25/12/2026)
+
+- **Tabela no celular vira lista:** nome e valor na primeira linha, o resto embaixo. Nada rola de lado, menos as faixas de abas e filtros, e nelas a aba atual começa à vista (`TrilhoAbas`).
+- **Dados da tela junto com o perfil:** `exigirComDados` pede os dois ao mesmo tempo; as regras de acesso do banco continuam decidindo o que volta. Com banco simulado a 20 ms, as idas por tela caíram de cerca de 20 para 6, e a resposta da maioria das telas ficou de 20% a 35% mais rápida.
+- **Relógio só depois de `await io()`** nas páginas: antes disso o Next recusa `new Date()`.
+- **Forma de pagamento** é opcional. Escolher uma conta de cartão já marca Crédito.
+- **Planilha em lotes de 500, até 20 mil linhas.** O navegador cria o código da importação e o de cada lote; o do lote fica no `envio_id` da primeira linha, então repetir um envio depois de uma queda não duplica. O limite do plano continua valendo.
+- **Teste do caminho completo** (`e2e/`, Playwright): roda no GitHub contra um Supabase que só existe durante o teste. Nunca aponte para o banco publicado: ele cria contas.

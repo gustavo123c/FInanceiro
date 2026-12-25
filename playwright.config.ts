@@ -20,6 +20,9 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
     contextOptions: { reducedMotion: "reduce" },
     trace: "off",
+    // Passo preso falha logo e diz onde, em vez de esperar o teste inteiro estourar.
+    actionTimeout: 15_000,
+    navigationTimeout: 20_000,
   },
   // Com E2E_URL, usa um site que já está no ar nesta máquina.
   webServer: process.env.E2E_URL

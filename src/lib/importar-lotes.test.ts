@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { emLotes, enviarLotes } from "./importar-lotes";
+import { emLotes, enviarLotes, porTamanho } from "./importar-lotes";
 
 const semEspera = async () => {};
 
@@ -50,5 +50,19 @@ describe("importação em lotes", () => {
     const enviar = vi.fn(async () => ({ ok: false as const, erro: "O plano permite 300" }));
     expect(await enviarLotes(emLotes([1]), { enviar, esperar: semEspera })).toEqual({ ok: false, erro: "O plano permite 300", proximo: 0 });
     expect(enviar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("porTamanho", () => {
+  it("mantém o pedido abaixo de 8 mil caracteres sem perder nem repetir nada", () => {
+    const chaves = Array.from({ length: 1000 }, (_, i) => `2026-12-25|${1000 + i}|pão de açúcar ${i}|00000000-0000-4000-8000-000000000007`);
+    const grupos = porTamanho(chaves);
+    expect(grupos.flat()).toEqual(chaves);
+    for (const g of grupos) expect(new URLSearchParams({ chave_dedup: `in.(${g.map((x) => `"${x}"`).join(",")})` }).toString().length).toBeLessThan(7000);
+  });
+
+  it("lista vazia não faz pedido, e um texto enorme vai sozinho", () => {
+    expect(porTamanho([])).toEqual([]);
+    expect(porTamanho(["a", "b".repeat(7000), "c"])).toEqual([["a"], ["b".repeat(7000)], ["c"]]);
   });
 });

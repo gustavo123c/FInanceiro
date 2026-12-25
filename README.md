@@ -72,6 +72,7 @@ npx supabase db reset       # recria o banco local do zero (apaga os dados locai
 
 ```sh
 npm test                 # testes automáticos (vitest): regras de cálculo e as regras do banco (RLS) num Postgres em memória
+npm run test:caminho     # um navegador cria conta, lança, paga, desfaz e importa (precisa do banco local e do build:local)
 npm run lint             # eslint
 npm run typecheck        # tipos
 npm run format:check     # prettier
@@ -93,7 +94,7 @@ Os testes cobrem, entre outros:
 Ele não muda dados: as escritas que deveriam passar gravam o mesmo valor que já estava. Os dois lançamentos de teste que
 cria ficam cancelados, porque lançamento não se apaga.
 
-O CI (`.github/workflows/ci.yml`) roda formatação, lint, tipos, testes, build e `npm audit` a cada envio.
+O CI (`.github/workflows/ci.yml`) roda formatação, lint, tipos, testes, build, `npm audit` e o caminho completo no navegador a cada envio.
 
 ## Cópia de segurança e restauração (ambiente local)
 
