@@ -95,6 +95,19 @@ describe("sugestão de pares", () => {
     expect(sugerirPares(i, cands, new Set(["i|t1"]))).toMatchObject([{ transacao: "t2" }]);
     expect(sugerirPares(i, cands, new Set(["i|t1", "i|t2"]))).toEqual([]);
   });
+  it("o tipo de comércio decide quando os nomes são diferentes", () => {
+    const itens = [item("posto", "2026-12-05", -5000, "POSTO SHELL SAO PAULO"), item("vivo", "2026-12-05", -5000, "VIVO MOVEL")];
+    const cands = [cand("c", "2026-12-05", -5000, { descricao: "celular" }), cand("g", "2026-12-05", -5000, { descricao: "gasolina" })];
+    expect(sugerirPares(itens, cands).find((p) => p.item === "posto")).toMatchObject({ transacao: "g", certeza: true });
+    expect(sugerirPares(itens, cands).find((p) => p.item === "vivo")).toMatchObject({ transacao: "c" });
+  });
+  it("dois itens diferentes do extrato e um lançamento só: pede para conferir", () => {
+    const itens = [item("a", "2026-12-22", -6000, "LOJA A"), item("b", "2026-12-22", -6000, "LOJA B")];
+    expect(sugerirPares(itens, [cand("t", "2026-12-22", -6000, { descricao: "presente" })])).toMatchObject([{ certeza: false }]);
+    // Com dois lançamentos também: não dá para saber qual é de qual, e o segundo não vira certo por sobra.
+    const dois = [cand("t", "2026-12-22", -6000, { descricao: "presente" }), cand("u", "2026-12-22", -6000, { descricao: "lembrança" })];
+    expect(sugerirPares(itens, dois).map((p) => p.certeza)).toEqual([false, false]);
+  });
   it("palavras genéricas do extrato não contam como nome parecido", () => {
     const p = sugerirPares([item("i", "2026-12-09", -100, "COMPRA CARTAO DEBITO")], [cand("t", "2026-12-04", -100, { descricao: "Compra no cartão" })]);
     expect(p).toMatchObject([{ dias: 5, certeza: false }]);

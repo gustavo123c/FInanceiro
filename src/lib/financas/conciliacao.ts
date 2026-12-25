@@ -1,5 +1,6 @@
 // Conciliação: o que o banco mostra no extrato contra o que foi lançado. Puro: servidor, navegador e testes.
 import type { StatusLancamento } from "@/lib/tipos-app";
+import { sugerirCategoria } from "./categorias";
 import type { TipoMovimento } from "./tipos";
 import { normalizar } from "./texto";
 
@@ -68,15 +69,16 @@ function parecidas(a: Set<string>, b: Set<string>): boolean {
  * negados: "item|lançamento" que a pessoa já disse que não é.
  */
 export function sugerirPares(itens: ItemParaCasar[], candidatos: Candidato[], negados: ReadonlySet<string> = new Set()): Par[] {
-  const porValor = new Map<number, (Candidato & { palavras: Set<string> })[]>();
+  const porValor = new Map<number, (Candidato & { palavras: Set<string>; ramo: string | null })[]>();
   for (const c of candidatos) {
     if (c.status === "cancelado" || c.efeito === 0) continue;
     const l = porValor.get(c.efeito) ?? [];
-    l.push({ ...c, palavras: palavras(`${c.descricao} ${c.pessoa ?? ""}`) });
+    l.push({ ...c, palavras: palavras(`${c.descricao} ${c.pessoa ?? ""}`), ramo: sugerirCategoria(c.descricao) });
     porValor.set(c.efeito, l);
   }
   const opcoes = itens.flatMap((i) => {
     const doItem = palavras(i.descricao);
+    const ramo = sugerirCategoria(i.descricao);
     return (porValor.get(i.valorCentavos) ?? []).flatMap((c) => {
       if (negados.has(`${i.id}|${c.id}`)) return [];
       const aberto = c.status !== "pago";
@@ -84,26 +86,48 @@ export function sugerirPares(itens: ItemParaCasar[], candidatos: Candidato[], ne
       const dias = datas.length ? Math.min(...datas.map((d) => distancia(d, i.data))) : null;
       if (dias !== null && dias > (aberto ? DIAS_ABERTO : DIAS_PAGO)) return [];
       const nome = parecidas(doItem, c.palavras);
-      const custo = (dias ?? 6) * 10 + (aberto ? 5 : 0) - (nome ? 25 : 0);
+      // "Posto Shell" no banco e "gasolina" no lançamento: nomes diferentes, mesmo tipo de comércio.
+      const mesmoRamo = !nome && ramo !== null && ramo === c.ramo;
+      const custo = (dias ?? 6) * 10 + (aberto ? 5 : 0) - (nome ? 25 : mesmoRamo ? 15 : 0);
       const perto = dias !== null && (dias <= 3 || (nome && dias <= (aberto ? 10 : 5)));
-      return [{ item: i.id, transacao: c.id, dias, nome, perto, custo, texto: normalizar(c.descricao) }];
+      return [{ item: i.id, transacao: c.id, dias, nome, mesmoRamo, perto, custo, texto: normalizar(c.descricao) }];
     });
   });
   opcoes.sort((a, b) => a.custo - b.custo || a.item.localeCompare(b.item) || a.transacao.localeCompare(b.transacao));
 
   const usados = new Set<string>();
-  const pares: Par[] = [];
+  const escolhidas: typeof opcoes = [];
   for (const o of opcoes) {
     if (usados.has(o.item) || usados.has(o.transacao)) continue;
-    // Outro lançamento livre, diferente e quase tão provável: não dá para ter certeza sozinho.
-    const rival =
-      !o.nome &&
-      opcoes.some((r) => r.item === o.item && r.transacao !== o.transacao && !usados.has(r.transacao) && r.texto !== o.texto && r.custo - o.custo <= 10);
     usados.add(o.item);
     usados.add(o.transacao);
-    pares.push({ item: o.item, transacao: o.transacao, dias: o.dias, certeza: !rival && o.perto });
+    escolhidas.push(o);
   }
-  return pares;
+
+  // Só há certeza se nenhuma outra combinação for quase tão provável: ligar este item a um lançamento livre, trocar os
+  // pares com outro item, ou um item que ficou sem par servir para o mesmo lançamento.
+  const custoDe = new Map(opcoes.map((o) => [`${o.item}|${o.transacao}`, o.custo]));
+  const parDe = new Map(escolhidas.map((o) => [o.transacao, o]));
+  const textoItem = new Map(itens.map((i) => [i.id, normalizar(i.descricao)]));
+  const porItem = new Map<string, typeof opcoes>();
+  const porLancamento = new Map<string, typeof opcoes>();
+  for (const o of opcoes) {
+    porItem.set(o.item, [...(porItem.get(o.item) ?? []), o]);
+    porLancamento.set(o.transacao, [...(porLancamento.get(o.transacao) ?? []), o]);
+  }
+  const emDuvida = (o: (typeof opcoes)[number]) => {
+    if (o.nome) return false;
+    const outroLancamento = porItem.get(o.item)!.some((r) => {
+      if (r.texto === o.texto) return false;
+      const dele = parDe.get(r.transacao);
+      const troca = dele ? (custoDe.get(`${dele.item}|${o.transacao}`) ?? Infinity) - dele.custo : 0;
+      return r.custo - o.custo + troca <= 10;
+    });
+    const outroItem = () =>
+      porLancamento.get(o.transacao)!.some((r) => !usados.has(r.item) && textoItem.get(r.item) !== textoItem.get(o.item) && r.custo - o.custo <= 10);
+    return outroLancamento || outroItem();
+  };
+  return escolhidas.map((o) => ({ item: o.item, transacao: o.transacao, dias: o.dias, certeza: o.perto && !emDuvida(o) }));
 }
 
 /** Tipo provável de um item que ainda não foi lançado (a pessoa confere antes de salvar). */
