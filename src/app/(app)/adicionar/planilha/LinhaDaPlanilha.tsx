@@ -5,7 +5,7 @@ import { AlertTriangle, ChevronDown } from "lucide-react";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL, parseValorBR } from "@/lib/financas/dinheiro";
 import { TEXTO_AVISO, type ItemImportado } from "@/lib/financas/planilha";
-import type { TipoMovimento } from "@/lib/financas/tipos";
+import { FORMAS_PAGAMENTO, type TipoMovimento } from "@/lib/financas/tipos";
 
 export interface Linha extends ItemImportado {
   chave: number;
@@ -43,6 +43,7 @@ export const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
 }) {
   const [aberta, setAberta] = useState(!l.data || !l.valorTexto || !l.descricao);
   const valor = parseValorBR(l.valorTexto);
+  const extras = [l.tipo !== "transferencia" && l.formaPagamento ? FORMAS_PAGAMENTO[l.formaPagamento] : null, l.observacao].filter(Boolean).join(" · ");
   return (
     <li
       className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 py-3 lg:grid-cols-[auto_9rem_1fr_8rem_9rem_12rem_10rem] lg:items-center ${l.marcado ? "" : "opacity-60"}`}
@@ -134,6 +135,7 @@ export const LinhaDaPlanilha = memo(function LinhaDaPlanilha({
           onChange={(e) => onMudar(l.chave, { pessoa: e.target.value || null })}
         />
       </div>
+      {extras && <p className={`text-texto-3 col-start-2 truncate text-[12.5px] lg:col-span-6 lg:block ${aberta ? "" : "hidden"}`}>{extras}</p>}
       {l.avisos.length > 0 && (
         <p className="col-start-2 flex flex-wrap items-center gap-1.5 text-xs lg:col-span-6">
           <AlertTriangle className="text-alerta size-3.5" />

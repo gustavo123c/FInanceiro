@@ -117,6 +117,21 @@ describe("planilha feita à mão", () => {
     expect(itens[1]).toMatchObject({ tipo: "entrada", valorCentavos: 32000 });
   });
 
+  it("forma de pagamento e observação vêm juntas; o que não se reconhece fica em branco", () => {
+    const itens = ler([
+      ["Data", "Descrição", "Valor", "Forma de pagamento", "Obs."],
+      ["01/12/2026", "Mercado", "50,00", "Cartão de Débito", "festa"],
+      ["02/12/2026", "Farmácia", "20,00", "PIX", ""],
+      ["03/12/2026", "Curso", "90,00", "Cheque", null],
+      ["04/12/2026", "Tênis", "300,00", "Crédito 3x", "3 vezes"],
+    ]);
+    expect(itens.map((i) => [i.formaPagamento, i.observacao])).toEqual([
+      ["debito", "festa"],
+      ["pix", null],
+      [null, null],
+      ["credito", "3 vezes"],
+    ]);
+  });
   it("sem cabeçalho: adivinha as colunas", () => {
     const linhas: Celula[][] = [
       ["04/12/2026", "Uber", "24,50"],

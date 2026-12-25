@@ -6,6 +6,7 @@ import { erroDoBanco, registrarErro } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { padronizarCategoria } from "@/lib/financas/categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "@/lib/financas/texto";
+import { FORMAS_PAGAMENTO, type FormaPagamento } from "@/lib/financas/tipos";
 import { contaPadrao } from "@/lib/lancamentos/servico";
 import { MAX_LINHAS, porTamanho, TAMANHO_LOTE } from "@/lib/importar-lotes";
 
@@ -16,6 +17,12 @@ const item = z.object({
   tipo: z.enum(["entrada", "saida", "investimento", "transferencia"]),
   categoria: z.string().trim().max(60).nullable(),
   pessoa: z.string().trim().max(60).nullable(),
+  // Com valor padrão: uma página aberta antes desta versão ainda não manda estes dois.
+  formaPagamento: z
+    .enum(Object.keys(FORMAS_PAGAMENTO) as [FormaPagamento, ...FormaPagamento[]])
+    .nullable()
+    .default(null),
+  observacao: z.string().trim().max(500).nullable().default(null),
   ehPagamentoFatura: z.boolean(),
 });
 
@@ -182,6 +189,8 @@ async function gravarLote(
     conta_id: contaId,
     categoria_id: catsDosItens[k] ? (catPorNome.get(catsDosItens[k]!) ?? null) : null,
     pessoa_id: i.pessoa ? (pessoaPorNorm.get(normalizar(i.pessoa)) ?? null) : null,
+    forma_pagamento: i.tipo === "transferencia" ? null : i.formaPagamento,
+    observacao: i.observacao || null,
     eh_pagamento_fatura: i.tipo === "saida" && i.ehPagamentoFatura,
     origem: "planilha",
     importacao_id: importacaoId,

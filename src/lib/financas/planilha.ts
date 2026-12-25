@@ -1,6 +1,6 @@
 // Leitura de planilhas (CSV e Excel) de bancos ou feitas à mão.
 // Recebe as células já lidas (matriz de linhas) e devolve lançamentos para revisão.
-import type { TipoMovimento } from "./tipos";
+import type { FormaPagamento, TipoMovimento } from "./tipos";
 import { parseValorBR } from "./dinheiro";
 import { dataReal, somarDias } from "./datas";
 import { ehLinhaDeSaldo, ehLinhaDeTotal } from "./rodape";
@@ -9,7 +9,7 @@ import { capitalizar, chaveDuplicata, normalizar } from "./texto";
 
 export type Celula = string | number | boolean | Date | null | undefined;
 
-export type Campo = "data" | "descricao" | "valor" | "entrada" | "saida" | "tipo" | "categoria" | "pessoa";
+export type Campo = "data" | "descricao" | "valor" | "entrada" | "saida" | "tipo" | "categoria" | "pessoa" | "forma" | "nota";
 export type MapaColunas = Partial<Record<Campo, number>>;
 
 export type Aviso = "valor_ilegivel" | "data_nao_encontrada" | "duplicata" | "duplicata_no_arquivo";
@@ -29,6 +29,8 @@ export interface ItemImportado {
   tipo: TipoMovimento;
   categoria: string | null;
   pessoa: string | null;
+  formaPagamento: FormaPagamento | null;
+  observacao: string | null;
   ehPagamentoFatura: boolean;
   avisos: Aviso[];
 }
@@ -78,6 +80,19 @@ const SINONIMOS: Record<Campo, string[]> = {
   tipo: ["tipo", "natureza", "movimento", "tipo de movimento", "entrada saida", "e s", "deb cred", "d c", "debito credito"],
   categoria: ["categoria", "category", "grupo", "classificacao"],
   pessoa: ["pessoa", "contato", "quem", "favorecido", "pagador", "beneficiario"],
+  forma: [
+    "forma de pagamento",
+    "forma pagamento",
+    "forma de pgto",
+    "forma pgto",
+    "forma",
+    "meio de pagamento",
+    "metodo de pagamento",
+    "tipo de pagamento",
+    "pagamento",
+    "payment method",
+  ],
+  nota: ["nota", "notas", "observacao", "observacoes", "obs", "comentario", "comentarios", "anotacao", "anotacoes", "notes"],
 };
 
 function campoDoCabecalho(texto: string): Campo | null {
@@ -100,7 +115,9 @@ export function detectarColunas(linhas: Celula[][]): { linhaCabecalho: number; m
       if (campo && mapa[campo] === undefined) mapa[campo] = col;
     });
     const temValor = mapa.valor !== undefined || mapa.entrada !== undefined || mapa.saida !== undefined;
-    if (temValor && Object.keys(mapa).length >= 2) return { linhaCabecalho: i, mapa };
+    // Forma de pagamento e nota só acompanham: sozinhas com o valor, não provam que esta é a linha de títulos.
+    const principais = Object.keys(mapa).filter((c) => c !== "forma" && c !== "nota").length;
+    if (temValor && principais >= 2) return { linhaCabecalho: i, mapa };
   }
   return null;
 }
@@ -224,6 +241,22 @@ function secao(l: Celula[]): TipoMovimento | null {
 
 const titulo = (c: Celula) => (c instanceof Date ? "" : String(c ?? "").trim());
 
+/** "Pix", "Cartão de débito", "Débito automático"... O que não se reconhece fica em branco. */
+export function lerForma(c: Celula): FormaPagamento | null {
+  const palavras = normalizar(titulo(c)).split(" ");
+  const tem = (...ps: string[]) => ps.some((p) => palavras.includes(p));
+  if (tem("pix")) return "pix";
+  if (tem("boleto", "boletos")) return "boleto";
+  if (tem("debito")) return "debito";
+  if (tem("credito", "cartao")) return "credito";
+  if (tem("dinheiro", "especie")) return "dinheiro";
+  if (tem("outra", "outro", "outros")) return "outro";
+  return null;
+}
+
+/** O Excel recebe um apóstrofo antes de textos que pareceriam fórmula; na volta ele sai. */
+const semApostrofo = (t: string) => t.replace(/^'(?=[=+\-@])/, "");
+
 export interface OpcoesLeitura {
   hoje: string;
   mapa: MapaColunas;
@@ -291,7 +324,7 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
       continue;
     }
 
-    const descricaoBruta = mapa.descricao !== undefined ? titulo(l[mapa.descricao]).replace(/^'(?=[=+\-@])/, "") : "";
+    const descricaoBruta = mapa.descricao !== undefined ? semApostrofo(titulo(l[mapa.descricao])) : "";
     const descNorm = normalizar(descricaoBruta);
     // Rodapé e linhas de saldo: a palavra pode estar na coluna da data ("Total;;;2.500,00").
     if (ehLinhaDeSaldo(descricaoBruta) || ehLinhaDeTotal(descricaoBruta)) continue;
@@ -354,7 +387,9 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
         (pessoa ? CATEGORIA_PESSOAS : null);
     }
 
-    itens.push({ linha: i + 1, data, descricao, valorCentavos: valor, tipo, categoria, pessoa, ehPagamentoFatura: fatura, avisos });
+    const formaPagamento = mapa.forma !== undefined && tipo !== "transferencia" ? lerForma(l[mapa.forma]) : null;
+    const observacao = (mapa.nota !== undefined && semApostrofo(titulo(l[mapa.nota])).slice(0, 500)) || null;
+    itens.push({ linha: i + 1, data, descricao, valorCentavos: valor, tipo, categoria, pessoa, formaPagamento, observacao, ehPagamentoFatura: fatura, avisos });
   }
 
   // Repetidos dentro da própria planilha

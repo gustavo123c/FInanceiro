@@ -61,7 +61,8 @@ describe("exportação", () => {
       { ...base, descricao: "Ana", tipo: "entrada", valorCentavos: 500000, pessoa: "Ana", categoria: null },
       { ...base, descricao: "CDB", tipo: "investimento", valorCentavos: 10001, categoria: null },
       { ...base, descricao: "Reserva", tipo: "transferencia", valorCentavos: 9900, categoria: null },
-      { ...base, descricao: "+55 recarga", observacao: 'linha 1\nlinha "2"' },
+      { ...base, descricao: "+55 recarga", formaPagamento: "pix", observacao: 'linha 1\nlinha "2"' },
+      { ...base, descricao: "Pastel", formaPagamento: "dinheiro", observacao: "-10% na promoção" },
       { ...base, descricao: "Total Express frete" },
       { ...base, descricao: "Saldo do sofá" },
     ];
@@ -75,12 +76,14 @@ describe("exportação", () => {
       regras: [],
       sentidoPositivo: sentidoProvavel(linhas, mapa, linhaCabecalho),
     });
-    const campos = (t: { data: string | null; descricao: string; tipo: string; valorCentavos: number | null; pessoa?: string | null }) => [
+    const campos = (t: Partial<TransacaoVista> | (typeof lidos)[number]) => [
       t.data,
       t.descricao,
       t.tipo,
       t.valorCentavos,
-      t.pessoa,
+      t.pessoa ?? null,
+      t.formaPagamento ?? null,
+      t.observacao ?? null,
     ];
     expect(lidos.map(campos)).toEqual(ts.map(campos));
   });

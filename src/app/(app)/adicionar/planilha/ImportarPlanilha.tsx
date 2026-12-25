@@ -64,6 +64,8 @@ const CAMPOS: { campo: Campo; rotulo: string }[] = [
   { campo: "tipo", rotulo: "Tipo (entrada/saída)" },
   { campo: "categoria", rotulo: "Categoria" },
   { campo: "pessoa", rotulo: "Pessoa" },
+  { campo: "forma", rotulo: "Forma de pagamento" },
+  { campo: "nota", rotulo: "Observação" },
 ];
 
 const centavosTexto = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
@@ -239,6 +241,8 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
       tipo: l.tipo,
       categoria: l.tipo === "saida" ? l.categoria : null,
       pessoa: l.pessoa?.trim() || null,
+      formaPagamento: l.formaPagamento,
+      observacao: l.observacao,
       ehPagamentoFatura: l.ehPagamentoFatura,
     }));
     enviar({
