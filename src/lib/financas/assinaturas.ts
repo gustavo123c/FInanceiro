@@ -60,6 +60,13 @@ export interface Detetive {
   parecidas: { grupo: string; nomes: string[]; totalMensal: number }[];
 }
 
+/** Quantos dias separam as cobranças dentro do mês, sabendo que o dia 31 é vizinho do dia 1. */
+function espalhamento(dias: number[]): number {
+  const d = [...new Set(dias)].sort((a, b) => a - b);
+  const vaos = d.map((x, i) => (i ? x - d[i - 1] : x + 31 - d[d.length - 1]));
+  return d.length < 2 ? 0 : 31 - Math.max(...vaos);
+}
+
 /** `movs`: lançamentos dos últimos meses (com data). Olha só os gastos. */
 export function detetiveDeAssinaturas(movs: Movimento[], recorrencias: RecorrenciaSimples[], hoje: string): Detetive {
   const desde = somarDias(hoje, -190);
@@ -85,11 +92,11 @@ export function detetiveDeAssinaturas(movs: Movimento[], recorrencias: Recorrenc
     const regular =
       doMes.length >= 2 &&
       lista.length <= doMes.length + 1 && // não é algo de toda semana (mercado, padaria)
-      Math.max(...dias) - Math.min(...dias) <= 6 &&
+      espalhamento(dias) <= 6 &&
       Math.max(...valores) <= Math.min(...valores) * 1.6;
     const recente = ultima.data! >= somarDias(hoje, -45);
-    if (!(regular || (servico && recente))) continue;
-    if (!recente && !regular) continue;
+    // Sem cobrança há mais de um mês e meio, foi cancelada: não entra na conta do mês.
+    if (!recente || !(regular || servico)) continue;
     assinaturas.push({
       descricao: ultima.descricao.trim(),
       valorMensal: ultima.valorCentavos,
