@@ -1,94 +1,21 @@
 "use client";
 
-import { ehOFX, lerOFX } from "@/lib/financas/ofx";
-import { lerTexto } from "@/lib/ler-texto";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Undo2, Upload } from "lucide-react";
-import {
-  adivinharColunas,
-  detectarColunas,
-  lerCSV,
-  lerPlanilha,
-  sentidoProvavel,
-  type Campo,
-  type Celula,
-  type MapaColunas,
-  type SentidoPositivo,
-} from "@/lib/financas/planilha";
+import { useCallback, useMemo, useState } from "react";
+import { FileSpreadsheet } from "lucide-react";
+import { adivinharColunas, detectarColunas, lerPlanilha, sentidoProvavel, type Celula, type MapaColunas, type SentidoPositivo } from "@/lib/financas/planilha";
 import { formatarBRL, parseValorBR } from "@/lib/financas/dinheiro";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
-import { desfazerImportacao, importarLote, verificarDuplicatas, type ItemParaSalvar } from "@/app/acoes-importacao";
-import { emLotes, enviarLotes, MAX_LINHAS, TAMANHO_LOTE, type Lote } from "@/lib/importar-lotes";
-import { semQueda } from "@/lib/acao-cliente";
+import { MAX_LINHAS } from "@/lib/importar-lotes";
+import { conferirRepetidas, ErroLegivel, lerArquivo, numero, type Arquivo } from "./arquivo";
+import { ColunasDaPlanilha } from "./ColunasDaPlanilha";
+import { TelaEnvio, useEnvio } from "./Envio";
+import { EscolherArquivo } from "./EscolherArquivo";
 import { LinhaDaPlanilha, type Linha } from "./LinhaDaPlanilha";
-
-/** Importação em andamento, parada no meio ou terminada. */
-interface Envio {
-  importacaoId: string;
-  nomeArquivo: string;
-  totalLido: number;
-  total: number;
-  lotes: Lote<ItemParaSalvar>[];
-  prontos: number;
-  situacao: "enviando" | "parou" | "concluido" | "desfazendo";
-}
 
 /** Quantas linhas entram na tela por vez: milhares de campos de uma vez travam o celular. */
 const POR_VEZ = 100;
-const numero = new Intl.NumberFormat("pt-BR");
-
-/** Confere em partes: a planilha inteira não cabe em um pedido só. Devolve as posições repetidas, ou null se não deu para conferir. */
-async function conferirRepetidas(itens: { data: string | null; valorCentavos: number; descricao: string }[]): Promise<number[] | null> {
-  const repetidas: number[] = [];
-  for (let i = 0; i < itens.length; i += 3000) {
-    const r = await verificarDuplicatas(itens.slice(i, i + 3000)).catch(() => null);
-    if (!r) return null;
-    r.forEach((k) => repetidas.push(i + k));
-  }
-  return repetidas;
-}
-
-interface Arquivo {
-  nome: string;
-  abas: { nome: string; linhas: Celula[][] }[];
-  aba: number;
-}
-
-const CAMPOS: { campo: Campo; rotulo: string }[] = [
-  { campo: "data", rotulo: "Data" },
-  { campo: "descricao", rotulo: "Descrição" },
-  { campo: "valor", rotulo: "Valor" },
-  { campo: "entrada", rotulo: "Valor de entrada" },
-  { campo: "saida", rotulo: "Valor de saída" },
-  { campo: "tipo", rotulo: "Tipo (entrada/saída)" },
-  { campo: "categoria", rotulo: "Categoria" },
-  { campo: "pessoa", rotulo: "Pessoa" },
-  { campo: "forma", rotulo: "Forma de pagamento" },
-  { campo: "nota", rotulo: "Observação" },
-];
 
 const centavosTexto = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
-const letraColuna = (i: number): string => (i < 26 ? "" : letraColuna(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
-
-async function lerArquivo(file: File): Promise<Arquivo["abas"]> {
-  const nome = file.name.toLowerCase();
-  if (nome.endsWith(".xls") && !nome.endsWith(".xlsx")) {
-    throw new ErroLegivel("Arquivos .xls antigos não são aceitos. No Excel, use Salvar como → .xlsx ou .csv.");
-  }
-  if (nome.endsWith(".xlsx") || file.type.includes("spreadsheetml")) {
-    const { default: lerExcel } = await import("read-excel-file/universal-single-thread");
-    const abas = await lerExcel(await file.arrayBuffer());
-    return abas.map((a) => ({ nome: a.sheet, linhas: a.data as Celula[][] }));
-  }
-  const texto = await lerTexto(file);
-  if (nome.endsWith(".ofx") || nome.endsWith(".qfx") || ehOFX(texto)) return [{ nome: file.name, linhas: lerOFX(texto) }];
-  return [{ nome: file.name, linhas: lerCSV(texto) }];
-}
-
-/** Erro com mensagem escrita para a pessoa; os outros viram um aviso comum. */
-class ErroLegivel extends Error {}
-
 export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; categorias: string[]; regras: RegraCategorizacao[] }) {
   const [arquivo, setArquivo] = useState<Arquivo | null>(null);
   const [mapa, setMapa] = useState<MapaColunas>({});
@@ -99,24 +26,16 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
   const [lendo, setLendo] = useState(false);
   const [mostrarColunas, setMostrarColunas] = useState(false);
   const [soAvisos, setSoAvisos] = useState(false);
-  const [envio, setEnvio] = useState<Envio | null>(null);
   const [limite, setLimite] = useState(POR_VEZ);
-  const [, iniciar] = useTransition();
-  const ocupado = envio?.situacao === "enviando" || envio?.situacao === "desfazendo";
-
-  // Fechar a aba no meio deixaria parte da planilha de fora: o navegador pergunta antes.
-  useEffect(() => {
-    if (!ocupado) return;
-    const segurar = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", segurar);
-    return () => window.removeEventListener("beforeunload", segurar);
-  }, [ocupado]);
-  const refInput = useRef<HTMLInputElement>(null);
-  const [arrastando, setArrastando] = useState(false);
+  const { envio, comecar, enviar, desfazer, fechar } = useEnvio({
+    onErro: setErro,
+    onConcluir: () => {
+      setLinhas([]);
+      setArquivo(null);
+    },
+  });
 
   const celulas = arquivo?.abas[arquivo.aba]?.linhas ?? [];
-  const cabecalho = linhaCabecalho >= 0 ? (celulas[linhaCabecalho] ?? []) : [];
-  const largura = Math.max(0, ...celulas.slice(0, 30).map((l) => l.length));
 
   async function montar(cels: Celula[][], m: MapaColunas, cab: number, s: SentidoPositivo) {
     const itens = lerPlanilha(cels, { hoje, mapa: m, linhaCabecalho: cab, sentidoPositivo: s, categorias, regras });
@@ -171,7 +90,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
   async function escolher(file: File | undefined) {
     if (!file) return;
     setErro(null);
-    setEnvio(null);
+    fechar();
     setLendo(true);
     try {
       if (file.size > 10 * 1024 * 1024) throw new ErroLegivel("O arquivo passa de 10 MB.");
@@ -211,28 +130,6 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
   const visiveis = soAvisos ? linhas.filter((l) => l.avisos.length) : linhas;
   const usaSentido = mapa.valor !== undefined && mapa.tipo === undefined;
 
-  /** Envia do lote `inicio` em diante. O mesmo caminho serve para começar e para continuar depois de uma queda. */
-  function enviar(e: Envio) {
-    setErro(null);
-    setEnvio({ ...e, situacao: "enviando" });
-    iniciar(async () => {
-      const r = await enviarLotes(e.lotes, {
-        inicio: e.prontos,
-        enviar: (lote, posicao) =>
-          importarLote({ importacaoId: e.importacaoId, loteId: lote.id, ...posicao, nomeArquivo: e.nomeArquivo, totalLido: e.totalLido, itens: lote.itens }),
-        aoAvancar: (prontos) => setEnvio((x) => x && { ...x, prontos }),
-      });
-      if (r.ok) {
-        setEnvio({ ...e, prontos: e.lotes.length, situacao: "concluido" });
-        setLinhas([]);
-        setArquivo(null);
-        return;
-      }
-      setErro(r.erro);
-      setEnvio({ ...e, prontos: r.proximo, situacao: "parou" });
-    });
-  }
-
   function salvar() {
     const itens = validas.map((l) => ({
       data: l.data,
@@ -245,123 +142,15 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
       observacao: l.observacao,
       ehPagamentoFatura: l.ehPagamentoFatura,
     }));
-    enviar({
-      importacaoId: crypto.randomUUID(),
-      nomeArquivo: (arquivo?.nome ?? "planilha").slice(0, 200),
-      totalLido: linhas.length,
-      total: itens.length,
-      lotes: emLotes(itens),
-      prontos: 0,
-      situacao: "enviando",
-    });
+    comecar(itens, arquivo?.nome ?? "planilha", linhas.length);
   }
 
-  function desfazer(e: Envio) {
-    setErro(null);
-    setEnvio({ ...e, situacao: "desfazendo" });
-    iniciar(async () => {
-      for (;;) {
-        const r = await semQueda(() => desfazerImportacao(e.importacaoId));
-        if (!r.ok) {
-          setErro(r.erro);
-          return setEnvio(e);
-        }
-        if (!r.faltam) return setEnvio(null);
-      }
-    });
-  }
-
-  // ---------- Salvando e depois de salvar ----------
-  if (envio) {
-    const salvos = Math.min(envio.prontos * TAMANHO_LOTE, envio.total);
-    const { situacao } = envio;
-    return (
-      <section aria-label="Importação" className="solta space-y-4 pt-5">
-        <div aria-live="polite">
-          <p className="titulo-secao flex items-center gap-2">
-            {situacao === "concluido" && <CheckCircle2 className="text-entrada size-5 shrink-0" aria-hidden />}
-            {situacao === "parou" && <AlertTriangle className="text-alerta size-5 shrink-0" aria-hidden />}
-            {situacao === "enviando" && "Salvando os lançamentos"}
-            {situacao === "desfazendo" && "Desfazendo a importação"}
-            {situacao === "parou" && "A importação parou no meio"}
-            {situacao === "concluido" && `${numero.format(envio.total)} ${envio.total === 1 ? "lançamento importado" : "lançamentos importados"}`}
-          </p>
-          {situacao !== "concluido" && (
-            <p className="text-texto-2 valor mt-1 text-[14px]">
-              {numero.format(salvos)} de {numero.format(envio.total)} salvos
-              {situacao === "enviando" && ". Deixe esta tela aberta."}
-            </p>
-          )}
-        </div>
-        {situacao !== "concluido" && <progress className="medidor-envio" max={envio.lotes.length} value={envio.prontos} aria-label="Lançamentos salvos" />}
-        {erro && (
-          <p role="alert" className="text-perigo text-[14px]">
-            {erro}
-          </p>
-        )}
-        {!ocupado && (
-          <div className="flex flex-wrap gap-2">
-            {situacao === "parou" ? (
-              <button type="button" className="btn btn-primario" onClick={() => enviar(envio)}>
-                {envio.prontos ? "Continuar de onde parou" : "Tentar de novo"}
-              </button>
-            ) : (
-              <Link href="/transacoes" className="btn btn-primario">
-                Ver lançamentos
-              </Link>
-            )}
-            {situacao === "parou" && envio.prontos === 0 ? (
-              // Desfazer antes de voltar: a resposta pode ter se perdido com o lote já salvo.
-              <button type="button" className="btn btn-secundario" onClick={() => desfazer(envio)}>
-                Voltar à revisão
-              </button>
-            ) : (
-              <button type="button" className="btn btn-secundario" onClick={() => desfazer(envio)}>
-                <Undo2 className="size-4" aria-hidden /> Desfazer importação
-              </button>
-            )}
-          </div>
-        )}
-      </section>
-    );
-  }
+  if (envio) return <TelaEnvio envio={envio} erro={erro} onEnviar={enviar} onDesfazer={desfazer} />;
 
   return (
     <div className="space-y-4">
       {/* ---------- Envio ---------- */}
-      {!arquivo && (
-        <>
-          <label
-            onDragOver={(e) => {
-              e.preventDefault();
-              setArrastando(true);
-            }}
-            onDragLeave={() => setArrastando(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setArrastando(false);
-              escolher(e.dataTransfer.files[0]);
-            }}
-            className={`flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center transition-colors duration-150 ${arrastando ? "border-marca bg-marca-suave" : "border-borda-forte"}`}
-          >
-            <Upload className="text-texto-2 size-7" aria-hidden />
-            <span className="text-lg font-semibold">{lendo ? "Lendo o arquivo…" : "Escolher arquivo"}</span>
-            <span className="text-texto-2 text-sm">ou arraste o arquivo aqui · Excel (.xlsx), CSV ou OFX</span>
-            <input
-              ref={refInput}
-              type="file"
-              className="sr-only"
-              accept=".xlsx,.csv,.tsv,.txt,.ofx,.qfx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              onChange={(e) => escolher(e.target.files?.[0])}
-              disabled={lendo}
-            />
-          </label>
-          <a href="/modelo-planilha.csv" download className="text-marca flex min-h-11 items-center justify-center gap-2 text-sm font-medium">
-            <Download className="size-4" /> Baixar planilha modelo
-          </a>
-          <p className="text-texto-3 text-center text-xs">A planilha é lida aqui no seu navegador. Só os lançamentos que você confirmar são salvos.</p>
-        </>
-      )}
+      {!arquivo && <EscolherArquivo lendo={lendo} onEscolher={escolher} />}
 
       {erro && (
         <p role="alert" className="bg-perigo-suave text-perigo rounded-[14px] p-3 text-sm">
@@ -447,30 +236,15 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
           </div>
 
           {mostrarColunas && (
-            <div className="border-borda grid gap-3 border-b pb-4 sm:grid-cols-2 lg:grid-cols-4">
-              {CAMPOS.map(({ campo, rotulo }) => (
-                <label key={campo} className="space-y-1 text-sm">
-                  <span className="text-texto-2">{rotulo}</span>
-                  <select
-                    className="campo py-2"
-                    value={mapa[campo] ?? ""}
-                    onChange={(e) => {
-                      const m = { ...mapa, [campo]: e.target.value === "" ? undefined : Number(e.target.value) };
-                      setMapa(m);
-                      void remontar(() => montar(celulas, m, linhaCabecalho, sentido));
-                    }}
-                  >
-                    <option value="">— não tem —</option>
-                    {Array.from({ length: largura }, (_, i) => (
-                      <option key={i} value={i}>
-                        Coluna {letraColuna(i)}
-                        {cabecalho[i] ? `: ${String(cabecalho[i]).slice(0, 24)}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
+            <ColunasDaPlanilha
+              celulas={celulas}
+              linhaCabecalho={linhaCabecalho}
+              mapa={mapa}
+              onMudar={(m) => {
+                setMapa(m);
+                void remontar(() => montar(celulas, m, linhaCabecalho, sentido));
+              }}
+            />
           )}
 
           {linhas.length > 0 && (

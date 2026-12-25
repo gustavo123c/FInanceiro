@@ -6,7 +6,8 @@ import { exigirComDados, transacoesDaFila, transacoesDoPeriodo, transacoesSemDat
 import { hojeISO } from "@/lib/financas/datas";
 import { lerRecorte, paramsDoRecorte } from "@/lib/financas/recorte";
 import { limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo";
-import { TelaTransacoes, type Fila } from "@/components/transacoes/TelaTransacoes";
+import type { Fila } from "@/components/transacoes/AbasFilas";
+import { TelaTransacoes } from "@/components/transacoes/TelaTransacoes";
 
 export const metadata: Metadata = { title: "Lançamentos" };
 const FILAS: Fila[] = ["espera", "revisao", "meus", "abertos"];

@@ -1,0 +1,70 @@
+import type { DadosConciliacao } from "@/lib/dados";
+import { formatarData } from "@/lib/financas/datas";
+import { formatarBRL } from "@/lib/financas/dinheiro";
+
+/** Quantos itens entram na tela por vez, em cada lista. */
+export const PAGINA = 50;
+export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+function Quadro({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe: string; tom?: "ok" | "alerta" }) {
+  return (
+    <div className="painel min-w-0">
+      <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
+      <p className={`valor mt-1 text-[24px] leading-tight font-medium ${tom === "ok" ? "text-entrada" : tom === "alerta" ? "text-alerta" : ""}`}>{valor}</p>
+      <p className="text-texto-3 mt-1 text-[12px]">{detalhe}</p>
+    </div>
+  );
+}
+
+/** Saldo no site, saldo no banco e a diferença entre os dois. */
+export function QuadrosDaConta({ conta, temExtrato }: { conta: DadosConciliacao["conta"]; temExtrato: boolean }) {
+  const diferenca = conta.banco ? conta.banco.saldoNoDia - conta.banco.saldo : null;
+  return (
+    <div className="faixa grid grid-cols-2 sm:grid-cols-3 [&>:last-child]:max-sm:order-first [&>:last-child]:max-sm:col-span-2">
+      <Quadro rotulo="Saldo no site" valor={formatarBRL(conta.saldo)} detalhe={`Hoje, ${plural(conta.movimentos, "lançamento pago", "lançamentos pagos")}`} />
+      <Quadro
+        rotulo="Saldo no banco"
+        valor={conta.banco ? formatarBRL(conta.banco.saldo) : "—"}
+        detalhe={
+          conta.banco ? `Em ${formatarData(conta.banco.data)}, pelo extrato` : temExtrato ? "O extrato não trouxe o saldo" : "Envie o extrato para comparar"
+        }
+      />
+      <Quadro
+        rotulo="Diferença"
+        valor={diferenca === null ? "—" : formatarBRL(diferenca, { sinal: diferenca !== 0 })}
+        detalhe={
+          diferenca === null
+            ? "Site menos banco"
+            : diferenca === 0
+              ? "Tudo certo: os dois batem"
+              : `No site havia ${formatarBRL(conta.banco!.saldoNoDia)} em ${formatarData(conta.banco!.data)}`
+        }
+        tom={diferenca === null ? undefined : diferenca === 0 ? "ok" : "alerta"}
+      />
+    </div>
+  );
+}
+
+export function Bloco({ titulo, descricao, acao, children }: { titulo: string; descricao: string; acao?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section aria-label={titulo} className="solta">
+      <div className="border-borda flex flex-wrap items-center justify-between gap-3 border-b py-3">
+        <div className="min-w-0">
+          <h2 className="titulo-secao">{titulo}</h2>
+          <p className="text-texto-2 text-[13px]">{descricao}</p>
+        </div>
+        {acao}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function VerMais({ total, limite, onMais }: { total: number; limite: number; onMais: () => void }) {
+  if (total <= limite) return null;
+  return (
+    <button type="button" className="text-marca border-borda min-h-11 w-full border-t text-[13px] font-medium" onClick={onMais}>
+      Mostrar mais ({total - limite})
+    </button>
+  );
+}

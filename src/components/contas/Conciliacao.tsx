@@ -1,18 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, ChevronLeft, Pencil, Undo2 } from "lucide-react";
-import {
-  cancelarExtrato,
-  conciliarPares,
-  ignorarItem,
-  lancarDoExtrato,
-  reabrirItens,
-  rejeitarSugestao,
-  salvarSaldoInicial,
-  voltarSugestao,
-} from "@/app/acoes-contas";
+import { AlertTriangle, Check, ChevronLeft, Pencil } from "lucide-react";
+import { conciliarPares, ignorarItem, lancarDoExtrato, reabrirItens, rejeitarSugestao, salvarSaldoInicial, voltarSugestao } from "@/app/acoes-contas";
 import { BotaoDocumentos } from "@/components/app/Anexos";
 import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
@@ -27,44 +18,9 @@ import { HistoricoSincronizacoes } from "./Historico";
 import { ItemParaLancar, type Edicao } from "./ItemParaLancar";
 import { LinhaPar } from "./LinhaPar";
 import { SaldoInicial } from "./SaldoInicial";
-import { semQueda } from "@/lib/acao-cliente";
-
-const PAGINA = 50;
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-
-function Quadro({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe: string; tom?: "ok" | "alerta" }) {
-  return (
-    <div className="painel min-w-0">
-      <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-      <p className={`valor mt-1 text-[24px] leading-tight font-medium ${tom === "ok" ? "text-entrada" : tom === "alerta" ? "text-alerta" : ""}`}>{valor}</p>
-      <p className="text-texto-3 mt-1 text-[12px]">{detalhe}</p>
-    </div>
-  );
-}
-
-function Bloco({ titulo, descricao, acao, children }: { titulo: string; descricao: string; acao?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section aria-label={titulo} className="solta">
-      <div className="border-borda flex flex-wrap items-center justify-between gap-3 border-b py-3">
-        <div className="min-w-0">
-          <h2 className="titulo-secao">{titulo}</h2>
-          <p className="text-texto-2 text-[13px]">{descricao}</p>
-        </div>
-        {acao}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function VerMais({ total, limite, onMais }: { total: number; limite: number; onMais: () => void }) {
-  if (total <= limite) return null;
-  return (
-    <button type="button" className="text-marca border-borda min-h-11 w-full border-t text-[13px] font-medium" onClick={onMais}>
-      Mostrar mais ({total - limite})
-    </button>
-  );
-}
+import { Bloco, PAGINA, plural, QuadrosDaConta, VerMais } from "./PecasConciliacao";
+import { Conferidos, ExtratosImportados, Recusadas } from "./JaResolvidos";
+import { useRodar } from "./rodar";
 
 /** Confere uma conta com o extrato: o que bate, o que falta lançar e o que só existe aqui. */
 export function Conciliacao({
@@ -79,12 +35,11 @@ export function Conciliacao({
   hoje,
 }: DadosConciliacao & { hoje: string }) {
   const { dados, podeEditar, toast, abrirEdicao, cancelar } = useApp();
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, rodar] = useRodar();
   const negados = useMemo(() => new Set(recusados), [recusados]);
   const [edicoes, setEdicoes] = useState<Record<string, Partial<Edicao>>>({});
-  const [limites, setLimites] = useState({ pares: PAGINA, faltam: PAGINA, sobram: PAGINA, feitos: PAGINA });
+  const [limites, setLimites] = useState({ pares: PAGINA, faltam: PAGINA, sobram: PAGINA });
   const [saldoAberto, setSaldoAberto] = useState(false);
-  const [removendo, setRemovendo] = useState<string | null>(null);
 
   const porId = useMemo(() => new Map(candidatos.map((t) => [t.id, t])), [candidatos]);
   const pares = useMemo(
@@ -138,14 +93,6 @@ export function Conciliacao({
   const mudar = (id: string, p: Partial<Edicao>) => setEdicoes((e) => ({ ...e, [id]: { ...e[id], ...p } }));
   const prontos = faltam.map((i) => ({ i, e: edicao(i) })).filter(({ e }) => e.marcado && e.descricao.trim());
 
-  function rodar<T extends object>(f: () => Promise<({ ok: true } & T) | { ok: false; erro: string }>, depois?: (r: T) => void) {
-    iniciar(async () => {
-      const r = await semQueda(f);
-      if (!r.ok) toast({ mensagem: r.erro, tipo: "erro" });
-      else depois?.(r);
-    });
-  }
-
   const confirmar = (lista: typeof pares) =>
     rodar(
       () => conciliarPares(lista.map(({ item, transacao }) => ({ item, transacao }))),
@@ -177,8 +124,6 @@ export function Conciliacao({
           acao: { rotulo: "Desfazer", executar: () => cancelar(ids) },
         }),
     );
-
-  const diferenca = conta.banco ? conta.banco.saldoNoDia - conta.banco.saldo : null;
 
   return (
     <div className="mx-auto max-w-[900px] space-y-6">
@@ -216,32 +161,7 @@ export function Conciliacao({
         </div>
       </div>
 
-      <div className="faixa grid grid-cols-2 sm:grid-cols-3 [&>:last-child]:max-sm:order-first [&>:last-child]:max-sm:col-span-2">
-        <Quadro rotulo="Saldo no site" valor={formatarBRL(conta.saldo)} detalhe={`Hoje, ${plural(conta.movimentos, "lançamento pago", "lançamentos pagos")}`} />
-        <Quadro
-          rotulo="Saldo no banco"
-          valor={conta.banco ? formatarBRL(conta.banco.saldo) : "—"}
-          detalhe={
-            conta.banco
-              ? `Em ${formatarData(conta.banco.data)}, pelo extrato`
-              : extratos.length
-                ? "O extrato não trouxe o saldo"
-                : "Envie o extrato para comparar"
-          }
-        />
-        <Quadro
-          rotulo="Diferença"
-          valor={diferenca === null ? "—" : formatarBRL(diferenca, { sinal: diferenca !== 0 })}
-          detalhe={
-            diferenca === null
-              ? "Site menos banco"
-              : diferenca === 0
-                ? "Tudo certo: os dois batem"
-                : `No site havia ${formatarBRL(conta.banco!.saldoNoDia)} em ${formatarData(conta.banco!.data)}`
-          }
-          tom={diferenca === null ? undefined : diferenca === 0 ? "ok" : "alerta"}
-        />
-      </div>
+      <QuadrosDaConta conta={conta} temExtrato={extratos.length > 0} />
 
       {!conta.saldoInicial.data && podeEditar && (
         <div role="note" className="border-borda-forte flex flex-wrap items-center gap-3 border-y py-4 text-[13.5px]">
@@ -409,121 +329,9 @@ export function Conciliacao({
         </Bloco>
       )}
 
-      {recusadas.length > 0 && (
-        <details className="dobra">
-          <summary className="titulo-secao min-h-12 cursor-pointer py-3.5">Sugestões recusadas ({recusadas.length})</summary>
-          <ul className="divide-borda border-borda divide-y border-t">
-            {recusadas.map(({ i, t }) => (
-              <li key={`${i.id}|${t.id}`} className="flex items-center gap-3 py-2.5 text-[13.5px]">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{i.descricao}</span>
-                  <span className="text-texto-3 block truncate text-[12.5px]">não é “{t.descricao}”</span>
-                </span>
-                <ValorLiquido centavos={i.valorCentavos} className="shrink-0" />
-                {podeEditar && (
-                  <button type="button" className="btn btn-fantasma btn-sm" disabled={ocupado} onClick={() => rodar(() => voltarSugestao(i.id, t.id))}>
-                    <Undo2 className="size-4" aria-hidden /> Desfazer
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {conferidos.length > 0 && (
-        <details className="dobra">
-          <summary className="titulo-secao min-h-12 cursor-pointer py-3.5">
-            Conferidos e ignorados ({conferidos.length === 200 ? "200 mais recentes" : conferidos.length})
-          </summary>
-          <ul className="divide-borda border-borda divide-y border-t">
-            {conferidos.slice(0, limites.feitos).map((i) => {
-              const mudou = i.transacao && (i.transacao.status !== "pago" || efeitoNaConta(i.transacao, conta.id) !== i.valorCentavos);
-              return (
-                <li key={i.id} className="flex items-center gap-3 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-baseline justify-between gap-3 text-[14px]">
-                      <span className="min-w-0 truncate">{i.transacao?.descricao ?? i.descricao}</span>
-                      <ValorLiquido centavos={i.valorCentavos} className="shrink-0" />
-                    </p>
-                    <p className={`text-[12.5px] ${mudou ? "text-alerta" : "text-texto-3"}`}>
-                      {formatarData(i.data)}
-                      {i.ignorado ? " · ignorado" : mudou ? " · o lançamento mudou depois de conferido" : ""}
-                    </p>
-                  </div>
-                  {podeEditar && (
-                    <button
-                      type="button"
-                      className="btn btn-fantasma btn-icone size-11 shrink-0 md:size-9"
-                      disabled={ocupado}
-                      aria-label={`${i.ignorado ? "Deixar de ignorar" : "Separar do extrato"}: ${i.descricao}`}
-                      data-dica={i.ignorado ? "Deixar de ignorar" : "Separar do extrato"}
-                      onClick={() => rodar(() => reabrirItens([i.id]))}
-                    >
-                      <Undo2 className="size-4" />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <VerMais total={conferidos.length} limite={limites.feitos} onMais={() => setLimites((l) => ({ ...l, feitos: l.feitos + PAGINA }))} />
-        </details>
-      )}
-
-      {extratos.length > 0 && (
-        <details className="dobra">
-          <summary className="titulo-secao min-h-12 cursor-pointer py-3.5">Extratos importados ({extratos.length})</summary>
-          <ul className="divide-borda border-borda divide-y border-t">
-            {extratos.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="truncate text-[14px]">{e.nomeArquivo}</p>
-                  <p className="text-texto-3 text-[12.5px]">
-                    {formatarData(e.inicio)} a {formatarData(e.fim)}
-                    {e.contaBanco ? ` · ${e.contaBanco}` : ""}
-                  </p>
-                </div>
-                {podeEditar &&
-                  (removendo === e.id ? (
-                    <div role="alert" className="flex flex-wrap items-center gap-2 text-[13px]">
-                      <span>Cancelar este extrato? Os itens dele saem daqui e os lançamentos continuam.</span>
-                      <button type="button" className="btn btn-fantasma btn-sm" onClick={() => setRemovendo(null)}>
-                        Voltar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-perigo btn-sm"
-                        disabled={ocupado}
-                        onClick={() =>
-                          rodar(
-                            () => cancelarExtrato(e.id),
-                            () => {
-                              setRemovendo(null);
-                              toast({ mensagem: "Extrato cancelado" });
-                            },
-                          )
-                        }
-                      >
-                        Cancelar extrato
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-fantasma btn-icone size-11 md:size-9"
-                      aria-label={`Cancelar ${e.nomeArquivo}`}
-                      data-dica="Cancelar extrato"
-                      onClick={() => setRemovendo(e.id)}
-                    >
-                      <Ban className="size-4" />
-                    </button>
-                  ))}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <Recusadas lista={recusadas} ocupado={ocupado} rodar={rodar} />
+      <Conferidos itens={conferidos} contaId={conta.id} ocupado={ocupado} rodar={rodar} />
+      <ExtratosImportados extratos={extratos} ocupado={ocupado} rodar={rodar} />
 
       {historico.length > 0 && (
         <details className="dobra">
