@@ -41,7 +41,17 @@ export async function GET(req: NextRequest) {
   for (const u of (data ?? []) as DadosAvisoUsuario[]) {
     const avisos = montarAvisos(u);
     if (!avisos.length || !u.inscricoes?.length) continue;
-    const { data: novas } = await db.rpc("registrar_avisos", { p_segredo: segredo, p_usuario: u.usuario_id, p_chaves: avisos.map((a) => a.chaves[0]) });
+    const { data: novas, error: erroNovas } = await db.rpc("registrar_avisos", {
+      p_segredo: segredo,
+      p_usuario: u.usuario_id,
+      p_chaves: avisos.map((a) => a.chaves[0]),
+    });
+    if (erroNovas) {
+      // Sem saber o que já foi enviado, não envia: amanhã tenta de novo.
+      registrarErro("registrar avisos", erroNovas);
+      falhas++;
+      continue;
+    }
     const enviar = avisos.filter((a) => (novas as string[] | null)?.includes(a.chaves[0]));
     // Chaves "irmãs" (ex.: estourou o limite → não avisar os 80% depois).
     const irmas = enviar.flatMap((a) => a.chaves.slice(1));
@@ -65,5 +75,5 @@ export async function GET(req: NextRequest) {
     }
   }
   // Os avisos saíram, mas sem cópia o dia não foi bom: o 500 aparece como falha no painel da Vercel.
-  return NextResponse.json({ ok: !backup.error, enviados, expiradas, falhas, backup: backup.data ?? null }, { status: backup.error ? 500 : 200 });
+  return NextResponse.json({ ok: !backup.error && !falhas, enviados, expiradas, falhas, backup: backup.data ?? null }, { status: backup.error ? 500 : 200 });
 }

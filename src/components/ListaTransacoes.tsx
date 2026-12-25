@@ -281,6 +281,7 @@ export function ListaTransacoes({
   selecionadas,
   alternar,
   deslizar,
+  abertasForaDaSoma,
 }: {
   transacoes: TransacaoVista[];
   hoje: string;
@@ -288,6 +289,8 @@ export function ListaTransacoes({
   selecionadas?: Set<string>;
   alternar?: (id: string, intervalo: boolean) => void;
   deslizar?: boolean;
+  /** A soma no alto da lista não inclui o que ainda não aconteceu */
+  abertasForaDaSoma?: boolean;
 }) {
   const grupos = agruparPorDia(transacoes);
   // A mesma conta em todas as linhas não diz nada: só aparece quando há mais de uma na lista.
@@ -297,7 +300,9 @@ export function ListaTransacoes({
     <div className="border-borda-forte border-b">
       {grupos.map((g) => {
         const liquido = g.itens.reduce((s, t) => s + efeitoNoSaldo(t, modo), 0);
-        const rotulo = rotuloDiaLongo(g.dia, hoje);
+        // Sem o dia do pagamento, mas com vencimento ou combinado: ainda não aconteceu.
+        const emAberto = !g.dia && g.itens.every((t) => t.status !== "pago");
+        const rotulo = emAberto ? "Em aberto" : rotuloDiaLongo(g.dia, hoje);
         return (
           <section
             key={g.dia ?? "sem-data"}
@@ -306,13 +311,11 @@ export function ListaTransacoes({
           >
             <header>
               <div className="sticky top-[var(--topo-lista,8.25rem)] pt-3 md:pl-2 lg:top-[var(--topo-lista,11rem)]">
-                <Dia dia={g.dia} hoje={hoje} comMes={comMes} />
+                <Dia dia={g.dia} hoje={hoje} comMes={comMes} semDia={emAberto ? ["em", "aberto"] : undefined} />
                 <h3 className="sr-only">{rotulo}</h3>
-                {!g.dia ? (
-                  <span className="text-texto-3 mt-2 block text-[12px] max-md:sr-only">fora dos totais</span>
-                ) : (
-                  g.itens.length > 1 && <ValorLiquido centavos={liquido} className="mt-2 block text-[12px] max-md:hidden" />
-                )}
+                {!g.dia
+                  ? abertasForaDaSoma && <span className="text-texto-3 mt-2 block text-[12px] max-md:sr-only">fora da soma</span>
+                  : g.itens.length > 1 && <ValorLiquido centavos={liquido} className="mt-2 block text-[12px] max-md:hidden" />}
               </div>
             </header>
             <ul className="min-w-0 [&>li:first-child]:border-t-0">

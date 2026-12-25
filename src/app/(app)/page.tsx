@@ -158,8 +158,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
       <div className="min-w-0 max-lg:order-2 lg:col-span-7">
         <AnelDoMes nomeMes={mes} totais={r}>
           {d.comparacao && (
-            <span className="valor inline-flex items-center gap-1.5">
-              {d.subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
+            <span className="tabular inline-flex items-start gap-1.5">
+              {d.subiu ? (
+                <ArrowUp className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
+              ) : (
+                <ArrowDown className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
+              )}
               {d.comparacao}
             </span>
           )}

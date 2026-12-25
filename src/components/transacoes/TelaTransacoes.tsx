@@ -138,7 +138,9 @@ export function TelaTransacoes({
   const ativos = (l: Agrupador[]) => new Set([NENHUM, ...l.filter((x) => !x.arquivado).map((x) => x.id)]);
 
   const filtradas = useMemo(() => filtrarLista(transacoes, { busca: q, marcas, minimo: vmin, maximo: vmax }), [transacoes, q, marcas, vmin, vmax]);
-  const totais = useMemo(() => totaisDaLista(filtradas, modo), [filtradas, modo]);
+  // No mês, o que ainda não aconteceu fica fora da soma, como na Visão geral. Nas filas, ou se só há isso, a soma é do que está em aberto.
+  const soComData = !fila && filtradas.some((t) => t.data);
+  const totais = useMemo(() => totaisDaLista(soComData ? filtradas.filter((t) => t.data) : filtradas, modo), [filtradas, modo, soComData]);
 
   // Na ordem em que se procura um lançamento. Grupo sem escolha a fazer não aparece.
   const todosOsGrupos: Omit<GrupoDeFiltro, "marcados" | "onMudar">[] = [
@@ -347,7 +349,7 @@ export function TelaTransacoes({
       {filtradas.length === 0 ? (
         <ListaVazia motivo={temFiltro ? "filtro" : fila ? "fila" : "mes"} rotuloMes={rotuloMes} aoLimpar={limpar} />
       ) : (
-        <ListaTransacoes transacoes={visiveis} hoje={hoje} modo={modo} selecionadas={sel} alternar={alternar} deslizar />
+        <ListaTransacoes transacoes={visiveis} hoje={hoje} modo={modo} selecionadas={sel} alternar={alternar} deslizar abertasForaDaSoma={soComData} />
       )}
 
       {filtradas.length > limite && (
