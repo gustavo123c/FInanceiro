@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useRouter } from "next/navigation";
 import { CloudUpload, WifiOff } from "lucide-react";
 import { criarLancamento } from "@/app/acoes-lancamentos";
+import { telaAntiga } from "@/lib/acao-cliente";
 import { assinarFila, ehErroDeRede, envioDaFila, lerFila, limparSeMudouDePessoa, marcarErroNaFila, tirarDaFila, type ItemFila } from "@/lib/fila-offline";
 import { useApp } from "./contexto";
 
@@ -67,7 +68,7 @@ export function Conexao() {
             }
             erro = r.erro;
           } catch (e) {
-            if (ehErroDeRede(e)) break; // caiu de novo: tenta na próxima vez
+            if (ehErroDeRede(e) || telaAntiga(e)) break; // caiu de novo, ou a tela é antiga: tenta na próxima vez
             erro = "O site não respondeu como devia.";
           }
           // Nunca descarta sozinho: fica guardado, com o motivo, até a pessoa decidir.
@@ -98,6 +99,25 @@ export function Conexao() {
       window.removeEventListener("online", voltou);
     };
   }, [enviar]);
+
+  // O app fica dias em segundo plano no celular. Ao voltar depois de um tempo, busca os dados de novo;
+  // se saiu versão nova do site, o Next troca a página inteira. Com algo aberto ou sendo digitado, não mexe.
+  useEffect(() => {
+    let saiu = 0;
+    const mudou = () => {
+      if (document.hidden) {
+        saiu = Date.now();
+        return;
+      }
+      const tempo = saiu ? Date.now() - saiu : 0;
+      // Telas em que há trabalho feito e ainda não salvo.
+      if (/^\/(adicionar|ajustes|conciliacao|contas\/)/.test(window.location.pathname)) return;
+      const ocupada = document.querySelector('[role="dialog"], dialog[open]') || document.activeElement?.matches("input, textarea, select, [contenteditable]");
+      if (tempo > 5 * 60_000 && navigator.onLine && !ocupada) router.refresh();
+    };
+    document.addEventListener("visibilitychange", mudou);
+    return () => document.removeEventListener("visibilitychange", mudou);
+  }, [router]);
 
   // Contador no ícone do app instalado: contas vencidas e o que espera aprovação. Zerou, o número some.
   const atencao = dados.contagens.vencidos + dados.contagens.revisao;

@@ -29,7 +29,7 @@ import { FraseLancamento } from "./FraseLancamento";
 import { MAX_POR_VEZ } from "@/lib/anexos";
 import { enviarAnexo } from "@/lib/enviar-anexo";
 import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
-import { semQueda } from "@/lib/acao-cliente";
+import { semQueda, telaAntiga } from "@/lib/acao-cliente";
 
 const EXEMPLOS: Record<TipoMovimento, string> = {
   saida: "uber 24,50 ontem",
@@ -261,12 +261,12 @@ export function ModalAdicionar({
       else onFechar();
     };
     // Sem internet: guarda no aparelho e envia sozinho quando a conexão voltar.
-    const guardar = (talvezEnviado: boolean) => {
+    const guardar = (talvezEnviado: boolean, motivo = "Sem internet") => {
       const resumo = `${envio.descricao || envio.pessoa || "Lançamento"} ${formatarBRL(envio.valorCentavos)}`;
       adicionarNaFila(dados.perfil.id, envio, resumo, talvezEnviado, dados.empresa.nome);
       navigator.vibrate?.(10);
       toast({
-        mensagem: `Sem internet: “${resumo}” ficou guardado e será enviado quando a conexão voltar.${arquivos.length ? " Os arquivos não: anexe de novo depois." : ""}`,
+        mensagem: `${motivo}: “${resumo}” ficou guardado e será enviado ${motivo === "Sem internet" ? "quando a conexão voltar" : "em instantes"}.${arquivos.length ? " Os arquivos não: anexe de novo depois." : ""}`,
         duracao: arquivos.length ? 10000 : 6000,
       });
       proximo();
@@ -278,6 +278,12 @@ export function ModalAdicionar({
         r = await criarLancamento(envio);
       } catch (e) {
         if (ehErroDeRede(e)) return guardar(true);
+        if (telaAntiga(e)) {
+          // Guarda e recarrega: na versão nova, a fila envia sozinha.
+          guardar(false, "O site foi atualizado");
+          setTimeout(() => window.location.reload(), arquivos.length ? 6000 : 1800);
+          return;
+        }
         setErro("Não foi possível salvar. Tente de novo.");
         return;
       }
