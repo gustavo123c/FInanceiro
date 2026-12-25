@@ -30,6 +30,7 @@ function Conteudo({ t, onFechar }: { t: TransacaoVista; onFechar: () => void }) 
   const [igual, setIgual] = useState(true);
   const [valores, setValores] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
+  const [envioId] = useState(() => crypto.randomUUID());
   const [salvando, iniciar] = useTransition();
   const total = t.valorCentavos;
 
@@ -63,7 +64,7 @@ function Conteudo({ t, onFechar }: { t: TransacaoVista; onFechar: () => void }) 
     if (partes.some((p) => p.valorCentavos <= 0)) return setErro("Toda parte precisa de um valor maior que zero.");
     if (excede) return setErro("As partes somam mais do que o gasto.");
     iniciar(async () => {
-      const r = await semQueda(() => racharLancamento({ transacaoId: t.id, partes }));
+      const r = await semQueda(() => racharLancamento({ envioId, transacaoId: t.id, partes }));
       if (!r.ok) return setErro("erro" in r ? r.erro : "Não foi possível rachar.");
       navigator.vibrate?.(15);
       onFechar();

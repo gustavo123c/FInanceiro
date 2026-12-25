@@ -6,6 +6,7 @@ import { excluirMinhaConta } from "@/app/acoes-sessao";
 import { useApp } from "@/components/app/contexto";
 import { Folha } from "@/components/ui/Folha";
 import { semQueda } from "@/lib/acao-cliente";
+import { limparPaginasOffline } from "@/lib/fila-offline";
 
 export function ExcluirConta({ pedirSenha }: { pedirSenha: boolean }) {
   const { toast } = useApp();
@@ -34,6 +35,7 @@ export function ExcluirConta({ pedirSenha }: { pedirSenha: boolean }) {
               disabled={confirmacao.trim() !== "EXCLUIR" || (pedirSenha && !senha) || excluindo}
               onClick={() =>
                 iniciar(async () => {
+                  await limparPaginasOffline(); // antes: se der certo, a página troca e nada mais roda aqui
                   const r = await semQueda(() => excluirMinhaConta(senha));
                   if (r && !r.ok) toast({ mensagem: r.erro, tipo: "erro" });
                 })

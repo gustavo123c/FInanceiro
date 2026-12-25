@@ -25,7 +25,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
   const mes = mesSelecionado(sp.mes, hoje);
   const { inicio, fim } = limitesDoMes(mes);
 
-  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, fatores, codigos, sessao] = await Promise.all([
+  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, cadastros, fatores, codigos, sessao] = await Promise.all([
     listarCategorias(supabase, true),
     supabase.from("contas").select("id, nome, tipo, dia_vencimento, titular_id, final_conta").eq("arquivada", false).order("criado_em"),
     supabase.from("pessoas").select("id, nome").order("nome"),
@@ -33,30 +33,26 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos, prazo").order("criado_em"),
     transacoesDoPeriodo(supabase, `${deslocarMes(mes, -5)}-01`, fim),
     supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(1000),
+    supabase.rpc("usos_dos_cadastros"),
     supabase.auth.mfa.listFactors(),
     supabase.rpc("tem_codigos_recuperacao"),
     supabase.auth.getClaims(),
   ]);
-  for (const x of [contas, pessoas, metas, usos]) semErro(x, "ajustes");
+  for (const x of [contas, pessoas, metas, usos, cadastros]) semErro(x, "ajustes");
   semErro(fatores, "duas etapas"); // dizer "Desligada" sem saber seria pior do que avisar
   const duasEtapas = (fatores.data?.all ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
 
-  const contar = async (coluna: "conta_id" | "pessoa_id", id: string) =>
-    semErro(await supabase.from("transacoes").select("id", { count: "exact", head: true }).eq(coluna, id), "contagem").count ?? 0;
-  const [contasC, pessoasC] = await Promise.all([
-    Promise.all(
-      (contas.data ?? []).map(async (c) => ({
-        id: c.id,
-        nome: c.nome,
-        tipo: c.tipo,
-        diaVencimento: c.dia_vencimento,
-        titularId: c.titular_id,
-        final: c.final_conta ?? "",
-        lancamentos: await contar("conta_id", c.id),
-      })),
-    ),
-    Promise.all((pessoas.data ?? []).map(async (p) => ({ id: p.id, nome: p.nome, lancamentos: await contar("pessoa_id", p.id) }))),
-  ]);
+  const usosDe = cadastros.data as { contas: Record<string, number>; pessoas: Record<string, number> };
+  const contasC = (contas.data ?? []).map((c) => ({
+    id: c.id,
+    nome: c.nome,
+    tipo: c.tipo,
+    diaVencimento: c.dia_vencimento,
+    titularId: c.titular_id,
+    final: c.final_conta ?? "",
+    lancamentos: usosDe.contas[c.id] ?? 0,
+  }));
+  const pessoasC = (pessoas.data ?? []).map((p) => ({ id: p.id, nome: p.nome, lancamentos: usosDe.pessoas[p.id] ?? 0 }));
 
   const nUsos = new Map<string, number>();
   (usos.data ?? []).forEach((u) => nUsos.set(u.categoria_id!, (nUsos.get(u.categoria_id!) ?? 0) + 1));
@@ -142,7 +138,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
       conteudo: (
         <>
           <SecaoConta />
-          <SecaoSeguranca duasEtapas={duasEtapas} temCodigos={duasEtapas && codigos.data === true} recuperada={sp.recuperada === "1"} />
+          <SecaoSeguranca duasEtapas={duasEtapas} temCodigos={duasEtapas && codigos.data === true} recuperada={sp.recuperada === "1"} pedirSenha={pedirSenha} />
           <SecaoNotificacoes />
         </>
       ),

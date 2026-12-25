@@ -10,7 +10,7 @@ import { foraDoNormal } from "@/lib/financas/comparativo";
 import { ErroVisivel, erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
 import type { TipoPessoa } from "@/lib/tipos-app";
-import { type Cliente, type DadosLancamento, type Resultado, esquemaLancamento, uuid, horaAgora, revalidar, dataISO } from "@/lib/acoes-comum";
+import { type Cliente, type DadosLancamento, type Resultado, esquemaLancamento, uuid, horaAgora, revalidar } from "@/lib/acoes-comum";
 
 async function resolverPessoa(supabase: Cliente, nome: string | null, tipo: TipoPessoa = "outro"): Promise<string | null> {
   if (!nome) return null;
@@ -421,21 +421,6 @@ export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string
   }
   revalidar();
   return { ok: !falhou && alteradas > 0, alteradas };
-}
-
-/** Define a data de um lançamento. null devolve para "Na espera" (fora dos totais). */
-export async function definirData(id: string, data: string | null) {
-  const u = await usuarioAtual();
-  if (!u) return { ok: false };
-  const d = data === null ? null : dataISO.parse(data);
-  const { data: t } = await u.supabase.from("transacoes").select("valor_centavos, descricao, conta_id").eq("id", uuid.parse(id)).single();
-  if (!t) return { ok: false };
-  await u.supabase
-    .from("transacoes")
-    .update({ data: d, chave_dedup: chaveDuplicata({ data: d, valorCentavos: Number(t.valor_centavos), descricao: t.descricao, contaId: t.conta_id }) })
-    .eq("id", id);
-  revalidar();
-  return { ok: true };
 }
 
 // ---------------------------------------------------------------- busca (⌘K)

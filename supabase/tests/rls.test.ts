@@ -1171,3 +1171,152 @@ describe("base rápida e conta recuperável", () => {
     expect((await comoAnon(() => db.query(`select public.no_ar() r`))).rows).toEqual([{ r: true }]);
   });
 });
+
+describe("furos da auditoria de 25/12", () => {
+  const H = "00000000-0000-0000-0000-0000000000a1"; // dono
+  const I = "00000000-0000-0000-0000-0000000000a2"; // convidado, sem empresa própria
+  let empresa: string;
+  let conta: string;
+  const q = async <T extends object = Record<string, unknown>>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows;
+  const eu = async <T extends object = Record<string, unknown>>(sql: string, p: unknown[] = [], quem = H) => (await como(quem, () => db.query<T>(sql, p))).rows;
+  const lancar = async (valor: number, data: string | null, chave: string) =>
+    (
+      await eu<{ id: string }>(
+        `insert into public.transacoes (tipo, valor_centavos, data, conta_id, descricao, descricao_normalizada, chave_dedup)
+         values ('saida', $1, $2, $3, 'x', 'x', $4) returning id`,
+        [valor, data, conta, chave],
+      )
+    )[0].id;
+  const item = async (valor: number, chave: string, cancelado = false) =>
+    (
+      await q<{ id: string }>(
+        `insert into public.extrato_itens (empresa_id, extrato_id, conta_id, data, valor_centavos, descricao, chave, cancelado)
+         select $1, e.id, $2, '2026-12-10', $3, 'PIX', $4, $5 from public.extratos e where e.empresa_id = $1 limit 1 returning id`,
+        [empresa, conta, valor, chave, cancelado],
+      )
+    )[0].id;
+  const chave = async (id: string) => (await q<{ c: string }>(`select chave_dedup c from public.transacoes where id = $1`, [id]))[0].c;
+  const pares = (i: string, t: string) => JSON.stringify([{ item: i, transacao: t }]);
+
+  beforeAll(async () => {
+    await db.exec(`insert into privado.config values ('cadastro_aberto', 'sim') on conflict do nothing;
+      insert into auth.users (id, email) values ('${H}', 'h@x.test');
+      delete from privado.config where chave = 'cadastro_aberto';`);
+    empresa = (await q<{ e: string }>(`select empresa_atual_id e from public.usuarios where id = $1`, [H]))[0].e;
+    await db.exec(`insert into auth.users (id, email, raw_app_meta_data) values ('${I}', 'i@x.test', '{"empresa_id": "${empresa}", "papel": "editor"}')`);
+    conta = (await eu<{ id: string }>(`insert into public.contas (nome) values ('Banco') returning id`))[0].id;
+    await q(`insert into public.extratos (empresa_id, conta_id, nome_arquivo, inicio, fim) values ($1, $2, 'e.ofx', '2026-12-01', '2026-12-31')`, [
+      empresa,
+      conta,
+    ]);
+  });
+
+  it("quem é removido da equipe vai para uma empresa sua e não recebe mais avisos da antiga", async () => {
+    await eu(`select public.registrar_inscricao_push('https://fcm.googleapis.com/fcm/send/i', 'chave-p256dh', 'auth1', 'teste')`, [], I);
+    await eu(`delete from public.membros where usuario_id = $1 returning usuario_id`, [I]);
+    const [depois] = await q<{ e: string; nome: string; papel: string }>(
+      `select u.empresa_atual_id e, m.papel, e.nome from public.usuarios u
+       join public.membros m on m.usuario_id = u.id and m.empresa_id = u.empresa_atual_id join public.empresas e on e.id = m.empresa_id where u.id = $1`,
+      [I],
+    );
+    expect(depois.e).not.toBe(empresa);
+    expect(depois.papel).toBe("admin");
+    expect(await eu(`select 1 from public.transacoes`, [], I)).toHaveLength(0);
+    // Mesmo que o perfil ficasse apontando para a empresa antiga, os avisos não sairiam.
+    await q(`update public.usuarios set empresa_atual_id = $1 where id = $2`, [empresa, I]);
+    const avisos = await comoAnon(() => db.query<{ d: { usuario_id: string }[] | null }>(`select public.dados_avisos('segredo-teste') d`));
+    expect((avisos.rows[0].d ?? []).map((u) => u.usuario_id)).not.toContain(I);
+    await q(`update public.usuarios set empresa_atual_id = $1 where id = $2`, [depois.e, I]);
+  });
+
+  it("aviso que não chegou pode ser enviado de novo, só com o segredo", async () => {
+    const registrar = async () =>
+      (await comoAnon(() => db.query<{ r: string[] }>(`select public.registrar_avisos('segredo-teste', '${H}', array['a:1']) r`))).rows[0].r;
+    expect(await registrar()).toEqual(["a:1"]);
+    await expect(comoAnon(() => db.query(`select public.esquecer_avisos('errado', '${H}', array['a:1'])`))).rejects.toThrow(/não autorizado/);
+    await expect(eu(`select public.esquecer_avisos('segredo-teste', '${H}', array['a:1'])`)).rejects.toThrow(/permission denied/);
+    await comoAnon(() => db.query(`select public.esquecer_avisos('segredo-teste', '${H}', array['a:1'])`));
+    expect(await registrar()).toEqual(["a:1"]);
+  });
+
+  it("a chave de repetidos acompanha a data, e só a data", async () => {
+    const t = await lancar(500, null, `sem-data|500|x|${conta}`);
+    await eu(`update public.transacoes set data = '2026-12-09' where id = $1 returning id`, [t]);
+    expect(await chave(t)).toBe(`2026-12-09|500|x|${conta}`);
+    const parcela = await lancar(500, "2026-12-01", `2026-12-01|900|x|${conta}|parcela|1/2`);
+    await eu(`update public.transacoes set data = null where id = $1 returning id`, [parcela]);
+    expect(await chave(parcela)).toBe(`sem-data|900|x|${conta}|parcela|1/2`);
+    // Quem já manda a chave certa continua mandando nela.
+    await eu(`update public.transacoes set data = '2026-12-02', chave_dedup = 'minha' where id = $1 returning id`, [parcela]);
+    expect(await chave(parcela)).toBe("minha");
+  });
+
+  it("mudar o valor de um lançamento conciliado devolve o item às pendências, sem mexer na situação", async () => {
+    const t = await lancar(700, "2026-12-10", "k1");
+    const i = await item(-700, "k1");
+    await eu(`select public.conciliar($1::jsonb)`, [pares(i, t)]);
+    await eu(`update public.transacoes set descricao = 'outra' where id = $1 returning id`, [t]);
+    expect((await q(`select transacao_id from public.extrato_itens where id = $1`, [i]))[0].transacao_id).toBe(t);
+    await eu(`update public.transacoes set valor_centavos = 701 where id = $1 returning id`, [t]);
+    expect((await q(`select transacao_id from public.extrato_itens where id = $1`, [i]))[0].transacao_id).toBeNull();
+    expect((await q(`select status, conferido, valor_centavos::int v from public.transacoes where id = $1`, [t]))[0]).toEqual({
+      status: "pago",
+      conferido: false,
+      v: 701,
+    });
+  });
+
+  it("item de extrato cancelado não liga", async () => {
+    const t = await lancar(800, "2026-12-10", "k2");
+    await expect(eu(`select public.conciliar($1::jsonb)`, [pares(await item(-800, "k2", true), t)])).rejects.toThrow(/mudou enquanto/);
+  });
+
+  it("lançar do extrato é tudo ou nada", async () => {
+    const [bom, ruim] = [await item(-900, "k3"), await item(-901, "k4")];
+    const ids = ["00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2"];
+    const linha = (id: string, valor: number) => ({
+      id,
+      tipo: "saida",
+      valor_centavos: valor,
+      data: "2026-12-10",
+      descricao: "Pix",
+      descricao_normalizada: "pix",
+      conta_id: conta,
+      eh_pagamento_fatura: false,
+      chave_dedup: `2026-12-10|${valor}|pix|${conta}`,
+    });
+    const chamar = (l: object[], p: object[], quem = H) =>
+      eu<{ n: number }>(`select public.lancar_do_extrato($1::jsonb, $2::jsonb) n`, [JSON.stringify(l), JSON.stringify(p)], quem);
+    const doisPares = ids.map((transacao, k) => ({ item: [bom, ruim][k], transacao }));
+    await expect(chamar([linha(ids[0], 900), linha(ids[1], 900)], doisPares)).rejects.toThrow(/mudou enquanto/);
+    expect(await q(`select 1 from public.transacoes where id = any ($1)`, [ids])).toHaveLength(0);
+    expect((await chamar([linha(ids[0], 900), linha(ids[1], 901)], doisPares))[0].n).toBe(2);
+    expect(await q(`select origem, conferido, usuario_id from public.transacoes where id = any ($1)`, [ids])).toEqual(
+      ids.map(() => ({ origem: "extrato", conferido: true, usuario_id: H })),
+    );
+    await expect(comoAnon(() => db.query(`select public.lancar_do_extrato('[]', '[]')`))).rejects.toThrow(/permission denied/);
+  });
+
+  it("usos dos cadastros: iguais aos das tabelas e só da empresa de quem pede", async () => {
+    const [{ u }] = await eu<{ u: { contas: Record<string, number>; pessoas: Record<string, number> } }>(`select public.usos_dos_cadastros() u`);
+    const [{ n }] = await q<{ n: number }>(`select count(*)::int n from public.transacoes where conta_id = $1`, [conta]);
+    expect(u.contas).toEqual({ [conta]: n });
+    expect((await eu<{ u: { contas: object } }>(`select public.usos_dos_cadastros() u`, [], I))[0].u.contas).toEqual({});
+  });
+
+  it("excluir a conta apaga também o histórico da empresa, e o dos outros fica", async () => {
+    const total = async (e: string) => (await q<{ n: number }>(`select count(*)::int n from public.auditoria where empresa_id = $1`, [e]))[0].n;
+    const antesA = await total(empresaA);
+    expect(await total(empresa)).toBeGreaterThan(0);
+    await expect(q(`delete from public.auditoria where empresa_id = $1`, [empresa])).rejects.toThrow(/não pode ser mudado/);
+    await eu(`select public.excluir_minha_conta()`);
+    expect(await total(empresa)).toBe(0);
+    expect(await total(empresaA)).toBe(antesA);
+    await expect(q(`delete from public.auditoria where empresa_id = $1`, [empresaA])).rejects.toThrow(/não pode ser mudado/);
+    // Ninguém logado abre a porta sozinho.
+    await expect(
+      eu(`select set_config('saldo.excluindo_empresas', 'sim', false)`, [], A).then(() => eu(`delete from public.auditoria`, [], A)),
+    ).rejects.toThrow(/permission denied/);
+    await q(`select set_config('saldo.excluindo_empresas', '', false)`);
+  });
+});

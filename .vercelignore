@@ -8,3 +8,7 @@ node_modules
 docs
 tsconfig.tsbuildinfo
 .next-prod
+backups
+.next-local
+.next-visual
+supabase/.temp

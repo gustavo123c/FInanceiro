@@ -1,5 +1,5 @@
 import "server-only";
-import type { FormaPagamento, Movimento, Origem, TipoMovimento } from "@/lib/financas/tipos";
+import type { FormaPagamento, Origem, TipoMovimento } from "@/lib/financas/tipos";
 import type { Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
 import { type Cliente, lerPaginado } from "./sessao";
 
@@ -107,26 +107,24 @@ export async function lerTransacoes(
   filtro: (q: ReturnType<typeof selecionarTransacoes>) => ReturnType<typeof selecionarTransacoes>,
 ): Promise<TransacaoVista[]> {
   const linhas = await lerPaginado<LinhaTransacao>((de, ate) =>
-    filtro(selecionarTransacoes(supabase)).order("data", { ascending: false, nullsFirst: true }).order("id").range(de, ate).returns<LinhaTransacao[]>(),
+    filtro(selecionarTransacoes(supabase))
+      .order("data", { ascending: false, nullsFirst: true })
+      .order("criado_em", { ascending: false })
+      .order("id")
+      .range(de, ate)
+      .returns<LinhaTransacao[]>(),
   );
   return linhas.map(paraVista);
 }
 
-/** Fila de trabalho: lançamentos em aberto de qualquer data (até 1000), agrupados por dia na lista. */
+/** Fila de trabalho: lançamentos em aberto de qualquer data, agrupados por dia na lista. */
 export async function transacoesDaFila(supabase: Cliente, fila: "revisao" | "meus" | "abertos" | "espera", eu: string): Promise<TransacaoVista[]> {
-  let q = supabase.from("transacoes").select(SELECT_TRANSACAO);
-  if (fila === "revisao") q = q.in("status", ["pendente", "em_revisao"]);
-  else if (fila === "meus") q = q.eq("responsavel_id", eu).in("status", ["pendente", "em_revisao", "aprovado"]);
-  else if (fila === "espera") q = q.is("data", null).neq("status", "cancelado");
-  else q = q.in("status", ["pendente", "em_revisao", "aprovado"]);
-  const { data, error } = await q
-    .order("data", { ascending: false, nullsFirst: true })
-    .order("criado_em", { ascending: false })
-    .order("id")
-    .limit(1000)
-    .returns<LinhaTransacao[]>();
-  if (error) throw new Error("Não foi possível carregar a fila.");
-  return data.map(paraVista);
+  if (fila === "espera") return transacoesSemData(supabase);
+  return lerTransacoes(supabase, (q) => {
+    if (fila === "revisao") return q.in("status", ["pendente", "em_revisao"]);
+    if (fila === "meus") return q.eq("responsavel_id", eu).in("status", ["pendente", "em_revisao", "aprovado"]);
+    return q.in("status", ["pendente", "em_revisao", "aprovado"]);
+  });
 }
 
 export async function transacoesSemData(supabase: Cliente) {
@@ -140,19 +138,4 @@ export async function transacoesSemData(supabase: Cliente) {
       .returns<LinhaTransacao[]>(),
   );
   return linhas.map(paraVista);
-}
-
-export async function ultimasTransacoes(supabase: Cliente, n: number) {
-  const { data } = await supabase
-    .from("transacoes")
-    .select(SELECT_TRANSACAO)
-    .neq("status", "cancelado")
-    .order("criado_em", { ascending: false })
-    .limit(n)
-    .returns<LinhaTransacao[]>();
-  return (data ?? []).map(paraVista);
-}
-
-export function paraMovimentos(ts: TransacaoVista[]): Movimento[] {
-  return ts;
 }

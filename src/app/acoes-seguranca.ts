@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor, usuarioAtual } from "@/lib/supabase/server";
 import { tempoDeEspera, tentar } from "@/lib/limite-login";
+import { provarQueESou } from "@/lib/prova-senha";
 import { registrarErro } from "@/lib/seguranca";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
@@ -31,12 +32,15 @@ async function conferirCodigo(supabase: Cliente, factorId: string, codigo: strin
   return error ? "Código errado ou vencido. Confira o app e digite o número que está aparecendo agora." : null;
 }
 
-/** Passo 1: gera o QR Code para ler no app autenticador. */
-export async function iniciarDuasEtapas(): Promise<R<{ id: string; qr: string; segredo: string }>> {
+/** Passo 1: gera o QR Code para ler no app autenticador. Pede a senha: quem pegou só o aparelho aberto não tranca o dono para fora. */
+export async function iniciarDuasEtapas(senha: string): Promise<R<{ id: string; qr: string; segredo: string }>> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
   const { data: lista } = await u.supabase.auth.mfa.listFactors();
   if ((lista?.all ?? []).some((f) => f.status === "verified")) return { ok: false, erro: "A verificação em duas etapas já está ativa." };
+  const { data: sessao } = await u.supabase.auth.getClaims();
+  const recusa = await provarQueESou(sessao?.claims?.amr, u.email ?? "", String(senha ?? ""));
+  if (recusa) return { ok: false, erro: recusa };
   // Tentativas anteriores que não foram confirmadas
   for (const f of lista?.all ?? []) if (f.status !== "verified") await u.supabase.auth.mfa.unenroll({ factorId: f.id });
   const { data, error } = await u.supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Saldo ${Date.now()}`, issuer: "Saldo" });
@@ -56,10 +60,14 @@ export async function confirmarDuasEtapas(id: string, codigo: string): Promise<R
   return { ok: true, codigos: (data as string[] | null) ?? [] };
 }
 
-/** Códigos novos (os anteriores deixam de valer). O banco só gera com as duas etapas confirmadas nesta sessão. */
-export async function gerarCodigosRecuperacao(): Promise<R<{ codigos: string[] }>> {
+/** Códigos novos (os anteriores deixam de valer). Pede o código do app: um código de recuperação desliga as duas etapas. */
+export async function gerarCodigosRecuperacao(codigo: string): Promise<R<{ codigos: string[] }>> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const fator = await fatorAtivo(u.supabase);
+  if (!fator) return { ok: false, erro: "Ative a verificação em duas etapas antes." };
+  const recusa = await conferirCodigo(u.supabase, fator.id, limpar(codigo));
+  if (recusa) return { ok: false, erro: recusa };
   const { data, error } = await u.supabase.rpc("gerar_codigos_recuperacao");
   if (error) return { ok: false, erro: "Não foi possível gerar os códigos agora. Tente de novo." };
   revalidatePath("/ajustes");
@@ -111,6 +119,7 @@ export async function sairDeTodos() {
   redirect("/entrar?saiu=todos");
 }
 
+// Com a ordem de leitura: sem ela, uma página pode repetir ou pular linhas.
 const TABELAS = [
   "usuarios",
   "empresas",
@@ -135,6 +144,8 @@ const TABELAS = [
   "pix_recebedor",
 ] as const;
 
+const CHAVES: Partial<Record<(typeof TABELAS)[number], string[]>> = { membros: ["empresa_id", "usuario_id"], pix_recebedor: ["usuario_id"] };
+
 /** Cópia completa de tudo o que você pode ver (o RLS decide), em JSON. */
 export async function copiaCompleta(): Promise<R<{ json: string; linhas: number }>> {
   const u = await usuarioAtual();
@@ -145,10 +156,9 @@ export async function copiaCompleta(): Promise<R<{ json: string; linhas: number 
     const todas: unknown[] = [];
     // O Supabase devolve no máximo 1000 linhas por vez
     for (let de = 0; ; de += 1000) {
-      const { data, error } = await u.supabase
-        .from(t)
-        .select("*")
-        .range(de, de + 999);
+      let pagina = u.supabase.from(t).select("*");
+      for (const coluna of CHAVES[t] ?? ["id"]) pagina = pagina.order(coluna);
+      const { data, error } = await pagina.range(de, de + 999);
       if (error) return { ok: false, erro: "Não foi possível montar a cópia agora. Tente de novo." };
       todas.push(...(data ?? []));
       if (!data || data.length < 1000) break;

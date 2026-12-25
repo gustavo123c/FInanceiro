@@ -1,12 +1,17 @@
-# De 3 em 3 horas, pergunta ao site se ele e o banco respondem. Se falhar 4 vezes seguidas, o GitHub avisa o dono por e-mail.
+# De 3 em 3 horas, pergunta ao site se ele e o banco respondem; uma vez por dia, se a cópia de segurança semanal está em dia.
+# Se falhar, o GitHub avisa o dono por e-mail.
 name: Vigia
 
 on:
   schedule:
     - cron: "23 */3 * * *"
+    - cron: "41 13 * * *"
   workflow_dispatch:
 
 permissions: {}
+
+env:
+  SAUDE: https://meus-gastos-jade-three.vercel.app/api/saude
 
 jobs:
   site-no-ar:
@@ -14,4 +19,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Site e banco respondem
-        run: curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 30 --retry-all-errors https://meus-gastos-jade-three.vercel.app/api/saude
+        run: curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 30 --retry-all-errors "$SAUDE"
+      - name: Cópia de segurança em dia
+        if: github.event.schedule != '23 */3 * * *'
+        run: |
+          if curl --silent --max-time 20 "$SAUDE" | grep -q '"copia":false'; then
+            echo "::error::A cópia semanal do banco não é feita há mais de 9 dias."
+            exit 1
+          fi

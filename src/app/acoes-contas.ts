@@ -203,26 +203,14 @@ export async function lancarDoExtrato(entrada: z.infer<typeof esquemaLancar>): P
         conta_destino_id: transferencia ? (entrou ? i.conta_id : outra) : null,
         categoria_id: p.tipo === "saida" ? p.categoriaId : null,
         eh_pagamento_fatura: p.tipo === "saida" && ehPagamentoDeFatura(p.descricao),
-        origem: "extrato",
         chave_dedup: chaveDuplicata({ data: i.data, valorCentavos: Math.abs(valor), descricao: p.descricao, contaId }),
       };
     });
-    const { error } = await u.supabase.from("transacoes").insert(linhas);
+    const { error } = await u.supabase.rpc("lancar_do_extrato", {
+      p_linhas: linhas,
+      p_pares: pedidos.map((p, k) => ({ item: p.itemId, transacao: linhas[k].id })),
+    });
     falhou(error);
-    const { error: el } = await u.supabase.rpc("conciliar", { p_pares: pedidos.map((p, k) => ({ item: p.itemId, transacao: linhas[k].id })) });
-    if (el) {
-      // Não deixa lançamento solto: o que acabou de ser criado é cancelado, e a pessoa tenta de novo.
-      for (const lote of lotes(linhas, 100)) {
-        await u.supabase
-          .from("transacoes")
-          .update({ status: "cancelado" })
-          .in(
-            "id",
-            lote.map((l) => l.id),
-          );
-      }
-      falhou(el);
-    }
     const regras = new Map(
       pedidos.flatMap((p) =>
         p.tipo === "saida" && p.categoriaId && p.categoriaId !== p.sugeridaId && normalizar(p.descricao)

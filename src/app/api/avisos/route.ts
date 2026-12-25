@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { montarAvisos, type DadosAvisoUsuario } from "@/lib/financas/avisos";
 import { enviarPush, pushDisponivel } from "@/lib/push";
+import { registrarErro } from "@/lib/seguranca";
 import { REDE, SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
 export const maxDuration = 60;
@@ -26,12 +27,17 @@ export async function GET(req: NextRequest) {
   });
   // Backup semanal (o banco decide se já passou uma semana). Também mantém o projeto ativo todo dia.
   const backup = await db.rpc("backup_semanal", { p_segredo: segredo });
+  if (backup.error) registrarErro("backup semanal", backup.error);
   if (!pushDisponivel()) return NextResponse.json({ erro: "notificações não configuradas", backup: backup.data ?? null }, { status: 503 });
   const { data, error } = await db.rpc("dados_avisos", { p_segredo: segredo });
-  if (error) return NextResponse.json({ erro: "falha ao ler os dados" }, { status: 500 });
+  if (error) {
+    registrarErro("avisos do dia", error);
+    return NextResponse.json({ erro: "falha ao ler os dados" }, { status: 500 });
+  }
 
   let enviados = 0;
   let expiradas = 0;
+  let falhas = 0;
   for (const u of (data ?? []) as DadosAvisoUsuario[]) {
     const avisos = montarAvisos(u);
     if (!avisos.length || !u.inscricoes?.length) continue;
@@ -41,15 +47,23 @@ export async function GET(req: NextRequest) {
     const irmas = enviar.flatMap((a) => a.chaves.slice(1));
     if (irmas.length) await db.rpc("registrar_avisos", { p_segredo: segredo, p_usuario: u.usuario_id, p_chaves: irmas });
     for (const a of enviar) {
+      const resultados: string[] = [];
       for (const i of u.inscricoes) {
         const r = await enviarPush(i, { titulo: a.titulo, corpo: a.corpo, url: a.url, tag: a.tag });
+        resultados.push(r);
         if (r === "ok") enviados++;
         if (r === "expirada") {
           expiradas++;
           await db.rpc("remover_inscricao_push", { p_segredo: segredo, p_endpoint: i.endpoint });
         }
       }
+      // Nenhum aparelho recebeu e algum pode receber depois: amanhã tenta de novo.
+      if (resultados.includes("falhou") && !resultados.includes("ok")) {
+        falhas++;
+        await db.rpc("esquecer_avisos", { p_segredo: segredo, p_usuario: u.usuario_id, p_chaves: a.chaves });
+      }
     }
   }
-  return NextResponse.json({ ok: true, enviados, expiradas, backup: backup.data ?? null });
+  // Os avisos saíram, mas sem cópia o dia não foi bom: o 500 aparece como falha no painel da Vercel.
+  return NextResponse.json({ ok: !backup.error, enviados, expiradas, falhas, backup: backup.data ?? null }, { status: backup.error ? 500 : 200 });
 }

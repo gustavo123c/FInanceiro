@@ -101,6 +101,8 @@ export async function desfazerRecebimento(id: string, novoId: string | null, val
 
 // ---------------------------------------------------------------- rachar a conta
 const esquemaRacha = z.object({
+  /** Código deste "Salvar": repetido depois de uma queda, o banco aceita só o primeiro. */
+  envioId: uuid,
   transacaoId: uuid,
   partes: z
     .array(z.object({ pessoa: z.string().trim().min(1, "Falta o nome de alguém").max(60), valorCentavos: z.number().int().positive().max(100_000_000_00) }))
@@ -140,7 +142,15 @@ export async function racharLancamento(entrada: z.infer<typeof esquemaRacha>): P
       });
       linhas.push({ ...linha, origem: "manual" as const, chave_dedup: `${linha.chave_dedup}|racha|${original.id}|${normalizar(parte.pessoa)}` });
     }
-    const { data, error } = await supabase.from("transacoes").insert(linhas).select("id");
+    // Gravam juntas: o código na primeira protege todas.
+    const { data, error } = await supabase
+      .from("transacoes")
+      .insert(linhas.map((l, i) => ({ ...l, envio_id: i ? null : p.data.envioId })))
+      .select("id");
+    if (error?.code === "23505") {
+      revalidar();
+      return { ok: true, ids: [], mensagem: "Essa divisão já estava salva" };
+    }
     if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar a divisão. Tente de novo.") };
     revalidar();
     const nomes = p.data.partes.map((x) => capitalizar(x.pessoa).split(/\s+/)[0]);

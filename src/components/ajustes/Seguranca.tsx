@@ -6,8 +6,15 @@ import { confirmarDuasEtapas, desativarDuasEtapas, gerarCodigosRecuperacao, inic
 import { useApp } from "@/components/app/contexto";
 import { Secao } from "./comum";
 import { semQueda } from "@/lib/acao-cliente";
+import { limparPaginasOffline } from "@/lib/fila-offline";
 
-type Etapa = { tipo: "parado" } | { tipo: "lendo"; id: string; qr: string; segredo: string } | { tipo: "desligando" } | { tipo: "codigos"; codigos: string[] };
+type Etapa =
+  | { tipo: "parado" }
+  | { tipo: "lendo"; id: string; qr: string; segredo: string }
+  | { tipo: "senha" }
+  | { tipo: "desligando" }
+  | { tipo: "gerando" }
+  | { tipo: "codigos"; codigos: string[] };
 
 /** Aparece uma vez só: o banco guarda apenas o resumo dos códigos. */
 function CodigosRecuperacao({ codigos, onGuardei }: { codigos: string[]; onGuardei: () => void }) {
@@ -48,19 +55,23 @@ function CodigosRecuperacao({ codigos, onGuardei }: { codigos: string[]; onGuard
   );
 }
 
-export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEtapas: boolean; temCodigos: boolean; recuperada: boolean }) {
+type Props = { duasEtapas: boolean; temCodigos: boolean; recuperada: boolean; pedirSenha: boolean };
+
+export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada, pedirSenha }: Props) {
   const { toast } = useApp();
   const [etapa, setEtapa] = useState<Etapa>({ tipo: "parado" });
   const [codigo, setCodigo] = useState("");
+  const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
 
   const comecar = () =>
     iniciar(async () => {
       setErro(null);
-      const r = await semQueda(() => iniciarDuasEtapas());
-      if (r.ok) setEtapa({ tipo: "lendo", id: r.id, qr: r.qr, segredo: r.segredo });
-      else toast({ mensagem: r.erro, tipo: "erro" });
+      const r = await semQueda(() => iniciarDuasEtapas(senha));
+      if (!r.ok) return pedirSenha ? setErro(r.erro) : toast({ mensagem: r.erro, tipo: "erro" });
+      setSenha("");
+      setEtapa({ tipo: "lendo", id: r.id, qr: r.qr, segredo: r.segredo });
     });
 
   const confirmar = () =>
@@ -70,6 +81,10 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEta
         if (!r.ok) return setErro(r.erro);
         toast({ mensagem: "Verificação em duas etapas ativada" });
         setEtapa(r.codigos.length ? { tipo: "codigos", codigos: r.codigos } : { tipo: "parado" });
+      } else if (etapa.tipo === "gerando") {
+        const r = await semQueda(() => gerarCodigosRecuperacao(codigo));
+        if (!r.ok) return setErro(r.erro);
+        setEtapa({ tipo: "codigos", codigos: r.codigos });
       } else {
         const r = await semQueda(() => desativarDuasEtapas(codigo));
         if (!r.ok) return setErro(r.erro);
@@ -80,13 +95,12 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEta
       setErro(null);
     });
 
-  const gerar = () =>
-    iniciar(async () => {
-      if (temCodigos && !confirm("Gerar códigos novos? Os que você guardou antes deixam de valer.")) return;
-      const r = await semQueda(() => gerarCodigosRecuperacao());
-      if (r.ok) setEtapa({ tipo: "codigos", codigos: r.codigos });
-      else toast({ mensagem: r.erro, tipo: "erro" });
-    });
+  const cancelar = () => {
+    setEtapa({ tipo: "parado" });
+    setCodigo("");
+    setSenha("");
+    setErro(null);
+  };
 
   const campoCodigo = (
     <form
@@ -110,17 +124,9 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEta
         />
       </label>
       <button className="btn btn-primario" disabled={pendente || codigo.replace(/\D/g, "").length !== 6}>
-        {pendente ? "Conferindo…" : etapa.tipo === "lendo" ? "Ativar" : "Desativar"}
+        {pendente ? "Conferindo…" : ({ lendo: "Ativar", gerando: "Gerar" }[etapa.tipo as string] ?? "Desativar")}
       </button>
-      <button
-        type="button"
-        className="btn btn-fantasma"
-        onClick={() => {
-          setEtapa({ tipo: "parado" });
-          setCodigo("");
-          setErro(null);
-        }}
-      >
+      <button type="button" className="btn btn-fantasma" onClick={cancelar}>
         Cancelar
       </button>
       {erro && (
@@ -159,7 +165,7 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEta
                   </p>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className={`btn ${temCodigos ? "btn-secundario" : "btn-primario"}`} onClick={gerar} disabled={pendente}>
+                  <button type="button" className={`btn ${temCodigos ? "btn-secundario" : "btn-primario"}`} onClick={() => setEtapa({ tipo: "gerando" })}>
                     {temCodigos ? "Gerar códigos novos" : "Gerar códigos de recuperação"}
                   </button>
                   <button type="button" className="btn btn-secundario" onClick={() => setEtapa({ tipo: "desligando" })}>
@@ -168,10 +174,48 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEta
                 </div>
               </>
             ) : (
-              <button type="button" className="btn btn-primario mt-3" onClick={comecar} disabled={pendente}>
+              <button
+                type="button"
+                className="btn btn-primario mt-3"
+                onClick={() => (pedirSenha ? setEtapa({ tipo: "senha" }) : comecar())}
+                disabled={pendente}
+              >
                 <ShieldCheck className="size-4" aria-hidden /> {pendente ? "Preparando…" : "Ativar"}
               </button>
             ))}
+
+          {etapa.tipo === "senha" && (
+            <form
+              className="mt-3 flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                comecar();
+              }}
+            >
+              <label className="block">
+                <span className="rotulo">Sua senha atual</span>
+                <input
+                  className="campo mt-1 w-60"
+                  type="password"
+                  autoComplete="current-password"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  autoFocus
+                />
+              </label>
+              <button className="btn btn-primario" disabled={pendente || !senha}>
+                {pendente ? "Conferindo…" : "Continuar"}
+              </button>
+              <button type="button" className="btn btn-fantasma" onClick={cancelar}>
+                Cancelar
+              </button>
+              {erro && (
+                <p role="alert" className="text-perigo w-full text-sm">
+                  {erro}
+                </p>
+              )}
+            </form>
+          )}
 
           {etapa.tipo === "lendo" && (
             <div className="bg-superficie-2 mt-3 rounded-xl p-4">
@@ -193,6 +237,13 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEta
           )}
 
           {etapa.tipo === "codigos" && <CodigosRecuperacao codigos={etapa.codigos} onGuardei={() => setEtapa({ tipo: "parado" })} />}
+
+          {etapa.tipo === "gerando" && (
+            <div className="bg-superficie-2 mt-3 rounded-xl p-4">
+              <p className="text-texto-2 text-[13px]">Confirme com um código do app.{temCodigos && " Os códigos que você guardou antes deixam de valer."}</p>
+              {campoCodigo}
+            </div>
+          )}
 
           {etapa.tipo === "desligando" && (
             <div className="bg-superficie-2 mt-3 rounded-xl p-4">
@@ -223,7 +274,8 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEta
           <form
             action={sairDeTodos}
             onSubmit={(e) => {
-              if (!confirm("Sair da conta em todos os aparelhos, inclusive neste?")) e.preventDefault();
+              if (!confirm("Sair da conta em todos os aparelhos, inclusive neste?")) return e.preventDefault();
+              void limparPaginasOffline();
             }}
           >
             <button className="btn btn-secundario text-perigo mt-3">Sair de todos os aparelhos</button>
