@@ -2,7 +2,7 @@
 
 import { ehOFX, lerOFX } from "@/lib/financas/ofx";
 import { lerTexto } from "@/lib/ler-texto";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Undo2, Upload } from "lucide-react";
 import {
@@ -11,25 +11,17 @@ import {
   lerCSV,
   lerPlanilha,
   sentidoProvavel,
-  TEXTO_AVISO,
   type Campo,
   type Celula,
-  type ItemImportado,
   type MapaColunas,
   type SentidoPositivo,
 } from "@/lib/financas/planilha";
 import { formatarBRL, parseValorBR } from "@/lib/financas/dinheiro";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
-import type { TipoMovimento } from "@/lib/financas/tipos";
 import { desfazerImportacao, importarLote, verificarDuplicatas, type ItemParaSalvar } from "@/app/acoes-importacao";
 import { emLotes, enviarLotes, MAX_LINHAS, TAMANHO_LOTE, type Lote } from "@/lib/importar-lotes";
 import { semQueda } from "@/lib/acao-cliente";
-
-interface Linha extends ItemImportado {
-  chave: number;
-  marcado: boolean;
-  valorTexto: string;
-}
+import { LinhaDaPlanilha, type Linha } from "./LinhaDaPlanilha";
 
 /** Importação em andamento, parada no meio ou terminada. */
 interface Envio {
@@ -74,22 +66,8 @@ const CAMPOS: { campo: Campo; rotulo: string }[] = [
   { campo: "pessoa", rotulo: "Pessoa" },
 ];
 
-const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
-  { valor: "saida", rotulo: "− Saída" },
-  { valor: "entrada", rotulo: "+ Entrada" },
-  { valor: "investimento", rotulo: "Investimento" },
-  { valor: "transferencia", rotulo: "Transferência" },
-];
-
-const COR_TIPO: Record<TipoMovimento, string> = {
-  entrada: "text-entrada",
-  saida: "text-texto",
-  investimento: "text-invest",
-  transferencia: "text-texto-2",
-};
-
 const centavosTexto = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
-const letraColuna = (i: number) => String.fromCharCode(65 + (i % 26));
+const letraColuna = (i: number): string => (i < 26 ? "" : letraColuna(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
 
 async function lerArquivo(file: File): Promise<Arquivo["abas"]> {
   const nome = file.name.toLowerCase();
@@ -208,9 +186,10 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
     }
   }
 
-  function mudarLinha(chave: number, parcial: Partial<Linha>) {
-    setLinhas((ls) => ls.map((l) => (l.chave === chave ? { ...l, ...parcial } : l)));
-  }
+  const mudarLinha = useCallback(
+    (chave: number, parcial: Partial<Linha>) => setLinhas((ls) => ls.map((l) => (l.chave === chave ? { ...l, ...parcial } : l))),
+    [],
+  );
 
   const marcadas = useMemo(() => linhas.filter((l) => l.marcado), [linhas]);
   const validas = useMemo(() => marcadas.filter((l) => (parseValorBR(l.valorTexto) ?? 0) > 0 && l.descricao.trim()), [marcadas]);
@@ -416,7 +395,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
               </select>
             )}
             <button
-              className="text-marca text-sm font-medium"
+              className="text-marca min-h-11 text-sm font-medium md:min-h-0"
               onClick={() => {
                 setArquivo(null);
                 setLinhas([]);
@@ -427,7 +406,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <button className="text-marca font-medium underline" onClick={() => setMostrarColunas(!mostrarColunas)}>
+            <button className="text-marca min-h-11 font-medium underline md:min-h-0" onClick={() => setMostrarColunas(!mostrarColunas)}>
               {mostrarColunas ? "Esconder colunas" : "As colunas estão certas?"}
             </button>
             {usaSentido && (
@@ -491,11 +470,11 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
           )}
 
           {linhas.length > 0 && (
-            <div className="flex items-center gap-3 px-1 text-sm">
-              <label className="flex items-center gap-2 font-medium">
+            <div className="flex items-center gap-3 text-sm">
+              <label className="flex min-h-11 items-center gap-3 font-medium md:min-h-0">
                 <input
                   type="checkbox"
-                  className="size-4 accent-[var(--marca)]"
+                  className="size-5 accent-[var(--marca)]"
                   checked={marcadas.length === linhas.length}
                   onChange={(e) => setLinhas((ls) => ls.map((l) => ({ ...l, marcado: e.target.checked })))}
                 />
@@ -506,99 +485,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
 
           <ul className="divide-borda border-borda divide-y border-y">
             {visiveis.slice(0, limite).map((l) => (
-              <li
-                key={l.chave}
-                className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 py-3 lg:grid-cols-[auto_9rem_1fr_8rem_9rem_12rem_10rem] lg:items-center ${l.marcado ? "" : "opacity-60"}`}
-              >
-                <input
-                  type="checkbox"
-                  aria-label={`Importar ${l.descricao}`}
-                  className="mt-2 size-5 accent-[var(--marca)] lg:mt-0"
-                  checked={l.marcado}
-                  onChange={(e) => mudarLinha(l.chave, { marcado: e.target.checked })}
-                />
-                <div className="col-start-2 grid grid-cols-2 gap-2 lg:contents">
-                  <input
-                    type="date"
-                    aria-label="Data"
-                    className="campo py-2 text-sm"
-                    value={l.data ?? ""}
-                    max={hoje}
-                    onChange={(e) =>
-                      mudarLinha(l.chave, { data: e.target.value || null, avisos: l.avisos.filter((a) => a !== "data_nao_encontrada" || !e.target.value) })
-                    }
-                  />
-                  <input
-                    aria-label="Descrição"
-                    className="campo col-span-2 row-start-1 py-2 text-sm lg:col-span-1 lg:row-start-auto"
-                    value={l.descricao}
-                    onChange={(e) => mudarLinha(l.chave, { descricao: e.target.value })}
-                  />
-                  <input
-                    aria-label="Valor"
-                    inputMode="decimal"
-                    className={`campo py-2 text-right text-sm font-semibold ${COR_TIPO[l.tipo]}`}
-                    value={l.valorTexto}
-                    placeholder="0,00"
-                    onChange={(e) => {
-                      const ok = (parseValorBR(e.target.value) ?? 0) > 0;
-                      mudarLinha(l.chave, {
-                        valorTexto: e.target.value,
-                        avisos: ok ? l.avisos.filter((a) => a !== "valor_ilegivel") : l.avisos,
-                        ...(ok && l.avisos.includes("valor_ilegivel") ? { marcado: true } : {}),
-                      });
-                    }}
-                  />
-                  <select
-                    aria-label="Tipo"
-                    className="campo py-2 text-sm"
-                    value={l.tipo}
-                    onChange={(e) => mudarLinha(l.chave, { tipo: e.target.value as TipoMovimento })}
-                  >
-                    {TIPOS.map((t) => (
-                      <option key={t.valor} value={t.valor}>
-                        {t.rotulo}
-                      </option>
-                    ))}
-                  </select>
-                  {l.tipo === "saida" ? (
-                    <select
-                      aria-label="Categoria"
-                      className="campo py-2 text-sm"
-                      value={l.categoria ?? ""}
-                      onChange={(e) => mudarLinha(l.chave, { categoria: e.target.value || null, ehPagamentoFatura: e.target.value === "Cartão de crédito" })}
-                    >
-                      <option value="">Sem categoria</option>
-                      {[...new Set([...categorias, ...(l.categoria ? [l.categoria] : [])])].map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                          {categorias.includes(c) ? "" : " (nova)"}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="hidden lg:block" />
-                  )}
-                  <input
-                    aria-label="Pessoa"
-                    className="campo py-2 text-sm"
-                    placeholder="Pessoa"
-                    value={l.pessoa ?? ""}
-                    onChange={(e) => mudarLinha(l.chave, { pessoa: e.target.value || null })}
-                  />
-                </div>
-                {l.avisos.length > 0 && (
-                  <p className="col-start-2 flex flex-wrap items-center gap-1.5 text-xs lg:col-span-6">
-                    <AlertTriangle className="text-alerta size-3.5" />
-                    {l.avisos.map((a) => (
-                      <span key={a} className="bg-alerta-suave rounded-full px-2 py-0.5 font-medium">
-                        {TEXTO_AVISO[a]}
-                      </span>
-                    ))}
-                    <span className="text-texto-3">linha {l.linha}</span>
-                  </p>
-                )}
-              </li>
+              <LinhaDaPlanilha key={l.chave} linha={l} hoje={hoje} categorias={categorias} onMudar={mudarLinha} />
             ))}
           </ul>
 

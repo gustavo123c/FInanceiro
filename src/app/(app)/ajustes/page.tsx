@@ -11,13 +11,16 @@ import { comoTrocarSenha } from "@/lib/senha";
 import { AbasAjustes, type Aba } from "@/components/ajustes/Abas";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoAparencia, SecaoCartao, SecaoConta, SecaoDados, SecaoPerigo } from "@/components/ajustes/Gerais";
-import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes/Listas";
+import { SecaoCategorias } from "@/components/ajustes/Categorias";
+import { SecaoContas } from "@/components/ajustes/Contas";
+import { SecaoPessoas } from "@/components/ajustes/Pessoas";
 import { SecaoAgrupador, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
 import { SecaoPix } from "@/components/ajustes/Pix";
 import { SecaoNotificacoes } from "@/components/ajustes/Notificacoes";
 import { SecaoIntegracoes, type ChaveVista } from "@/components/ajustes/Integracoes";
 import { SecaoSeguranca } from "@/components/ajustes/Seguranca";
-import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/ajustes/Planejamento";
+import { SecaoMetas, type MetaAjustes } from "@/components/ajustes/Metas";
+import { SecaoRecorrencias } from "@/components/ajustes/Recorrencias";
 
 export const metadata: Metadata = { title: "Ajustes" };
 

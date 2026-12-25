@@ -21,24 +21,16 @@ import { sugerirCategoria } from "@/lib/financas/categorias";
 import { efeitoNaConta, sugerirPares, tipoProvavel } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import type { TipoMovimento } from "@/lib/financas/tipos";
 import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
 import { EnviarExtrato } from "./EnviarExtrato";
 import { HistoricoSincronizacoes } from "./Historico";
+import { ItemParaLancar, type Edicao } from "./ItemParaLancar";
 import { LinhaPar } from "./LinhaPar";
 import { SaldoInicial } from "./SaldoInicial";
 import { semQueda } from "@/lib/acao-cliente";
 
 const PAGINA = 50;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-
-interface Edicao {
-  marcado: boolean;
-  tipo: TipoMovimento;
-  descricao: string;
-  categoriaId: string | null;
-  outraContaId: string | null;
-}
 
 function Quadro({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe: string; tom?: "ok" | "alerta" }) {
   return (
@@ -368,90 +360,21 @@ export function Conciliacao({
                   </li>
                 );
               return (
-                <li key={i.id} className={`flex gap-3 py-3 ${e.marcado ? "" : "opacity-60"}`}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Lançar ${i.descricao}`}
-                    className="mt-2.5 size-5 shrink-0 accent-[var(--marca)]"
-                    checked={e.marcado}
-                    onChange={(ev) => mudar(i.id, { marcado: ev.target.checked })}
-                  />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <p className="flex items-baseline justify-between gap-3">
-                      <span className="text-texto-2 text-[12.5px]">{formatarData(i.data)}</span>
-                      <ValorLiquido centavos={i.valorCentavos} className="text-[14px] font-medium" />
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_11rem_auto]">
-                      <input
-                        aria-label="Descrição"
-                        className="campo py-2 text-sm"
-                        value={e.descricao}
-                        maxLength={120}
-                        onChange={(ev) => mudar(i.id, { descricao: ev.target.value })}
-                      />
-                      <select
-                        aria-label="Tipo"
-                        className="campo py-2 text-sm"
-                        value={e.tipo}
-                        onChange={(ev) => mudar(i.id, { tipo: ev.target.value as TipoMovimento })}
-                      >
-                        {i.valorCentavos > 0 ? (
-                          <option value="entrada">Entrada</option>
-                        ) : (
-                          <>
-                            <option value="saida">Gasto</option>
-                            <option value="investimento">Investimento</option>
-                          </>
-                        )}
-                        <option value="transferencia">Transferência</option>
-                      </select>
-                      {e.tipo === "saida" ? (
-                        <select
-                          aria-label="Categoria"
-                          className="campo py-2 text-sm"
-                          value={e.categoriaId ?? ""}
-                          onChange={(ev) => mudar(i.id, { categoriaId: ev.target.value || null })}
-                        >
-                          <option value="">Sem categoria</option>
-                          {dados.categorias.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.nome}
-                            </option>
-                          ))}
-                        </select>
-                      ) : e.tipo === "transferencia" ? (
-                        <select
-                          aria-label={i.valorCentavos > 0 ? "De qual conta" : "Para qual conta"}
-                          className="campo py-2 text-sm"
-                          value={e.outraContaId ?? ""}
-                          onChange={(ev) => mudar(i.id, { outraContaId: ev.target.value || null })}
-                        >
-                          <option value="">{i.valorCentavos > 0 ? "De outro banco" : "Para outro banco"}</option>
-                          {outras.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {i.valorCentavos > 0 ? "De" : "Para"} {c.nome}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className="hidden sm:block" />
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-fantasma btn-sm"
-                        disabled={ocupado}
-                        onClick={() =>
-                          rodar(
-                            () => ignorarItem(i.id),
-                            () => toast({ mensagem: "Item ignorado", acao: { rotulo: "Desfazer", executar: () => rodar(() => reabrirItens([i.id])) } }),
-                          )
-                        }
-                      >
-                        Ignorar
-                      </button>
-                    </div>
-                  </div>
-                </li>
+                <ItemParaLancar
+                  key={i.id}
+                  item={i}
+                  edicao={e}
+                  categorias={dados.categorias}
+                  outrasContas={outras}
+                  ocupado={ocupado}
+                  onMudar={(p) => mudar(i.id, p)}
+                  onIgnorar={() =>
+                    rodar(
+                      () => ignorarItem(i.id),
+                      () => toast({ mensagem: "Item ignorado", acao: { rotulo: "Desfazer", executar: () => rodar(() => reabrirItens([i.id])) } }),
+                    )
+                  }
+                />
               );
             })}
           </ul>

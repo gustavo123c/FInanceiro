@@ -9,7 +9,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import { prazo } from "@/lib/financas/datas";
 import type { Tarefa } from "@/lib/financas/tarefas";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import { BotaoBaixa } from "@/components/ListaTransacoes";
+import { BotaoBaixa } from "@/components/transacoes/BotaoBaixa";
 import { Dia } from "@/components/ui/Dia";
 import { useApp } from "@/components/app/contexto";
 
