@@ -1,6 +1,6 @@
 // Assistente: descobre de quê a pergunta fala (categoria, pessoa, lugar ou forma de pagamento) e valores citados.
 import type { Movimento } from "./tipos";
-import { sugerirCategoria } from "./categorias";
+import { CATEGORIAS_PADRAO, categoriaDaLista, sugerirCategoria } from "./categorias";
 import { normalizar } from "./texto";
 import { removerPeriodo, trechoPeriodo } from "./assistente-periodo";
 
@@ -99,6 +99,9 @@ export function assunto(p: string, movs: Movimento[]): Assunto | null {
   }
   if (melhor) return { termo: melhor, ...candidatos.get(melhor)! };
 
+  // "no cartão": crédito ou débito.
+  if (/\b(?:no|com|com o|pelo)\s+cartao\b/.test(p))
+    return { termo: "no cartao", nome: "cartão", filtro: (x) => x.formaPagamento === "credito" || x.formaPagamento === "debito" };
   for (const [chave, nome] of FORMAS)
     if (new RegExp(`\\b(?:no|em|com|via|por|de)\\s+(?:o\\s+)?(?:cartao\\s+de\\s+)?${chave}\\b`).test(p))
       return { termo: `no ${chave}`, nome, filtro: (x) => x.formaPagamento === chave };
@@ -106,7 +109,9 @@ export function assunto(p: string, movs: Movimento[]): Assunto | null {
   // "comida" → Alimentação, "gasolina" → Combustível (só se a categoria existir nos lançamentos)
   const pedido = termoPedido(p);
   if (!pedido) return null;
-  const cat = sugerirCategoria(pedido);
+  // Também quando a pessoa deu outro nome: "moradia" acha a categoria "Casa".
+  const nomes = [...new Set(movs.flatMap((m) => m.categoria ?? []))];
+  const cat = categoriaDaLista(sugerirCategoria(pedido) ?? CATEGORIAS_PADRAO.find((c) => normalizar(c.nome) === pedido)?.nome ?? null, nomes);
   if (cat && candidatos.has(normalizar(cat))) return { termo: normalizar(cat), ...candidatos.get(normalizar(cat))! };
 
   // Erro de digitação: "ubre", "alimentaçao", "mercdo"

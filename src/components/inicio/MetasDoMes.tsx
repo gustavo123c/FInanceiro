@@ -1,15 +1,7 @@
+import type { MetaDoMes } from "@/lib/financas/metas";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { Comemorar } from "./Comemorar";
-
-export interface MetaDoMes {
-  id: string;
-  nome: string;
-  tipo: "limite_categoria" | "guardar" | "investir";
-  valorCentavos: number;
-  atual: number;
-  cor: string | null;
-}
 
 function Barra({ m, mes }: { m: MetaDoMes; mes: string }) {
   const limite = m.tipo === "limite_categoria";

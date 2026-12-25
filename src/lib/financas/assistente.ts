@@ -10,10 +10,12 @@ import { agruparPorPessoa } from "./cobranca";
 import { assunto, limpar, semContar, termoPedido } from "./assistente-assunto";
 import { datarMeses, removerPeriodo, temPeriodo, trechoPeriodo } from "./assistente-periodo";
 import { brl, lista, montarContexto, type Contexto, type DadosAssistente, type Resposta } from "./assistente-base";
-import { podeGastar, fecharMes, quemMeDeve, contasAPagar, assinaturas, ondeCortar } from "./assistente-planejar";
+import { podeGastar, fecharMes, assinaturas, ondeCortar } from "./assistente-planejar";
+import { comoVaoAsMetas, contasAPagar, quantoGuardado, quemMeDeve } from "./assistente-contas";
 import { porcentagem, entreMeses, variosAssuntos, compararPeriodos, diaQueMais, medias } from "./assistente-comparar";
 import {
   jaPaguei,
+  quantoCusta,
   ultimaVez,
   quantasVezes,
   maiorGasto,
@@ -117,9 +119,21 @@ function ajuda({ p }: Contexto): Resposta | null {
   return null;
 }
 
+/** "Apaga o último lançamento": aqui só se pergunta. */
+function soRespondo({ p }: Contexto): Resposta | null {
+  if (!/^(por favor )?(apag|exclu|delet|cancel|remov|edit|alter|corrig)\w* /.test(p)) return null;
+  return {
+    texto: "Aqui eu só respondo perguntas, não mudo nada. Para isso, toque no lançamento na lista.",
+    link: { href: "/transacoes", rotulo: "Abrir lançamentos" },
+  };
+}
+
 /** A primeira que entende responde: as mais específicas vêm antes. */
 const RESPOSTAS: ((c: Contexto) => Resposta | null)[] = [
   ajuda,
+  soRespondo,
+  comoVaoAsMetas,
+  quantoGuardado,
   podeGastar,
   fecharMes,
   quemMeDeve,
@@ -129,6 +143,7 @@ const RESPOSTAS: ((c: Contexto) => Resposta | null)[] = [
   entreMeses,
   variosAssuntos,
   jaPaguei,
+  quantoCusta,
   compararPeriodos,
   diaQueMais,
   medias,
@@ -180,7 +195,12 @@ export function contextoParaIA(d: DadosAssistente): string {
   const det = detetiveDeAssinaturas(d.movs, d.recorrencias, d.hoje);
   if (det.assinaturas.length) linhas.push(`Assinaturas/contas fixas: ${det.assinaturas.map((a) => `${a.descricao} ${brl(a.valorMensal)}/mês`).join(", ")}`);
   if (d.projecao) linhas.push(`Pode gastar por dia até o fim do mês: ${brl(d.projecao.porDia)}; previsão de fechamento: ${brl(d.projecao.saldoFinal)}`);
-  const g = agruparPorPessoa(d.espera.filter((m) => m.tipo === "entrada"));
-  if (g.length) linhas.push(`A receber (na espera): ${g.map((x) => `${x.nome} ${brl(x.total)}`).join(", ")}`);
+  const abertas = (d.aPagar ?? []).filter((c) => c.vencimento).slice(0, 30);
+  if (abertas.length) linhas.push(`Contas a pagar: ${abertas.map((c) => `${c.descricao} ${brl(c.valorCentavos)} vence ${c.vencimento}`).join(", ")}`);
+  const g = agruparPorPessoa([
+    ...d.espera.filter((m) => m.tipo === "entrada"),
+    ...(d.aReceber ?? []).filter((c) => !d.espera.some((m) => m.id === c.id)).map((c) => ({ ...c, tipo: "entrada" })),
+  ]);
+  if (g.length) linhas.push(`A receber: ${g.map((x) => `${x.nome} ${brl(x.total)}`).join(", ")}`);
   return linhas.join("\n").replace(/ /g, " ");
 }

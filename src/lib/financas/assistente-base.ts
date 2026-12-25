@@ -3,6 +3,7 @@ import type { ModoCartao, Movimento } from "./tipos";
 import { calcularResumo, contaComoSaida, filtrarPeriodo } from "./calculos";
 import { formatarBRL } from "./dinheiro";
 import { formatarData } from "./datas";
+import type { MetaDoMes } from "./metas";
 import { diasNoMes, nomeMes } from "./periodo";
 import { type RecorrenciaSimples } from "./assinaturas";
 import { type Projecao, type RecorrenciaBase } from "./projecao";
@@ -44,16 +45,23 @@ export interface ContaAberta {
   descricao: string;
   valorCentavos: number;
   vencimento: string | null;
+  pessoa?: string | null;
 }
 
 export interface DadosAssistente {
-  movs: Movimento[]; // com data, sem cancelados (desde janeiro do ano passado)
+  movs: Movimento[]; // com data e já pagos (desde janeiro do ano passado)
   espera: Movimento[]; // "Na espera"
   recorrencias: (RecorrenciaSimples & Partial<RecorrenciaBase>)[];
   projecao: Projecao | null;
   hoje: string;
   modo: ModoCartao;
   aPagar?: ContaAberta[];
+  aReceber?: ContaAberta[];
+  /** Com data até hoje, mas em aberto: não entram nas somas, e a resposta avisa. */
+  naoPagos?: Movimento[];
+  /** Só vêm quando a pergunta fala delas. */
+  contas?: { nome: string; tipo: string; saldo: number; saldoConhecido: boolean }[];
+  metas?: Pick<MetaDoMes, "nome" | "tipo" | "valorCentavos" | "atual">[];
 }
 
 export const brl = (c: number) => formatarBRL(c);

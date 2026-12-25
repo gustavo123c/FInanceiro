@@ -269,3 +269,70 @@ describe("assistente: perguntas do jeito que se fala", () => {
     expect(responderLocal("já paguei o mercado?", so)?.texto).toBe("Não achei pagamento de Mercado este mês. O último foi em 15/11/2026: R$ 100,00.");
   });
 });
+
+describe("assistente: contas em aberto, saldos e metas", () => {
+  const aberta = (id: string, descricao: string, valorCentavos: number, vencimento: string, pessoa: string | null = null) => ({
+    id,
+    descricao,
+    valorCentavos,
+    vencimento,
+    pessoa,
+  });
+  const fixa = (descricao: string, tipo: string, valorCentavos: number, proximaData: string) =>
+    ({ descricao, tipo, valorCentavos, frequencia: "mensal", proximaData, ativa: true }) as never;
+  const dados: DadosAssistente = {
+    ...d,
+    hoje: "2026-12-12", // sábado
+    aPagar: [
+      aberta("l", "Luz", 18000, "2026-12-15"),
+      aberta("c", "Contador", 35000, "2026-12-10", "Marta"),
+      aberta("a", "Aluguel", 120000, "2027-01-05"),
+      aberta("g", "Gás", 11000, "2026-12-13"),
+    ],
+    aReceber: [aberta("s", "Site", 120000, "2026-12-20", "Loja Sol"), aberta("b", "Bolo", 8000, "2026-12-09", "Bia")],
+    recorrencias: [fixa("Salário", "entrada", 300000, "2027-01-01"), fixa("Internet", "saida", 9900, "2026-12-18")],
+    naoPagos: [mv("2026-12-10", "saida", "Contador", 35000)],
+    contas: [
+      { nome: "Nubank", tipo: "corrente", saldo: 123456, saldoConhecido: true },
+      { nome: "Poupança", tipo: "investimento", saldo: 500000, saldoConhecido: true },
+    ],
+    metas: [
+      { nome: "Alimentação", tipo: "limite_categoria", valorCentavos: 80000, atual: 25200 },
+      { nome: "Lazer", tipo: "limite_categoria", valorCentavos: 5000, atual: 6000 },
+    ],
+  };
+  const r = (p: string) => responderLocal(p, dados);
+  it.each([
+    ["quais contas vencem amanhã?", "Você tem R$ 110,00 para pagar amanhã. Fora isso, uma conta já venceu (R$ 350,00)."],
+    ["o que vence semana que vem", "Você tem R$ 279,00 para pagar na semana que vem. Fora isso, uma conta já venceu (R$ 350,00)."],
+    ["quanto vou pagar em janeiro", "Você tem R$ 1.299,00 para pagar em janeiro. Fora isso, uma conta já venceu (R$ 350,00)."],
+    ["contas de janeiro", "Você tem R$ 1.299,00 para pagar em janeiro. Fora isso, uma conta já venceu (R$ 350,00)."],
+    ["tem conta atrasada?", "Uma conta já venceu, somando R$ 350,00."],
+    ["quando vence a luz?", "Luz vence em 3 dias, no dia 15/12: R$ 180,00."],
+    ["qual a próxima conta?", "Gás vence amanhã: R$ 110,00."],
+    ["quando cai o salário?", "Salário cai em 20 dias, no dia 01/01: R$ 3.000,00."],
+    ["quando vence o condomínio?", "Não achei “condominio” entre as contas em aberto nem nas contas fixas."],
+    ["já paguei a luz?", "Ainda não. Luz ainda está em aberto: R$ 180,00, vence em 3 dias."],
+    ["quanto recebi da Loja Sol?", "Nada este mês. Site (Loja Sol) ainda está em aberto: R$ 1.200,00, previsto para 20/12."],
+    ["quanto tenho a receber da Loja Sol?", "Loja Sol te deve R$ 1.200,00 (1 lançamento)."],
+    ["quem está atrasado comigo?", "Estão atrasados R$ 80,00."],
+    ["quanto tenho na poupança?", "Poupança está com R$ 5.000,00."],
+    ["quanto tenho nas contas?", "Você tem R$ 6.234,56 em 2 contas."],
+    ["meta de alimentação", "Alimentação: R$ 252,00 de R$ 800,00 (32%), ainda cabem R$ 548,00."],
+    ["estou dentro da meta?", "Você passou do limite em Lazer."],
+    ["quanto gastei no cartão?", "Não encontrei gastos com cartão este mês."],
+    ["apaga o último lançamento", "Aqui eu só respondo perguntas, não mudo nada. Para isso, toque no lançamento na lista."],
+    ["quanto falta pra acabar o mês?", "Faltam 19 dias para acabar dezembro."],
+  ])("%s", (pergunta, resposta) => expect(r(pergunta)?.texto).toBe(resposta));
+
+  it("a soma do mês avisa o que ficou de fora", () => {
+    expect(r("quanto gastei este mês?")?.itens).toEqual(["Fora R$ 350,00 de contas ainda não pagas"]);
+  });
+  it("acha a categoria que a pessoa renomeou", () => {
+    const casa = { ...dados, movs: [mv("2026-12-02", "saida", "Reforma", 90000, { categoria: "Casa" })] };
+    expect(responderLocal("quanto gastei com moradia?", casa)?.texto).toBe("Você gastou R$ 900,00 com Casa este mês, em 1 vez.");
+  });
+  it("quem vai me pagar e quando", () => {
+    expect(r("quando a Loja Sol vai me pagar?")?.texto).toContain("Site (Loja Sol)");
+  });
+});

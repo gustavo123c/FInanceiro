@@ -209,3 +209,4 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - "luz 180 vence dia 28", "pagar internet 99 sexta" e "gás 110 amanhã" ficam em aberto (situação pendente, com vencimento). Sem uma dessas palavras, o dia dito continua sendo o que já passou.
 - "transferi 200 para poupança" vira transferência só quando a conta existe no site. Sem ela, guardar é investimento e tirar de lá é entrada, nunca gasto.
 - "Beleza", "Pets", "Impostos e taxas" e "Doações" são reconhecidas, mas só aparecem para quem criou uma categoria assim. O site não cria categoria nova sozinho.
+- No "Pergunte", gasto e entrada são só o que já foi pago; o que está em aberto aparece à parte ("Fora R$ 350,00 de contas ainda não pagas"). As metas seguem a Visão geral: o mês inteiro.

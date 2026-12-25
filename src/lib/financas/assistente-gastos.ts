@@ -4,6 +4,7 @@ import { variacaoPercentual } from "./dinheiro";
 import { formatarData } from "./datas";
 import { deslocarMes, nomeMes } from "./periodo";
 import { assunto, quantia, termoPedido } from "./assistente-assunto";
+import { aindaAberta, foraDaConta } from "./assistente-contas";
 import { temPeriodo } from "./assistente-periodo";
 import {
   brl,
@@ -25,6 +26,9 @@ import {
 export function jaPaguei({ p, d, hoje, per, datas, saidasDe, alvoGasto }: Contexto): Resposta | null {
   if (/^(eu )?(ja )?paguei\b|^ja (foi|esta) pag/.test(p) && !/quanto/.test(p)) {
     const alvo = alvoGasto();
+    const aberta = aindaAberta(p, d, "pagar");
+    const pagoNoPeriodo = alvo && saidasDe(d.movs).some((m) => alvo.filtro(m) && m.data! >= per.inicio && m.data! <= per.fim);
+    if (aberta && !pagoNoPeriodo) return { texto: `Ainda não. ${aberta}`, sugestoes: ["O que tenho para pagar?"] };
     if (alvo) {
       const feitos = maisNovos(saidasDe(d.movs).filter((m) => m.data! <= hoje && alvo.filtro(m)));
       const no = feitos.find((m) => m.data! >= per.inicio && m.data! <= per.fim);
@@ -38,6 +42,22 @@ export function jaPaguei({ p, d, hoje, per, datas, saidasDe, alvoGasto }: Contex
     }
   }
   return null;
+}
+
+/** "Quanto custa o aluguel?", "quanto pago de internet?" */
+export function quantoCusta({ p, saidasDe, d, alvoGasto }: Contexto): Resposta | null {
+  if (!/^quanto (e|eh|esta|ta|custa|custou|(eu )?pago)\b/.test(p) || /\bpor (mes|dia|semana)\b|\bmedia\b/.test(p)) return null;
+  const alvo = alvoGasto();
+  const feitos = alvo && maisNovos(saidasDe(d.movs).filter(alvo.filtro));
+  if (!feitos?.length) return null;
+  return {
+    texto: `O último pagamento de ${alvo!.nome} foi de ${brl(feitos[0].valorCentavos)}, em ${formatarData(feitos[0].data!)}.`,
+    itens:
+      feitos.length > 1 && feitos[1].valorCentavos !== feitos[0].valorCentavos
+        ? [`Antes disso: ${brl(feitos[1].valorCentavos)}, em ${formatarData(feitos[1].data!)}`]
+        : undefined,
+    sugestoes: ["O que tenho para pagar?"],
+  };
 }
 
 /** Última vez */
@@ -185,8 +205,13 @@ export function investi({ p, per, datas, r }: Contexto): Resposta | null {
 }
 
 /** Como estou */
-export function comoEstou({ p, d, hoje, mesAtual, per, datas, r, barrasDe, pj }: Contexto): Resposta | null {
-  if (/\b(resumo|balanco|situacao|visao geral)\b|\bcomo (eu )?(que )?(estou|to|ta|esta|estao|vai|vao|foi|foram|anda|andam|ficou)\b/.test(p)) {
+export function comoEstou(c: Contexto): Resposta | null {
+  const { p, d, hoje, mesAtual, per, datas, r, barrasDe, pj } = c;
+  if (
+    /\bentrou e (quanto )?saiu\b|\b(resumo|balanco|situacao|visao geral)\b|\bcomo (eu )?(que )?(estou|to|ta|esta|estao|vai|vao|foi|foram|anda|andam|ficou)\b/.test(
+      p,
+    )
+  ) {
     if (!r.entradas && !r.saidas) return { texto: `Não há lançamentos ${per.rotulo}.`, periodo: datas };
     const mesAntes = deslocarMes(mesAtual, -1);
     const esteMes = per.rotulo === "este mês";
@@ -200,6 +225,7 @@ export function comoEstou({ p, d, hoje, mesAtual, per, datas, r, barrasDe, pj }:
       itens: [
         ...(v ? [`Gastos ${Math.abs(v)}% ${v > 0 ? "acima" : "abaixo"} dos mesmos dias de ${nomeMes(mesAntes).toLowerCase()}`] : []),
         ...(esteMes && pj?.porDia ? [`Dá para gastar ${brl(pj.porDia)} por dia até o fim do mês`] : []),
+        ...foraDaConta(c, ["saida", "entrada"]),
       ],
       periodo: datas,
       sugestoes: ["Gastei mais que no mês passado?", "Em que posso cortar?", "Como vou fechar o mês?"],
@@ -209,10 +235,13 @@ export function comoEstou({ p, d, hoje, mesAtual, per, datas, r, barrasDe, pj }:
 }
 
 /** Quanto recebi / entrou */
-export function recebi({ p, per, datas, doPer, r, ganhoContraGasto }: Contexto): Resposta | null {
+export function recebi(c: Contexto): Resposta | null {
+  const { p, per, datas, doPer, r, ganhoContraGasto } = c;
   if (!ganhoContraGasto && /(recebi|entrou|entraram|ganhei|minhas entradas|quanto entra)/.test(p)) {
     const entradas = doPer.filter((m) => m.tipo === "entrada");
     const alvo = assunto(p, entradas);
+    const aberta = alvo ? null : aindaAberta(p, c.d, "receber");
+    if (aberta) return { texto: `Nada ${per.rotulo}. ${aberta}`, sugestoes: ["Quem me deve?"] };
     if (alvo)
       return {
         texto: `Você recebeu ${brl(soma(entradas.filter(alvo.filtro)))} de ${alvo.nome} ${per.rotulo}.`,
@@ -222,6 +251,7 @@ export function recebi({ p, per, datas, doPer, r, ganhoContraGasto }: Contexto):
     const maiores = [...entradas].sort((a, b) => b.valorCentavos - a.valorCentavos).slice(0, 4);
     return {
       texto: `Entraram ${brl(r.entradas)} ${per.rotulo}.`,
+      itens: foraDaConta(c, ["entrada"]),
       lancamentos: maiores.length > 1 ? citar(maiores) : undefined,
       periodo: datas,
       sugestoes: ["Quanto sobrou?", "E no mês passado?", "Quem me deve?"],
@@ -231,11 +261,17 @@ export function recebi({ p, per, datas, doPer, r, ganhoContraGasto }: Contexto):
 }
 
 /** Sobrou / saldo */
-export function sobrou({ p, per, datas, r, ganhoContraGasto }: Contexto): Resposta | null {
+export function sobrou(c: Contexto): Resposta | null {
+  const { p, per, datas, r, ganhoContraGasto } = c;
   if (ganhoContraGasto || /(sobrou|sobraram|saldo|economizei|guardei|fechei)|^quanto (eu )?(ainda )?tenho$/.test(p)) {
     return {
       texto: r.saldo >= 0 ? `Sobraram ${brl(r.saldo)} ${per.rotulo}.` : `${maiuscula(per.rotulo)} saiu ${brl(-r.saldo)} a mais do que entrou.`,
-      itens: [`Entradas: ${brl(r.entradas)}`, `Gastos: ${brl(r.saidas)}`, ...(r.investido ? [`Investido: ${brl(r.investido)}`] : [])],
+      itens: [
+        `Entradas: ${brl(r.entradas)}`,
+        `Gastos: ${brl(r.saidas)}`,
+        ...(r.investido ? [`Investido: ${brl(r.investido)}`] : []),
+        ...foraDaConta(c, ["saida", "entrada"]),
+      ],
       periodo: datas,
       sugestoes: ["E no mês passado?", "Como vou fechar o mês?"],
     };
@@ -244,7 +280,8 @@ export function sobrou({ p, per, datas, r, ganhoContraGasto }: Contexto): Respos
 }
 
 /** Quanto gastei (com X) */
-export function quantoGastei({ p, per, datas, doPer, r, saidasDe, alvoGasto, barrasDe }: Contexto): Resposta | null {
+export function quantoGastei(c: Contexto): Resposta | null {
+  const { p, per, datas, doPer, r, saidasDe, alvoGasto, barrasDe } = c;
   if (/(gastei|gasto|gastos|paguei|quanto (foi|deu|saiu))/.test(p)) {
     const alvo = alvoGasto();
     if (alvo) {
@@ -272,6 +309,7 @@ export function quantoGastei({ p, per, datas, doPer, r, saidasDe, alvoGasto, bar
     return {
       texto: `Você gastou ${brl(r.saidas)} ${per.rotulo}.`,
       barras: barrasDe(5),
+      itens: foraDaConta(c, ["saida"]),
       link: linkLancamentos(per, null),
       periodo: datas,
       sugestoes: ["Gastei mais que no mês passado?", "Qual meu maior gasto?", "Em que posso cortar?"],

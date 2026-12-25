@@ -20,7 +20,7 @@ import { projetarMes } from "@/lib/financas/projecao";
 import { lerRecorte, noRecorte, recorteAtivo } from "@/lib/financas/recorte";
 import { montarTarefas } from "@/lib/financas/tarefas";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import type { MetaDoMes } from "@/components/inicio/MetasDoMes";
+import { metasDoMes } from "@/lib/financas/metas";
 
 const DIAS_TAREFAS = 15;
 const DIAS_HORIZONTE = 90;
@@ -125,19 +125,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     };
   }
 
-  const catPorId = new Map((catsDb.data ?? []).map((c) => [c.id as string, c as { nome: string; cor: string }]));
-  const metas: MetaDoMes[] = (filtrado ? [] : (metasDb.data ?? [])).map((m) => {
-    const cat = m.categoria_id ? catPorId.get(m.categoria_id) : undefined;
-    const tipo = m.tipo as MetaDoMes["tipo"];
-    return {
-      id: m.id,
-      nome: m.nome ?? (tipo === "limite_categoria" ? (cat?.nome ?? "Categoria") : tipo === "guardar" ? "Guardar no mês" : "Investir no mês"),
-      tipo,
-      valorCentavos: Number(m.valor_centavos),
-      atual: tipo === "limite_categoria" ? (r.porCategoria.find((c) => c.categoria === cat?.nome)?.total ?? 0) : tipo === "investir" ? r.investido : r.saldo,
-      cor: cat?.cor ?? null,
-    };
-  });
+  const metas = metasDoMes(filtrado ? [] : (metasDb.data ?? []), catsDb.data ?? [], r);
 
   const soma = (l: TransacaoVista[]) => l.reduce((s, t) => s + t.valorCentavos, 0);
   return {

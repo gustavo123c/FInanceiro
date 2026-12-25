@@ -1,9 +1,15 @@
 "use server";
 
-import { exigirUsuario, listarRecorrencias, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
+import { exigirUsuario, listarRecorrencias, saldosDasContas, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
+import type { Cliente } from "@/lib/acoes-comum";
+import { calcularResumo, filtrarPeriodo } from "@/lib/financas/calculos";
 import { hojeISO } from "@/lib/financas/datas";
+import { type LinhaMeta, metasDoMes } from "@/lib/financas/metas";
 import { contextoParaIA, responderLocal, type DadosAssistente, type Resposta } from "@/lib/financas/assistente";
+import { limitesDoMes } from "@/lib/financas/periodo";
 import { projecaoDoMesAtual } from "@/lib/financas/projecao";
+import { normalizar } from "@/lib/financas/texto";
+import type { TransacaoVista } from "@/lib/tipos-app";
 import { iaDisponivel, reservarIA, responderComIA } from "@/lib/ia";
 
 export interface RespostaAssistente extends Resposta {
@@ -12,23 +18,45 @@ export interface RespostaAssistente extends Resposta {
   entendida?: string;
 }
 
-const SUGESTOES = ["Como estou este mês?", "Onde gasto mais?", "Mostre meus últimos gastos", "Quanto posso gastar por dia?"];
+const SUGESTOES = ["Como estou este mês?", "Onde gasto mais?", "O que vence esta semana?", "Quanto posso gastar por dia?"];
+
+async function lerMetas(supabase: Cliente) {
+  const [metas, cats] = await Promise.all([
+    supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
+    supabase.from("categorias").select("id, nome, cor"),
+  ]);
+  return metas.error || cats.error ? undefined : { linhas: metas.data as LinhaMeta[], categorias: cats.data };
+}
 
 export async function perguntar(pergunta: string, anterior?: string): Promise<RespostaAssistente> {
   const p = pergunta.trim().slice(0, 300);
   if (!p) return { texto: "Escreva ou fale uma pergunta.", fonte: "nenhuma" };
   const { supabase, perfil, id } = await exigirUsuario();
   const hoje = hojeISO();
-  const [comData, semData, recorrencias, abertos] = await Promise.all([
-    transacoesDoPeriodo(supabase, `${Number(hoje.slice(0, 4)) - 1}-01-01`, hoje),
+  const mes = limitesDoMes(hoje.slice(0, 7));
+  const simples = normalizar(`${p} ${(anterior ?? "").slice(0, 400)}`);
+  // Saldos e metas só são lidos quando a pergunta fala deles.
+  const [comData, semData, recorrencias, abertos, contas, metas] = await Promise.all([
+    transacoesDoPeriodo(supabase, `${Number(hoje.slice(0, 4)) - 1}-01-01`, mes.fim),
     transacoesSemData(supabase),
     listarRecorrencias(supabase),
     transacoesDaFila(supabase, "abertos", id),
+    /\b(tenho|tem|saldo|guardad[oa])\b/.test(simples) ? saldosDasContas(supabase).catch(() => undefined) : undefined,
+    /\b(metas?|limites?)\b/.test(simples) ? lerMetas(supabase) : undefined,
   ]);
-  const movs = comData.filter((t) => t.status !== "cancelado");
+  const doAno = comData.filter((t) => t.status !== "cancelado");
+  const movs = doAno.filter((t) => t.data! <= hoje);
   const modo = perfil.modo_cartao;
+  const daConta = (t: TransacaoVista) => ({
+    id: t.id,
+    descricao: t.descricao,
+    pessoa: t.pessoa,
+    valorCentavos: t.valorCentavos,
+    vencimento: t.vencimento ?? t.data,
+  });
   const d: DadosAssistente = {
-    movs,
+    movs: movs.filter((t) => t.status === "pago"),
+    naoPagos: movs.filter((t) => t.status !== "pago"),
     espera: semData.filter((t) => t.status !== "cancelado"),
     recorrencias,
     projecao: projecaoDoMesAtual(
@@ -40,7 +68,10 @@ export async function perguntar(pergunta: string, anterior?: string): Promise<Re
     ).projecao,
     hoje,
     modo,
-    aPagar: abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento"),
+    aPagar: abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento").map(daConta),
+    aReceber: abertos.filter((t) => t.tipo === "entrada").map(daConta),
+    contas: contas?.map((c) => ({ nome: c.nome, tipo: c.tipo, saldo: c.saldo, saldoConhecido: !!c.saldoInicial.data })),
+    metas: metas && metasDoMes(metas.linhas, metas.categorias, calcularResumo(filtrarPeriodo(doAno, mes.inicio, mes.fim), modo)),
   };
   const ant = anterior?.trim().slice(0, 400) || undefined;
   const local = responderLocal(p, d, ant);

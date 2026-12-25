@@ -91,7 +91,7 @@ export function compararPeriodos({ p, d, per, alvoGasto, ganhoContraGasto }: Con
   if (
     !ganhoContraGasto &&
     quantia(p) === null &&
-    /compar|(?<!onde .*|que .*)gast(ando|ei) (muito|demais|pouco|bem)\b|(mais|menos) (do )?que\b|diferenca|em relacao|\baument|\bdiminu|\bsubi(u|ram)\b|\bcai(u|ram)\b|\bversus\b|\bvs\b/.test(
+    /compar|\ba mais\b.*\bque\b|(?<!onde .*|que .*)gast(ando|ei) (muito|demais|pouco|bem)\b|(mais|menos) (do )?que\b|diferenca|em relacao|\baument|\bdiminu|\bsubi(u|ram)\b|\bcai(u|ram)\b|\bversus\b|\bvs\b/.test(
       p,
     )
   )
