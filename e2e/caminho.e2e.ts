@@ -147,3 +147,49 @@ test("sair, entrar de novo e não ver os dados de outra pessoa", async ({ page }
   await page.goto("/transacoes");
   await expect(page.locator("main").getByRole("button", { name: /Uber/ })).toHaveCount(0);
 });
+
+test("API: criar a chave, lançar de fora, ver no site e desligar", async ({ page, request }) => {
+  await criarConta(page, "davi");
+  await page.goto("/ajustes#chaves");
+  await page.getByLabel("Onde você vai usar").fill("Atalho do teste");
+  await page.locator("#chaves").getByLabel("Sua senha atual").fill("senha-errada-123");
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  await expect(page.getByText("A senha atual não confere.")).toBeVisible();
+  await page.locator("#chaves").getByLabel("Sua senha atual").fill(SENHA);
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  const chave = (await page.getByText(/^saldo_[0-9A-Za-z]{46}$/).textContent())!;
+  await page.getByRole("button", { name: "Já guardei" }).click();
+
+  const headers = { Authorization: `Bearer ${chave}` };
+  const lancarDeFora = (data: object, codigo: string) => request.post("/api/v1/lancamentos", { headers: { ...headers, "Idempotency-Key": codigo }, data });
+
+  const criado = await lancarDeFora({ texto: "padaria 18,90" }, "pedido-1");
+  expect(criado.status()).toBe(201);
+  const [lancamento] = (await criado.json()).dados;
+  expect(lancamento).toMatchObject({ valor_centavos: 1890, tipo: "saida", situacao: "pago" });
+  const repetido = await lancarDeFora({ texto: "padaria 18,90" }, "pedido-1");
+  expect([repetido.status(), (await repetido.json()).repetido]).toEqual([200, true]);
+  expect((await lancarDeFora({ texto: "padaria 18,90" }, "pedido-2")).status()).toBe(409);
+  expect((await lancarDeFora({ texto: "sem valor" }, "pedido-3")).status()).toBe(422);
+  expect((await request.get("/api/v1/lancamentos")).status()).toBe(401);
+
+  const resumo = await (await request.get("/api/v1/resumo", { headers })).json();
+  expect(resumo).toMatchObject({ gastos_centavos: 1890, sobrou_centavos: -1890 });
+  await page.goto("/transacoes");
+  await expect(
+    page
+      .locator("main")
+      .getByRole("button", { name: /Padaria/ })
+      .first(),
+  ).toBeVisible();
+
+  expect((await request.post(`/api/v1/lancamentos/${lancamento.id}/cancelar`, { headers })).status()).toBe(200);
+  const lista = await (await request.get("/api/v1/lancamentos", { headers })).json();
+  expect(lista).toEqual({ dados: [], tem_mais: false, proximo_cursor: null });
+
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/ajustes#chaves");
+  await page.getByRole("button", { name: "Desligar", exact: true }).click();
+  await expect(aviso(page, "Chave desligada")).toBeVisible();
+  expect((await request.get("/api/v1/eu", { headers })).status()).toBe(401);
+});
