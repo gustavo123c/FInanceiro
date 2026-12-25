@@ -69,10 +69,20 @@ export function CamposFluxo({ estado, mudar, dados }: { estado: EstadoLancamento
 }
 
 /** Empreendimento e centro de custo. Cada um só aparece se a empresa já cadastrou algum em Ajustes. */
-export function CamposAgrupadores({ estado, mudar, dados }: { estado: EstadoLancamento; mudar: (p: Partial<EstadoLancamento>) => void; dados: DadosApp }) {
+export function CamposAgrupadores({
+  estado,
+  mudar,
+  dados,
+  semCategoria,
+}: {
+  estado: EstadoLancamento;
+  mudar: (p: Partial<EstadoLancamento>) => void;
+  dados: DadosApp;
+  /** A categoria já está em outro lugar da janela. */
+  semCategoria?: boolean;
+}) {
   const campos = [
-    // No gasto a categoria tem destaque próprio no formulário.
-    ...(estado.tipo === "entrada"
+    ...(estado.tipo === "entrada" && !semCategoria
       ? [{ rotulo: "Categoria", campo: "categoriaId", lista: dados.categorias.map((c) => ({ ...c, codigo: null, arquivado: c.arquivada })) } as const]
       : []),
     { rotulo: "Empreendimento", campo: "empreendimentoId", lista: dados.empreendimentos },

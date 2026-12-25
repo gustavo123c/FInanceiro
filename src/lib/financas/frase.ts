@@ -1,0 +1,118 @@
+// O lançamento escrito como frase: "Em Transporte, hoje, saiu de Conta corrente, no Pix".
+// Cada palavra sublinhada na tela é uma escolha; aqui ficam só as regras, sem tela.
+import type { RegraCategorizacao } from "./categorias";
+import { formatarData, somarDias } from "./datas";
+import { interpretarTexto, type LancamentoInterpretado } from "./texto-livre";
+import type { FormaPagamento, TipoMovimento } from "./tipos";
+
+export type Palavra = "categoria" | "data" | "conta" | "destino" | "forma" | "parcelas" | "pessoa";
+
+export interface Parte {
+  /** Texto fixo que liga as escolhas, ou o que a escolha diz agora. */
+  texto: string;
+  palavra?: Palavra;
+  /** Ainda não escolhida: aparece como pergunta. */
+  vazia?: boolean;
+  /** Pontuação colada no fim. */
+  depois?: string;
+}
+
+export interface EstadoFrase {
+  tipo: TipoMovimento;
+  data: string | null;
+  hoje: string;
+  categoria: string | null;
+  conta: string | null;
+  destino: string | null;
+  forma: FormaPagamento | null;
+  /** null: este lançamento não aceita parcelas */
+  parcelas: number | null;
+  pessoa: string;
+}
+
+const COMO: Record<FormaPagamento, string> = {
+  pix: "no Pix",
+  credito: "no crédito",
+  debito: "no débito",
+  dinheiro: "em dinheiro",
+  boleto: "no boleto",
+  outro: "de outra forma",
+};
+
+export function dizerData(data: string | null, hoje: string): string {
+  if (!data) return "sem data certa";
+  if (data === hoje) return "hoje";
+  if (data === somarDias(hoje, -1)) return "ontem";
+  if (data === somarDias(hoje, 1)) return "amanhã";
+  return data.slice(0, 4) === hoje.slice(0, 4) ? `em ${formatarData(data).slice(0, 5)}` : `em ${formatarData(data)}`;
+}
+
+export function montarFrase(e: EstadoFrase): Parte[] {
+  const data: Parte = { palavra: "data", texto: dizerData(e.data, e.hoje), depois: "," };
+  const conta: Parte = { palavra: "conta", texto: e.conta ?? "qual conta?", vazia: !e.conta };
+  const forma: Parte = { palavra: "forma", texto: e.forma ? COMO[e.forma] : "como pagou?", vazia: !e.forma };
+  const categoria: Parte = { palavra: "categoria", texto: e.categoria ?? "qual categoria?", vazia: !e.categoria };
+  const pessoa = (com: string, pergunta: string): Parte => ({ palavra: "pessoa", texto: e.pessoa ? `${com} ${e.pessoa}` : pergunta, vazia: !e.pessoa });
+
+  switch (e.tipo) {
+    case "transferencia":
+      return [
+        { texto: "De" },
+        conta,
+        { texto: "para" },
+        { palavra: "destino", texto: e.destino ?? "qual conta?", vazia: !e.destino, depois: "," },
+        { ...data, depois: "" },
+      ];
+    case "investimento":
+      return [{ texto: "Investido" }, data, { texto: "saiu de" }, { ...conta, depois: "," }, forma];
+    case "entrada":
+      return [
+        { texto: "Entrou" },
+        data,
+        { texto: "em" },
+        { ...conta, depois: "," },
+        { ...pessoa("de", "de quem?"), depois: "," },
+        { ...forma, texto: e.forma ? forma.texto : "como recebeu?", depois: "," },
+        categoria,
+      ];
+    case "saida":
+      return [
+        { texto: "Em" },
+        { ...categoria, depois: "," },
+        data,
+        { texto: "saiu de" },
+        { ...conta, depois: "," },
+        { ...forma, depois: "," },
+        ...(e.parcelas === null ? [] : [{ palavra: "parcelas" as const, texto: e.parcelas > 1 ? `em ${e.parcelas}×` : "à vista", depois: "," }]),
+        pessoa("com", "com alguém?"),
+      ];
+  }
+}
+
+export interface FraseLida extends LancamentoInterpretado {
+  valorCentavos: number;
+  parcelas: number;
+}
+
+const VEZES = /(?:^|\s)(?:em\s+|de\s+)?(\d{1,2})\s?(?:x|vezes)(?=\s|$)/i;
+
+/**
+ * Lê "uber 24,50 ontem" ou "geladeira 3000 em 10x". Só vale quando há um valor na frase:
+ * sem ele, o texto é apenas a descrição. `tipoEscolhido` é a aba marcada, que um verbo ("recebi") pode trocar.
+ */
+export function lerFrase(texto: string, tipoEscolhido: TipoMovimento, hoje: string, regras: RegraCategorizacao[] = []): FraseLida | null {
+  const vezes = texto.match(VEZES);
+  const parcelas = vezes && Number(vezes[1]) >= 2 && Number(vezes[1]) <= 24 ? Number(vezes[1]) : 1;
+  const r = interpretarTexto(parcelas > 1 ? texto.replace(VEZES, " ") : texto, hoje, regras);
+  if (!r || r.valorCentavos === null || r.valorCentavos <= 0) return null;
+  const tipo = r.tipo === "saida" ? tipoEscolhido : r.tipo;
+  return {
+    ...r,
+    valorCentavos: r.valorCentavos,
+    tipo,
+    categoria: tipo === "saida" ? r.categoria : null,
+    // "Gasto" é o nome que sobra quando a frase só tem o valor: numa entrada ele não faz sentido.
+    descricao: tipo !== r.tipo && r.descricao === "Gasto" ? "" : r.descricao,
+    parcelas: tipo === "saida" ? parcelas : 1,
+  };
+}

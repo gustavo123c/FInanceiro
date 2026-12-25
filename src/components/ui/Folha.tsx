@@ -43,6 +43,8 @@ export function Folha({
     if (aberta) {
       d.removeAttribute("data-fechando");
       if (!d.open) d.showModal();
+      // O autoFocus do React age antes de a janela existir na tela; aqui o campo certo recebe o foco (e o teclado do celular).
+      d.querySelector<HTMLElement>("[data-foco]")?.focus();
       mudouJanela();
       return;
     }

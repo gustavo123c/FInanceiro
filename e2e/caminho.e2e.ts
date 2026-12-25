@@ -22,8 +22,14 @@ async function criarConta(page: Page, nome: string) {
 
 async function lancar(page: Page, texto: string) {
   await page.getByLabel("Adicionar lançamento", { exact: true }).click();
-  await janela(page).getByLabel("Escrever rápido").fill(texto);
-  await janela(page).getByRole("button", { name: "Preencher" }).click();
+  await janela(page).getByLabel("O que foi?").fill(texto);
+}
+
+/** A forma de pagamento é uma palavra da frase: abre as opções dela e escolhe. */
+const formaDe = (page: Page) => janela(page).getByRole("button", { name: /^Forma de pagamento/ });
+async function pagarCom(page: Page, forma: string) {
+  await formaDe(page).click();
+  await janela(page).getByRole("button", { name: forma, exact: true }).click();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -32,7 +38,7 @@ test("criar conta, lançar com a forma de pagamento, editar e desfazer", async (
   await criarConta(page, "ana");
 
   await lancar(page, "uber 24,50");
-  await janela(page).getByRole("button", { name: "Pix", exact: true }).click();
+  await pagarCom(page, "Pix");
   await janela(page).getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(janela(page)).toHaveCount(0);
 
@@ -43,8 +49,8 @@ test("criar conta, lançar com a forma de pagamento, editar e desfazer", async (
 
   // A forma de pagamento foi salva e volta marcada.
   await linha.click();
-  await expect(janela(page).getByRole("button", { name: "Pix", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await janela(page).getByRole("button", { name: "Crédito", exact: true }).click();
+  await expect(formaDe(page)).toContainText("no Pix");
+  await pagarCom(page, "Crédito");
   await janela(page)
     .getByRole("button", { name: /^Salvar/ })
     .click();
@@ -52,7 +58,7 @@ test("criar conta, lançar com a forma de pagamento, editar e desfazer", async (
   await expect(page.getByRole("button", { name: "Desfazer" })).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: /Uber/ }).first().click();
-  await expect(janela(page).getByRole("button", { name: "Pix", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(formaDe(page)).toContainText("no Pix");
 
   // Cancelar tira da lista; desfazer traz de volta.
   await janela(page).getByRole("button", { name: "Cancelar lançamento" }).click();

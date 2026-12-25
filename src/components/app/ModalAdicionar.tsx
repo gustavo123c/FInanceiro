@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { FileSpreadsheet, Repeat, Sparkles } from "lucide-react";
+import { ChevronRight, FileSpreadsheet } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Atalho } from "@/lib/financas/atalhos";
 import { interpretarFala } from "@/lib/financas/fala";
@@ -16,20 +16,27 @@ export interface Preenchido {
 }
 import { Folha } from "@/components/ui/Folha";
 import { cancelarLancamentos, criarLancamento } from "@/app/acoes-lancamentos";
-import { formatarData, hojeISO } from "@/lib/financas/datas";
-import { parcelar } from "@/lib/financas/parcelas";
+import { hojeISO } from "@/lib/financas/datas";
+import { lerFrase } from "@/lib/financas/frase";
 import { sugerirCategoria } from "@/lib/financas/categorias";
-import { interpretarTexto } from "@/lib/financas/texto-livre";
 import { normalizar } from "@/lib/financas/texto";
 import type { TipoMovimento } from "@/lib/financas/tipos";
-import { AbasTipo, aoTrocarTipo, CampoValor, CamposLancamento, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
+import { AbasTipo, aoTrocarTipo, CampoValor, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { ArquivosEscolhidos, EscolherArquivos } from "./Anexos";
 import { useApp } from "./contexto";
 import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
+import { FraseLancamento } from "./FraseLancamento";
 import { MAX_POR_VEZ } from "@/lib/anexos";
 import { enviarAnexo } from "@/lib/enviar-anexo";
 import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
 import { semQueda } from "@/lib/acao-cliente";
+
+const EXEMPLOS: Record<TipoMovimento, string> = {
+  saida: "uber 24,50 ontem",
+  entrada: "recebi 500 da Ana",
+  transferencia: "reserva do mês 300",
+  investimento: "tesouro 200",
+};
 
 export function ModalAdicionar({
   aberta,
@@ -46,17 +53,18 @@ export function ModalAdicionar({
 }) {
   const { dados, toast, destacar } = useApp();
   const hoje = hojeISO();
-  const [estado, setEstado] = useState<EstadoLancamento>(() => estadoVazio(dados, tipoInicial, hoje));
-  const [sugeridaId, setSugeridaId] = useState<string | null>(null);
-  const [rapido, setRapido] = useState("");
+  // O que a pessoa escolheu à mão fica em `base`; o resto é lido do texto a cada tecla.
+  // Um campo tocado não volta a ser trocado pela leitura.
+  const [base, setBase] = useState<EstadoLancamento>(() => estadoVazio(dados, tipoInicial, hoje));
+  const [tocados, setTocados] = useState<ReadonlySet<string>>(new Set());
+  const [texto, setTexto] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [duplicata, setDuplicata] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
   const ultimoEnvio = useRef<{ conteudo: string; id: string | undefined } | null>(null);
-  const [parcelas, setParcelas] = useState(1);
-  const podeParcelar = estado.tipo === "saida" && !!estado.data;
+  const [parcelasEscolhidas, setParcelasEscolhidas] = useState<number | null>(null);
   const [arquivos, setArquivos] = useState<File[]>([]);
-  const [chave, setChave] = useState(0); // remonta o campo de valor para focar de novo
+  const [chave, setChave] = useState(0); // remonta o campo de texto para focar de novo
   const outroRef = useRef(false);
   const [ouvido, setOuvido] = useState<string | null>(null);
   const [avisoFora, setAvisoFora] = useState<string | null>(null);
@@ -67,30 +75,13 @@ export function ModalAdicionar({
   if (abertura.aberta !== aberta || abertura.tipoInicial !== tipoInicial) {
     setAbertura({ aberta, tipoInicial });
     if (aberta) {
-      const vazio = estadoVazio(dados, tipoInicial, hoje);
       const l = preenchido?.lido;
-      setEstado(
-        l
-          ? {
-              ...vazio,
-              tipo: l.tipo,
-              valorCentavos: l.valorCentavos ?? 0,
-              data: l.data,
-              descricao: l.descricao,
-              pessoa: l.pessoa ?? "",
-              categoriaId: null,
-              categoriaManual: false,
-            }
-          : vazio,
-      );
-      setRapido("");
+      recomecar(estadoVazio(dados, tipoInicial, hoje));
+      if (l) preencher({ tipo: l.tipo, valorCentavos: l.valorCentavos ?? 0, data: l.data, descricao: l.descricao, pessoa: l.pessoa ?? "" });
       setArquivos([]);
       setErro(null);
       setDuplicata(null);
-      setSugeridaId(null);
-      setOuvido(null);
       setAvisoFora(preenchido ? (preenchido.aviso ?? "Veio do comprovante compartilhado. Confira e salve.") : null);
-      setChave((k) => k + 1);
     }
   }
 
@@ -101,78 +92,98 @@ export function ModalAdicionar({
     if (!aberta) pararVoz();
   }, [aberta, vozAoAbrir, vozSuportada, iniciarVoz, pararVoz]);
 
-  function aplicarFala(texto: string) {
-    setOuvido(texto);
-    const r = interpretarFala(texto, hoje, dados.regras);
+  const idCategoria = (nome: string | null) => (nome ? (dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null) : null);
+
+  // Com o valor digitado no campo dele, o texto é só a descrição ("Parcela 2 de 5" não vira R$ 5).
+  const lida = tocados.has("valorCentavos") ? null : lerFrase(texto, base.tipo, hoje, dados.regras);
+  const tipo = tocados.has("tipo") ? base.tipo : (lida?.tipo ?? base.tipo);
+  const sugeridaId = tipo === "saida" ? idCategoria(lida?.tipo === "saida" ? lida.categoria : sugerirCategoria(texto, dados.regras)) : null;
+  const ler = <C extends keyof EstadoLancamento>(campo: C, valor: EstadoLancamento[C] | null | undefined) =>
+    tocados.has(campo) ? base[campo] : (valor ?? base[campo]);
+  const estado: EstadoLancamento = {
+    ...base,
+    tipo,
+    valorCentavos: lida?.valorCentavos ?? base.valorCentavos,
+    descricao: lida ? lida.descricao : texto,
+    data: ler("data", lida && lida.data !== hoje ? lida.data : null),
+    // A categoria escolhida para um gasto não serve quando o texto vira uma entrada.
+    categoriaId: tipo === base.tipo ? ler("categoriaId", sugeridaId) : sugeridaId,
+    pessoa: ler("pessoa", lida?.pessoa),
+    formaPagamento: ler("formaPagamento", lida?.formaPagamento),
+  };
+  const podeParcelar = estado.tipo === "saida" && !!estado.data;
+  const parcelas = podeParcelar ? (parcelasEscolhidas ?? lida?.parcelas ?? 1) : 1;
+
+  function recomecar(novo: EstadoLancamento) {
+    setBase(novo);
+    setTocados(new Set());
+    setTexto("");
+    setParcelasEscolhidas(null);
+    setOuvido(null);
+    setChave((k) => k + 1);
+  }
+
+  /** Lançamento que chega pronto (voz, atalho, comprovante): vale como escolhido à mão. */
+  function preencher(p: Partial<EstadoLancamento>) {
+    setBase((b) => ({ ...b, categoriaId: null, ...p }));
+    setTexto(p.descricao ?? "");
+    setTocados(new Set(["valorCentavos", "tipo", ...Object.keys(p).filter((c) => c !== "categoriaId" || p.categoriaId)]));
+  }
+
+  function aplicarFala(frase: string) {
+    setOuvido(frase);
+    const r = interpretarFala(frase, hoje, dados.regras);
     if (!r) return;
-    const catId = idCategoria(r.categoria);
-    setSugeridaId(catId);
     setErro(null);
     setDuplicata(null);
-    setEstado((e) => ({
-      ...e,
+    preencher({
       tipo: r.tipo,
-      valorCentavos: r.valorCentavos ?? e.valorCentavos,
+      valorCentavos: r.valorCentavos ?? 0,
       data: r.espera ? null : r.data,
       descricao: r.descricao,
-      categoriaId: catId,
-      categoriaManual: false,
       pessoa: r.pessoa ?? "",
-      formaPagamento: r.formaPagamento ?? e.formaPagamento,
-    }));
+      ...(r.formaPagamento && { formaPagamento: r.formaPagamento }),
+    });
     navigator.vibrate?.([8, 40, 8]);
   }
 
-  const idCategoria = (nome: string | null) => (nome ? (dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null) : null);
+  function escrever(novo: string) {
+    setErro(null);
+    setDuplicata(null);
+    setTexto(novo);
+    // Apagou tudo: a leitura recomeça, sem o valor que tinha ficado de antes.
+    if (!novo && !tocados.has("valorCentavos")) setBase((b) => ({ ...b, valorCentavos: 0 }));
+  }
 
   function mudar(p: Partial<EstadoLancamento>) {
     setErro(null);
     setDuplicata(null);
-    setEstado((e) => {
-      const novo = { ...e, ...p };
-      if (p.descricao !== undefined && !novo.categoriaManual && novo.tipo === "saida") {
-        const id = idCategoria(sugerirCategoria(p.descricao, dados.regras));
-        novo.categoriaId = id;
-        setSugeridaId(id);
-      }
-      return novo;
+    // Corrigiu o valor que veio do texto: ele deixa de ser lido, e o campo passa a mostrar só a descrição.
+    // Um número sem centavos pode ser parte do nome ("iPhone 15"), e aí o texto fica como está.
+    if (p.valorCentavos !== undefined && lida && /\d[.,]\d{2}(?!\d)|r\$|reais/i.test(texto)) setTexto(lida.descricao);
+    setTocados((t) => {
+      const n = new Set(t);
+      for (const c of Object.keys(p) as (keyof EstadoLancamento)[]) if (p[c] !== estado[c]) n.add(c);
+      // Trocar o tipo solta a categoria.
+      if (p.tipo && p.tipo !== estado.tipo) n.delete("categoriaId");
+      return n;
     });
+    setBase((b) => ({ ...b, ...p }));
   }
 
   function usarAtalho(a: Atalho) {
     navigator.vibrate?.(8);
     setErro(null);
     setDuplicata(null);
-    setSugeridaId(a.categoriaId);
-    setEstado((e) => ({
-      ...e,
-      tipo: a.tipo,
-      descricao: a.descricao,
-      valorCentavos: a.valorCentavos,
-      categoriaId: a.categoriaId,
-      categoriaManual: !!a.categoriaId,
-    }));
+    preencher({ tipo: a.tipo, descricao: a.descricao, valorCentavos: a.valorCentavos, categoriaId: a.categoriaId });
   }
-  const atalhos = estado.descricao ? [] : dados.atalhos.filter((a) => a.tipo === estado.tipo).slice(0, 6);
-
-  function aplicarTextoRapido() {
-    const r = interpretarTexto(rapido, hoje, dados.regras);
-    if (!r) return;
-    const catId = idCategoria(r.categoria);
-    setSugeridaId(catId);
-    setEstado((e) => ({
-      ...e,
-      tipo: r.tipo,
-      valorCentavos: r.valorCentavos ?? e.valorCentavos,
-      data: r.data,
-      descricao: r.descricao,
-      categoriaId: catId,
-      categoriaManual: false,
-      pessoa: r.pessoa ?? "",
-      formaPagamento: r.formaPagamento ?? e.formaPagamento,
-    }));
-    setRapido("");
-  }
+  // Sem texto, os de sempre; escrevendo, só os que combinam. Com o valor já lido, não há o que completar.
+  const termo = normalizar(texto);
+  const atalhos =
+    estado.valorCentavos || voz.ouvindo || ouvido
+      ? []
+      : dados.atalhos.filter((a) => a.tipo === estado.tipo && (!termo || normalizar(a.descricao).includes(termo))).slice(0, 6);
+  const extras = [estado.empreendimentoId, estado.centroCustoId, estado.responsavelId, estado.vencimento, estado.status !== "pago"].filter(Boolean).length;
 
   /** Continua mesmo com a janela fechada: o lançamento já está salvo. */
   async function anexar(lista: File[], transacaoId: string) {
@@ -201,7 +212,7 @@ export function ModalAdicionar({
       ...paraEnvio(estado, dados),
       confirmarDuplicata,
       categoriaSugeridaId: sugeridaId,
-      ...(podeParcelar && parcelas > 1 && { parcelas }),
+      ...(parcelas > 1 && { parcelas }),
       empresaId: dados.empresa.id,
     };
     // Tentar de novo sem mudar nada repete o mesmo código: se o primeiro pedido chegou, o banco não grava outro.
@@ -210,15 +221,10 @@ export function ModalAdicionar({
     envio.envioId = ultimoEnvio.current.id;
     const proximo = () => {
       ultimoEnvio.current = null;
-      setParcelas(1);
       setArquivos([]);
-      if (outro) {
-        setEstado((e) => ({ ...estadoVazio(dados, e.tipo, hoje), data: e.data, contaId: e.contaId }));
-        setSugeridaId(null);
-        setChave((k) => k + 1);
-      } else {
-        onFechar();
-      }
+      // O próximo continua no mesmo dia e na mesma conta.
+      if (outro) recomecar({ ...estadoVazio(dados, estado.tipo, hoje), data: estado.data, contaId: estado.contaId });
+      else onFechar();
     };
     // Sem internet: guarda no aparelho e envia sozinho quando a conexão voltar.
     const guardar = (talvezEnviado: boolean) => {
@@ -270,14 +276,39 @@ export function ModalAdicionar({
       onFechar={onFechar}
       titulo="Novo lançamento"
       rodape={
-        <div className="flex items-center justify-end gap-2">
-          <button type="submit" form="form-adicionar" onClick={() => (outroRef.current = true)} disabled={salvando} className="btn btn-secundario">
-            Salvar e adicionar outro
-          </button>
-          <button type="submit" form="form-adicionar" onClick={() => (outroRef.current = false)} disabled={salvando} className="btn btn-primario min-w-24">
-            {salvando ? "Salvando…" : "Salvar"}
-          </button>
-        </div>
+        <>
+          {/* Junto dos botões: um aviso no fim do formulário ficava escondido abaixo da dobra. */}
+          {erro && (
+            <p role="alert" className="text-perigo mb-3 text-sm">
+              {erro}
+            </p>
+          )}
+          {duplicata && (
+            <div role="alert" className="bg-alerta-suave mb-3 flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
+              <span className="min-w-0 flex-1">{duplicata}</span>
+              <button type="button" className="btn btn-sm btn-secundario" onClick={() => salvar(true)}>
+                Salvar mesmo assim
+              </button>
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-2">
+            {/* Fora do envio do formulário: Enter no teclado sempre usa o "Salvar". */}
+            <button
+              type="button"
+              onClick={() => {
+                outroRef.current = true;
+                salvar();
+              }}
+              disabled={salvando}
+              className="btn btn-secundario"
+            >
+              Salvar e lançar outro
+            </button>
+            <button type="submit" form="form-adicionar" disabled={salvando} className="btn btn-primario min-w-24">
+              {salvando ? "Salvando…" : "Salvar"}
+            </button>
+          </div>
+        </>
       }
     >
       <form
@@ -285,6 +316,7 @@ export function ModalAdicionar({
         className="space-y-5 px-5 pt-2 pb-5 md:px-6"
         onSubmit={(e) => {
           e.preventDefault();
+          outroRef.current = false;
           salvar();
         }}
       >
@@ -294,141 +326,83 @@ export function ModalAdicionar({
             {avisoFora}
           </p>
         )}
-        {atalhos.length > 0 && (
-          <div>
-            <p className="text-texto-3 mb-1.5 flex items-center gap-1 text-[12px]">
-              <Repeat className="size-3.5" aria-hidden /> Repetir um de sempre
-            </p>
-            <div className="trilho -mx-5 flex gap-1.5 overflow-x-auto px-5 md:-mx-6 md:px-6">
-              {atalhos.map((a) => (
-                <button
-                  key={a.descricao}
-                  type="button"
-                  onClick={() => usarAtalho(a)}
-                  className="toque bg-superficie-2 hover:bg-superficie-3 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] md:min-h-9"
-                >
-                  <span className="max-w-[9rem] truncate">{a.descricao}</span>
-                  <span className="valor text-texto-3 text-[12px]">{formatarBRL(a.valorCentavos)}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <CampoValor key={chave} valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} autoFoco />
-        {podeParcelar && <EscolherParcelas parcelas={parcelas} onParcelas={setParcelas} total={estado.valorCentavos} data={estado.data!} />}
-
-        <div className="bg-superficie-2 flex items-center gap-2 rounded-xl px-3">
-          <Sparkles className="text-marca size-4 shrink-0" aria-hidden />
-          <label htmlFor="texto-rapido" className="sr-only">
-            Escrever rápido
+        <div>
+          <label htmlFor="texto-lancamento" className="rotulo">
+            O que foi?
           </label>
-          <input
-            id="texto-rapido"
-            value={rapido}
-            onChange={(e) => setRapido(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                aplicarTextoRapido();
-              }
-            }}
-            onBlur={() => rapido && aplicarTextoRapido()}
-            placeholder={
-              voz.ouvindo ? "Fale agora… ex.: gastei 30 no mercado" : voz.suportado ? 'Fale ou escreva: "uber 23,50 ontem"' : 'Ou escreva: "uber 23,50 ontem"'
-            }
-            className="placeholder:text-texto-3 h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
-            autoComplete="off"
-          />
-          {rapido && (
-            <button type="button" onClick={aplicarTextoRapido} className="btn btn-sm btn-fantasma text-marca">
-              Preencher
-            </button>
-          )}
-          {voz.suportado && !rapido && <BotaoMicrofone ouvindo={voz.ouvindo} onClick={voz.ouvindo ? voz.parar : voz.iniciar} className="-mr-2" />}
+          <div className="border-borda-forte focus-within:border-marca mt-1 flex items-center gap-2 border-b-2">
+            <input
+              key={chave}
+              id="texto-lancamento"
+              autoFocus
+              data-foco
+              value={texto}
+              onChange={(e) => escrever(e.target.value)}
+              maxLength={160}
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-describedby="ajuda-lancamento"
+              placeholder={voz.ouvindo ? "Fale agora…" : EXEMPLOS[estado.tipo]}
+              className="placeholder:text-texto-3 h-12 min-w-0 flex-1 bg-transparent text-[20px] font-medium outline-none"
+            />
+            {voz.suportado && (!texto || voz.ouvindo) && (
+              <BotaoMicrofone ouvindo={voz.ouvindo} onClick={voz.ouvindo ? voz.parar : voz.iniciar} className="-mr-2" />
+            )}
+          </div>
+          {/* Um espaço só, de altura fixa: a janela não pula enquanto a pessoa digita. */}
+          <div className="mt-2 flex min-h-11 items-center">
+            {atalhos.length > 0 ? (
+              <div className="trilho -mx-5 flex gap-2 overflow-x-auto px-5 md:-mx-6 md:px-6" role="group" aria-label="Repetir um de sempre">
+                {atalhos.map((a) => (
+                  <button key={a.descricao} type="button" onClick={() => usarAtalho(a)} className="chip shrink-0">
+                    <span className="max-w-[9rem] truncate">{a.descricao}</span>
+                    <span className="valor text-texto-3">{formatarBRL(a.valorCentavos)}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p id="ajuda-lancamento" className="text-texto-2 text-[13px]" aria-live="polite">
+                {voz.ouvindo
+                  ? voz.parcial
+                    ? `“${voz.parcial}”`
+                    : "Ouvindo…"
+                  : ouvido
+                    ? `Ouvi: “${ouvido}”. Confira e salve.`
+                    : lida && lida.descricao && lida.descricao !== texto.trim()
+                      ? `Fica como “${lida.descricao}”`
+                      : !texto && "Escreva junto o valor e, se quiser, o dia e como pagou."}
+              </p>
+            )}
+          </div>
         </div>
-        {(voz.ouvindo || ouvido) && (
-          <p className="text-texto-2 -mt-3 text-[13px]" aria-live="polite">
-            {voz.ouvindo ? (voz.parcial ? `“${voz.parcial}”` : "Ouvindo…") : `Ouvi: “${ouvido}”. Confira e salve.`}
-          </p>
-        )}
-
-        <CamposLancamento estado={estado} mudar={mudar} dados={dados} hoje={hoje} />
-        <CamposAgrupadores estado={estado} mudar={mudar} dados={dados} />
+        <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} />
+        <FraseLancamento
+          key={`frase-${chave}`}
+          estado={estado}
+          mudar={mudar}
+          dados={dados}
+          hoje={hoje}
+          parcelas={{ n: parcelas, mudar: setParcelasEscolhidas }}
+        />
         <div className="space-y-2">
           <ArquivosEscolhidos arquivos={arquivos} onRemover={(i) => setArquivos((l) => l.filter((_, n) => n !== i))} />
           {arquivos.length < MAX_POR_VEZ && <EscolherArquivos compacto onEscolher={(novos) => setArquivos((l) => [...l, ...novos].slice(0, MAX_POR_VEZ))} />}
         </div>
         <details className="group">
-          <summary className="text-texto-2 hover:text-texto flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium select-none md:min-h-0">
-            <span className="transition-transform group-open:rotate-90" aria-hidden>
-              ›
-            </span>
-            Aprovação, responsável e vencimento
-            {estado.status !== "pago" && <span className="selo ml-1">{estado.status === "pendente" ? "Pendente" : "Em aberto"}</span>}
+          <summary className="text-texto-2 hover:text-texto flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[14px] font-medium select-none md:min-h-9">
+            <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+            Mais detalhes
+            {extras > 0 && <span className="valor bg-superficie-3 rounded px-1.5 text-[12px]">{extras}</span>}
           </summary>
-          <div className="pt-3">
+          <div className="space-y-4 pt-2">
+            <CamposAgrupadores estado={estado} mudar={mudar} dados={dados} semCategoria />
             <CamposFluxo estado={estado} mudar={mudar} dados={dados} />
+            <Link href="/adicionar/planilha" onClick={onFechar} className="text-texto-2 hover:text-texto flex min-h-11 items-center gap-2 text-sm md:min-h-0">
+              <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
+            </Link>
           </div>
         </details>
-
-        {erro && (
-          <p role="alert" className="text-perigo text-sm">
-            {erro}
-          </p>
-        )}
-        {duplicata && (
-          <div role="alert" className="bg-alerta-suave flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
-            <span className="min-w-0 flex-1">{duplicata}</span>
-            <button type="button" className="btn btn-sm btn-secundario" onClick={() => salvar(true)}>
-              Salvar mesmo assim
-            </button>
-          </div>
-        )}
-
-        <Link href="/adicionar/planilha" onClick={onFechar} className="text-texto-2 hover:text-texto flex min-h-11 items-center gap-2 text-sm md:min-h-0">
-          <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
-        </Link>
       </form>
     </Folha>
-  );
-}
-
-const OPCOES_PARCELAS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24];
-
-/** Compra parcelada: escolhe em quantas vezes; o valor digitado é o total da compra. */
-function EscolherParcelas({ parcelas, onParcelas, total, data }: { parcelas: number; onParcelas: (n: number) => void; total: number; data: string }) {
-  const lista = parcelar(Math.max(total, 0), parcelas, data);
-  return (
-    <div>
-      <div className="trilho -mx-5 flex gap-1.5 overflow-x-auto px-5 md:-mx-6 md:px-6" role="radiogroup" aria-label="Parcelas">
-        {OPCOES_PARCELAS.map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={parcelas === n}
-            data-ativo={parcelas === n}
-            onClick={() => onParcelas(n)}
-            className="chip min-h-11 shrink-0 md:min-h-8"
-          >
-            {n === 1 ? "À vista" : `${n}×`}
-          </button>
-        ))}
-      </div>
-      {parcelas > 1 && (
-        <p className="text-texto-2 mt-2 text-[13px]" aria-live="polite">
-          {total > 0 ? (
-            <>
-              <span className="valor text-texto">
-                {parcelas}× de {formatarBRL(lista.at(-1)!.valorCentavos)}
-              </span>
-              , uma por mês até {formatarData(lista.at(-1)!.data)}. Digite acima o valor total da compra.
-            </>
-          ) : (
-            "Digite acima o valor total da compra."
-          )}
-        </p>
-      )}
-    </div>
   );
 }

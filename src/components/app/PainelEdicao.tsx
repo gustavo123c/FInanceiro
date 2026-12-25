@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useId, useState, useTransition } from "react";
 import { Ban, Copy, Split } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes-lancamentos";
 import { hojeISO } from "@/lib/financas/datas";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import { AbasTipo, aoTrocarTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
+import { AbasTipo, aoTrocarTipo, CampoValor, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { AnexosDoRegistro } from "./Anexos";
 import { useApp } from "./contexto";
 import { Atividade, CamposAgrupadores, CamposFluxo } from "./Fluxo";
+import { FraseLancamento } from "./FraseLancamento";
 import { SeloStatus } from "@/components/ui/Equipe";
 import { semQueda } from "@/lib/acao-cliente";
 
@@ -29,6 +30,9 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
   const [anexos, setAnexos] = useState<number | null>(null);
   const contarAnexos = useCallback((n: number) => setAnexos(n), []);
   const [estado, setEstado] = useState<EstadoLancamento | null>(null);
+  const mudar = (p: Partial<EstadoLancamento>) => setEstado((e) => (e ? { ...e, ...p } : e));
+  const idDescricao = useId();
+  const idNota = useId();
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
 
@@ -206,11 +210,37 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
           }}
         >
           <fieldset disabled={!podeEditar} className="min-w-0 space-y-5 disabled:opacity-80">
-            <AbasTipo tipo={estado.tipo} onTipo={(tipo) => setEstado({ ...estado, ...aoTrocarTipo(estado.tipo, tipo) })} />
-            <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => setEstado({ ...estado, valorCentavos })} />
-            <CamposFluxo estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
-            <CamposLancamento estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} hoje={hojeISO()} comNota />
-            <CamposAgrupadores estado={estado} mudar={(p) => setEstado((e) => (e ? { ...e, ...p } : e))} dados={dados} />
+            <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar(aoTrocarTipo(estado.tipo, tipo))} />
+            <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} />
+            <div>
+              <label htmlFor={idDescricao} className="rotulo">
+                O que foi? <span className="text-texto-3 font-normal">(opcional)</span>
+              </label>
+              <input
+                id={idDescricao}
+                value={estado.descricao}
+                onChange={(e) => mudar({ descricao: e.target.value })}
+                className="campo mt-1"
+                maxLength={120}
+                autoComplete="off"
+              />
+            </div>
+            <FraseLancamento estado={estado} mudar={mudar} dados={dados} hoje={hojeISO()} />
+            <div>
+              <label htmlFor={idNota} className="rotulo">
+                Nota <span className="text-texto-3 font-normal">(opcional)</span>
+              </label>
+              <textarea
+                id={idNota}
+                rows={2}
+                value={estado.observacao}
+                onChange={(e) => mudar({ observacao: e.target.value })}
+                className="campo mt-1 resize-none"
+                maxLength={500}
+              />
+            </div>
+            <CamposFluxo estado={estado} mudar={mudar} dados={dados} />
+            <CamposAgrupadores estado={estado} mudar={mudar} dados={dados} semCategoria />
             <label className="border-borda flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 text-[14px]">
               <input
                 type="checkbox"

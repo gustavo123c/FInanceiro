@@ -1,13 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { useId } from "react";
 import type { DadosApp, Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
-import { FORMAS_PAGAMENTO, type FormaPagamento, type TipoMovimento } from "@/lib/financas/tipos";
+import type { FormaPagamento, TipoMovimento } from "@/lib/financas/tipos";
 import type { DadosLancamento } from "@/lib/acoes-comum";
-import { somarDias } from "@/lib/financas/datas";
 import { CATEGORIA_CARTAO } from "@/lib/financas/categorias";
-import { IconeCategoria } from "@/components/Icone";
 
 export interface EstadoLancamento {
   tipo: TipoMovimento;
@@ -33,8 +30,8 @@ export interface EstadoLancamento {
 export const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "saida", rotulo: "Gasto" },
   { valor: "entrada", rotulo: "Entrada" },
-  { valor: "transferencia", rotulo: "Transferência" },
-  { valor: "investimento", rotulo: "Investimento" },
+  { valor: "transferencia", rotulo: "Transferir" },
+  { valor: "investimento", rotulo: "Investir" },
 ];
 
 export function estadoVazio(dados: DadosApp, tipo: TipoMovimento, hoje: string): EstadoLancamento {
@@ -162,6 +159,7 @@ export function CampoValor({ valor, onValor, autoFoco }: { valor: number; onValo
         <input
           id={id}
           autoFocus={autoFoco}
+          data-foco={autoFoco || undefined}
           inputMode="numeric"
           autoComplete="off"
           placeholder="0,00"
@@ -174,235 +172,6 @@ export function CampoValor({ valor, onValor, autoFoco }: { valor: number; onValo
           style={{ fontSize: 44 }}
         />
       </div>
-    </div>
-  );
-}
-
-export function CamposLancamento({
-  estado,
-  mudar,
-  dados,
-  hoje,
-  comNota,
-}: {
-  estado: EstadoLancamento;
-  mudar: (p: Partial<EstadoLancamento>) => void;
-  dados: DadosApp;
-  hoje: string;
-  comNota?: boolean;
-}) {
-  const [todasCats, setTodasCats] = useState(false);
-  const ids = { desc: useId(), pessoa: useId(), conta: useId(), destino: useId(), data: useId(), nota: useId(), lista: useId() };
-  const ontem = somarDias(hoje, -1);
-  const cats = [...dados.categorias].sort((a, b) => b.usos - a.usos);
-  const visiveis = todasCats ? cats : cats.slice(0, 8);
-  // Categoria escolhida sempre aparece, mesmo fora das 8 mais usadas.
-  if (!todasCats && estado.categoriaId && !visiveis.some((c) => c.id === estado.categoriaId)) {
-    const c = cats.find((x) => x.id === estado.categoriaId);
-    if (c) visiveis[visiveis.length - 1] = c;
-  }
-  const outraData = estado.data !== null && estado.data !== hoje && estado.data !== ontem;
-  const naEspera = estado.data === null;
-
-  return (
-    <div className="space-y-5">
-      {estado.tipo === "saida" && (
-        <fieldset>
-          <legend className="rotulo mb-2">Categoria</legend>
-          <div className="grid grid-cols-4 gap-1.5">
-            {visiveis.map((c) => {
-              const sel = estado.categoriaId === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={sel}
-                  onClick={() => mudar({ categoriaId: sel ? null : c.id, categoriaManual: true })}
-                  className={`toque flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-[12.5px] leading-tight transition-colors duration-150 md:min-h-[72px] md:text-[12px] ${
-                    sel ? "bg-marca-suave text-texto ring-marca ring-2" : "text-texto-2 hover:bg-superficie-2"
-                  }`}
-                >
-                  <span
-                    className="grid size-11 place-items-center rounded-full md:size-9"
-                    style={{ background: `color-mix(in srgb, ${c.cor} 18%, transparent)`, color: c.cor }}
-                  >
-                    <IconeCategoria nome={c.icone} tipo="saida" className="size-[22px] md:size-[18px]" />
-                  </span>
-                  <span className="line-clamp-2">{c.nome}</span>
-                </button>
-              );
-            })}
-          </div>
-          {cats.length > 8 && (
-            <button type="button" onClick={() => setTodasCats(!todasCats)} className="btn btn-fantasma btn-sm mt-1">
-              {todasCats ? "Mostrar menos" : `Ver todas (${cats.length})`}
-              <ChevronDown className={`size-4 transition-transform ${todasCats ? "rotate-180" : ""}`} />
-            </button>
-          )}
-        </fieldset>
-      )}
-
-      <div>
-        <span className="rotulo">Data</span>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" className="chip" aria-pressed={estado.data === hoje} onClick={() => mudar({ data: hoje })}>
-            Hoje
-          </button>
-          <button type="button" className="chip" aria-pressed={estado.data === ontem} onClick={() => mudar({ data: ontem })}>
-            Ontem
-          </button>
-          <button type="button" className="chip" aria-pressed={naEspera} onClick={() => mudar({ data: null })}>
-            Na espera
-          </button>
-          <label htmlFor={ids.data} className="sr-only">
-            Outra data
-          </label>
-          {/* Setas de um dia: corrigir a data com um toque, sem abrir o calendário. */}
-          <div className="flex items-center">
-            <button
-              type="button"
-              className="btn btn-fantasma btn-icone"
-              aria-label="Dia anterior"
-              onClick={() => mudar({ data: somarDias(estado.data ?? hoje, -1) })}
-            >
-              <ChevronLeft className="size-4" aria-hidden />
-            </button>
-            <input
-              id={ids.data}
-              type="date"
-              value={estado.data ?? ""}
-              onChange={(e) => mudar({ data: e.target.value || null })}
-              className="chip tabular cursor-pointer bg-transparent"
-              data-ativo={outraData}
-            />
-            <button
-              type="button"
-              className="btn btn-fantasma btn-icone"
-              aria-label="Dia seguinte"
-              onClick={() => mudar({ data: somarDias(estado.data ?? hoje, 1) })}
-            >
-              <ChevronRight className="size-4" aria-hidden />
-            </button>
-          </div>
-        </div>
-        {naEspera && (
-          <p className="text-texto-2 mt-2 text-[13px]">
-            Sem data certa, como alguém que te deve. Fica fora dos totais até você marcar que {estado.tipo === "entrada" ? "recebeu" : "pagou"}.
-          </p>
-        )}
-      </div>
-
-      <div className={`grid gap-4 ${estado.tipo === "transferencia" ? "grid-cols-2" : "sm:grid-cols-2"}`}>
-        {estado.tipo !== "transferencia" && (
-          <div>
-            <label htmlFor={ids.pessoa} className="rotulo">
-              {estado.tipo === "entrada" ? "Recebido de" : "Pessoa"} <span className="text-texto-3 font-normal">(opcional)</span>
-            </label>
-            <input
-              id={ids.pessoa}
-              list={ids.lista}
-              value={estado.pessoa}
-              onChange={(e) => mudar({ pessoa: e.target.value })}
-              className="campo mt-1"
-              placeholder="Ex.: Caio"
-              autoComplete="off"
-            />
-            <datalist id={ids.lista}>
-              {dados.pessoas.map((p) => (
-                <option key={p.id} value={p.nome} />
-              ))}
-            </datalist>
-          </div>
-        )}
-        <div>
-          <label htmlFor={ids.conta} className="rotulo">
-            {estado.tipo === "transferencia" ? "De" : "Conta"}
-          </label>
-          <select
-            id={ids.conta}
-            value={estado.contaId ?? ""}
-            onChange={(e) => mudar(aoTrocarConta(estado, e.target.value || null, dados.contas))}
-            className="campo mt-1"
-          >
-            {dados.contas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-        {estado.tipo === "transferencia" && (
-          <div>
-            <label htmlFor={ids.destino} className="rotulo">
-              Para
-            </label>
-            <select
-              id={ids.destino}
-              value={estado.contaDestinoId ?? ""}
-              onChange={(e) => mudar({ contaDestinoId: e.target.value || null })}
-              className="campo mt-1"
-            >
-              <option value="">Escolha a conta</option>
-              {dados.contas
-                .filter((c) => c.id !== estado.contaId)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-            </select>
-          </div>
-        )}
-      </div>
-
-      {estado.tipo !== "transferencia" && (
-        <fieldset>
-          <legend className="rotulo">
-            Forma de pagamento <span className="text-texto-3 font-normal">(opcional)</span>
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(Object.entries(FORMAS_PAGAMENTO) as [FormaPagamento, string][]).map(([forma, rotulo]) => {
-              const sel = estado.formaPagamento === forma;
-              return (
-                <button key={forma} type="button" className="chip" aria-pressed={sel} onClick={() => mudar({ formaPagamento: sel ? null : forma })}>
-                  {rotulo}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-
-      <div>
-        <label htmlFor={ids.desc} className="rotulo">
-          Descrição <span className="text-texto-3 font-normal">(opcional)</span>
-        </label>
-        <input
-          id={ids.desc}
-          value={estado.descricao}
-          onChange={(e) => mudar({ descricao: e.target.value })}
-          className="campo mt-1"
-          placeholder="Ex.: Uber para o trabalho"
-          maxLength={120}
-          autoComplete="off"
-        />
-      </div>
-
-      {comNota && (
-        <div>
-          <label htmlFor={ids.nota} className="rotulo">
-            Nota <span className="text-texto-3 font-normal">(opcional)</span>
-          </label>
-          <textarea
-            id={ids.nota}
-            rows={3}
-            value={estado.observacao}
-            onChange={(e) => mudar({ observacao: e.target.value })}
-            className="campo mt-1 resize-none"
-            maxLength={500}
-          />
-        </div>
-      )}
     </div>
   );
 }
