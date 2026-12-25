@@ -83,4 +83,43 @@ describe("texto livre", () => {
   it("sem valor devolve valor nulo (o formulário pede)", () => {
     expect(ler("uber").valorCentavos).toBeNull();
   });
+
+  it("dia que não existe nunca vira data", () => {
+    // 08/12: o dia 31 mais recente seria de novembro, que termina no 30.
+    expect(ler("aluguel 1200 dia 31").data).toBe("2026-11-30");
+    expect(ler("luz 120 31/02").data).toBe(HOJE);
+    expect(ler("mercado 80 dia 40")).toMatchObject({ data: HOJE, valorCentavos: 8000 });
+    expect(interpretarTexto("festa 90 29/02", "2027-03-05", [])!.data).toBe("2024-02-29");
+  });
+
+  it.each([
+    ["compra 45,90 dia 3 de novembro", { data: "2026-11-03", descricao: "Compra", valorCentavos: 4590 }],
+    ["3 de novembro mercado 40", { data: "2026-11-03", descricao: "Mercado" }],
+    ["cinema 40 amanhã", { data: "2026-12-09", descricao: "Cinema" }],
+    ["paguei 80 de luz ontem à noite", { data: "2026-12-07", descricao: "Luz" }],
+    ["pão 8 hj", { data: HOJE, descricao: "Pão" }],
+  ])("data dita por extenso: %s", (frase, esperado) => expect(ler(frase)).toMatchObject(esperado));
+
+  it.each([
+    ["ana me pagou 50", { descricao: "Ana", pessoa: "Ana" }],
+    ["o joão me fez um pix de 80", { pessoa: "João", formaPagamento: "pix", valorCentavos: 8000 }],
+    ["minha mãe me deu 100", { pessoa: "Mãe" }],
+    ["me pagaram 300", { descricao: "Entrada", pessoa: null }],
+    ["vendi a bike por 700", { descricao: "Venda bike", pessoa: null }],
+    ["venda do sofá 300", { descricao: "Venda sofá", pessoa: null }],
+    ["reembolso 45,90", { descricao: "Reembolso" }],
+    ["estorno netflix 55,90", { descricao: "Estorno netflix" }],
+    ["peguei 50 emprestado do leo", { descricao: "Empréstimo", pessoa: "Leo" }],
+    ["recebi 500 da ana pelo freela", { descricao: "Freela", pessoa: "Ana" }],
+    ["recebi meu salário 3500", { descricao: "Salário" }],
+  ])("dinheiro que entrou: %s", (frase, esperado) => expect(ler(frase)).toMatchObject({ tipo: "entrada", ...esperado }));
+
+  it.each([
+    ["paguei 100 pro joão pelo conserto", { descricao: "Conserto", pessoa: "João" }],
+    ["emprestei 50 pro leo", { descricao: "Empréstimo", pessoa: "Leo" }],
+    ["devolvi 50 pra ana", { descricao: "Devolução", pessoa: "Ana" }],
+    ["paguei o cartão 900", { ehPagamentoFatura: true, categoria: "Cartão de crédito", formaPagamento: null }],
+    ["paguei no cartão 50", { ehPagamentoFatura: false, formaPagamento: "credito" }],
+    ["peguei 30 no mercado", { descricao: "Mercado", categoria: "Alimentação" }],
+  ])("dinheiro que saiu: %s", (frase, esperado) => expect(ler(frase)).toMatchObject({ tipo: "saida", ...esperado }));
 });

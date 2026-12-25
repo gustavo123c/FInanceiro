@@ -127,7 +127,9 @@ function ler(texto: string, tipoEscolhido: TipoMovimento, hoje: string, regras: 
   const divida = lerDivida(frase);
   const r = interpretarTexto(divida?.texto ?? frase, hoje, regras);
   if (!r || r.valorCentavos === null || r.valorCentavos <= 0) return null;
-  const valorCentavos = r.valorCentavos;
+  // "10x de 300" é o valor da parcela; "3000 em 10x" é o total.
+  const porParcela = parcelas > 1 && /\d\s?(?:x|vezes)\s+de\s+(?:r\$\s*)?\d/i.test(texto);
+  const valorCentavos = r.valorCentavos * (porParcela ? parcelas : 1);
   if (divida)
     return {
       ...r,

@@ -66,6 +66,9 @@ describe("lerFrase", () => {
   it("lê as parcelas sem confundir com o valor", () => {
     expect(lerFrase("geladeira 3000 em 10x", "saida", HOJE)).toMatchObject({ valorCentavos: 300000, parcelas: 10, descricao: "Geladeira" });
     expect(lerFrase("tênis 6 vezes 420", "saida", HOJE)).toMatchObject({ valorCentavos: 42000, parcelas: 6 });
+    // "de 300" é o valor de cada parcela.
+    expect(lerFrase("tv 10x de 300", "saida", HOJE)).toMatchObject({ valorCentavos: 300000, parcelas: 10, descricao: "Tv" });
+    expect(lerFrase("geladeira em 10x de R$ 250", "saida", HOJE)).toMatchObject({ valorCentavos: 250000, parcelas: 10 });
   });
 
   it("respeita a aba escolhida, e o verbo pode trocar", () => {
