@@ -19,11 +19,12 @@ import { useFora } from "./useFora";
 const nadaAssinar = () => () => {};
 
 export function SeletorMes({ compacto }: { compacto?: boolean }) {
-  const { mes, anterior, proximo, irPara } = useMes();
+  const { mes, vale, anterior, proximo, irPara } = useMes();
   const [aberto, setAberto] = useState(false);
   const [ano, setAno] = useState(Number(mes.slice(0, 4)));
   const ref = useRef<HTMLDivElement>(null);
   useFora(ref, aberto, () => setAberto(false));
+  if (!vale) return null;
 
   return (
     <div ref={ref} className="relative flex items-center">

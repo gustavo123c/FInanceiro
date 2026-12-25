@@ -16,7 +16,6 @@ const DE_DENTRO = [
   "/cadastros",
   "/documentos",
   "/atividade",
-  "/adicionar",
   "/adicionar/planilha",
   "/ajustes",
   "/ajustes#seguranca",

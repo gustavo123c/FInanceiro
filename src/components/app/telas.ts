@@ -33,8 +33,6 @@ interface Tela {
   contagem?: keyof DadosApp["contagens"];
   /** Só aparece quando faz sentido para esta empresa e esta pessoa. */
   quando?: (d: DadosApp) => boolean;
-  /** A tela não muda com o mês escolhido. */
-  semMes?: boolean;
 }
 
 const emEquipe = (c: "revisao" | "meus") => (d: DadosApp) => d.equipe.length > 1 || d.contagens[c] > 0;
@@ -55,8 +53,8 @@ const GRUPOS: { titulo: string | null; telas: Tela[] }[] = [
       { href: "/vencimentos", rotulo: "A pagar e a receber", Icone: CalendarClock, contagem: "vencidos" },
       { href: "/transacoes", fila: "espera", rotulo: "Na espera", Icone: Hourglass, contagem: "espera" },
       { href: "/contas", rotulo: "Contas", Icone: Landmark },
-      { href: "/conciliacao", rotulo: "Conciliação", Icone: ListChecks, semMes: true },
-      { href: "/bancos", rotulo: "Bancos", Icone: Link2, semMes: true, quando: (d) => d.bancos },
+      { href: "/conciliacao", rotulo: "Conciliação", Icone: ListChecks },
+      { href: "/bancos", rotulo: "Bancos", Icone: Link2, quando: (d) => d.bancos },
     ],
   },
   {
@@ -76,9 +74,9 @@ const GRUPOS: { titulo: string | null; telas: Tela[] }[] = [
   {
     titulo: "Empresa",
     telas: [
-      { href: "/cadastros", rotulo: "Cadastros", Icone: BookUser, semMes: true },
+      { href: "/cadastros", rotulo: "Cadastros", Icone: BookUser },
       { href: "/documentos", rotulo: "Documentos", Icone: FileText },
-      { href: "/atividade", rotulo: "Auditoria", Icone: Activity, semMes: true, quando: (d) => d.papel === "admin" },
+      { href: "/atividade", rotulo: "Auditoria", Icone: Activity, quando: (d) => d.papel === "admin" },
       { href: "/ajustes", rotulo: "Ajustes", Icone: Settings },
     ],
   },
@@ -110,7 +108,7 @@ export function useTelas(): { titulo: string | null; telas: TelaPronta[] }[] {
   const params = destino ? new URLSearchParams(destino.split("?")[1]) : paramsAtuais;
   const fila = caminho.startsWith("/transacoes") ? params.get("fila") : null;
   const endereco = (t: Tela) => {
-    const base = t.semMes ? t.href : link(t.href);
+    const base = link(t.href);
     return t.fila ? `${base}${base.includes("?") ? "&" : "?"}fila=${t.fila}` : base;
   };
   return GRUPOS.map((g) => ({

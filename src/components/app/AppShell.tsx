@@ -24,7 +24,7 @@ const digitando = (el: EventTarget | null) => el instanceof HTMLElement && (el.i
 export function AppShell({ dados, children }: { dados: DadosApp; children: React.ReactNode }) {
   const router = useRouter();
   const caminho = usePathname();
-  const { anterior, proximo } = useMes();
+  const { vale: mesVale, anterior, proximo } = useMes();
   const [toasts, setToasts] = useState<ToastAtivo[]>([]);
   const [adicionar, setAdicionar] = useState<{ aberta: boolean; tipo: TipoMovimento; voz?: boolean; preenchido?: Preenchido }>({
     aberta: false,
@@ -158,15 +158,15 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         e.preventDefault();
         if (caminho.startsWith("/transacoes")) window.dispatchEvent(new Event("focar-busca"));
         else router.push("/transacoes?buscar=1");
-      } else if (e.key === "ArrowLeft") {
+      } else if (mesVale && e.key === "ArrowLeft") {
         anterior();
-      } else if (e.key === "ArrowRight") {
+      } else if (mesVale && e.key === "ArrowRight") {
         proximo();
       }
     };
     window.addEventListener("keydown", ao);
     return () => window.removeEventListener("keydown", ao);
-  }, [anterior, proximo, caminho, router, toast, dados.papel]);
+  }, [mesVale, anterior, proximo, caminho, router, toast, dados.papel]);
 
   return (
     <Contexto.Provider value={ctx}>
