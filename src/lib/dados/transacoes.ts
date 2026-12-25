@@ -78,25 +78,18 @@ export function paraVista(l: LinhaTransacao): TransacaoVista {
 }
 
 export async function transacoesDoPeriodo(supabase: Cliente, inicio: string, fim: string): Promise<TransacaoVista[]> {
-  const todas: TransacaoVista[] = [];
-  // Paginado: o PostgREST devolve no máximo 1000 linhas por chamada.
-  for (let de = 0; ; de += 1000) {
-    const { data, error } = await supabase
-      .from("transacoes")
-      .select(SELECT_TRANSACAO)
+  const linhas = await lerPaginado<LinhaTransacao>((de, ate) =>
+    selecionarTransacoes(supabase)
       .gte("data", inicio)
       .lte("data", fim)
       .order("data", { ascending: false })
       .order("hora", { ascending: false, nullsFirst: false })
       .order("criado_em", { ascending: false })
       .order("id")
-      .range(de, de + 999)
-      .returns<LinhaTransacao[]>();
-    if (error) throw new Error("Não foi possível carregar os lançamentos.");
-    todas.push(...data.map(paraVista));
-    if (data.length < 1000) break;
-  }
-  return todas;
+      .range(de, ate)
+      .returns<LinhaTransacao[]>(),
+  );
+  return linhas.map(paraVista);
 }
 
 const selecionarTransacoes = (supabase: Cliente) => supabase.from("transacoes").select(SELECT_TRANSACAO);

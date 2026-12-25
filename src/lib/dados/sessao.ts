@@ -61,16 +61,4 @@ export const modoDoCartao = async () => (await exigirUsuario()).perfil.modo_cart
 
 export type Cliente = Awaited<ReturnType<typeof exigirUsuario>>["supabase"];
 
-/** Lê tudo em páginas de 1000 (o máximo que o PostgREST devolve por vez). */
-export async function lerPaginado<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
-  const todas: T[] = [];
-  for (let de = 0; ; de += 1000) {
-    const { data, error } = await pagina(de, de + 999);
-    if (error || !data) {
-      registrarErro("leitura em páginas", error);
-      throw new Error("Não foi possível carregar os dados.");
-    }
-    todas.push(...data);
-    if (data.length < 1000) return todas;
-  }
-}
+export { lerPaginado } from "./paginas";
