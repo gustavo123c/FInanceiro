@@ -41,6 +41,8 @@ function Linha({
   const responsavel = membro(t.responsavelId);
   const deslizar = deslizarPedido && podeEditar && t.status !== "cancelado";
   const emAberto = t.status !== "pago" && t.status !== "cancelado";
+  // Com o botão "Paguei", as outras ações têm lugar próprio: por cima, elas o cobririam.
+  const comBaixa = podeEditar && (t.data === null || (emAberto && !!t.vencimento));
   const vencido = emAberto && !!t.vencimento && t.vencimento < hojeISO();
   const textoPrazo = t.vencimento ? `${vencido ? "venceu" : "vence"} ${prazo(t.vencimento, hojeISO())}` : "";
   const [dx, setDx] = useState(0);
@@ -247,9 +249,9 @@ function Linha({
             className={`text-[15px] md:text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`}
           />
         </button>
-        {podeEditar && (t.data === null || (emAberto && !!t.vencimento)) && <BotaoBaixa t={t} />}
+        {comBaixa && <BotaoBaixa t={t} />}
         {podeEditar && (
-          <div className={`linha-acoes hidden shrink-0 items-center md:flex ${t.data === null ? "" : "linha-acoes-sobre"}`}>
+          <div className={`linha-acoes hidden shrink-0 items-center md:flex ${comBaixa ? "" : "linha-acoes-sobre"}`}>
             <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Editar" data-dica="Editar" onClick={() => abrirEdicao(t)}>
               <Pencil className="size-4" />
             </button>
