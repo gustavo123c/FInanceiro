@@ -145,6 +145,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   const resultado = r.resultado.realizado;
   const nVencem = [r.pagarVencidas, r.pagarAVencer, r.receberVencidas, r.receberAVencer].reduce((s, c) => s + c.quantidade, 0);
   const porCentro = agrupar(d.linhas, "centro");
+  const temFluxo = d.fluxo.faixas.some((f) => [f.entradas, f.saidas].some((p) => p.realizado || p.previsto));
   const temCentros = porCentro.some((g) => g.id);
 
   return (
@@ -183,7 +184,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
 
       <div className="grid gap-x-10 gap-y-9 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="painel min-w-0">
-          <GraficoFluxo faixas={d.fluxo.faixas} hoje={hoje} />
+          {temFluxo ? (
+            <GraficoFluxo faixas={d.fluxo.faixas} hoje={hoje} />
+          ) : (
+            <>
+              <h2 className="titulo-secao">Fluxo de caixa</h2>
+              <p className="text-texto-2 mt-1 text-[13.5px]">Nada entrou, saiu ou está previsto neste período.</p>
+            </>
+          )}
         </div>
         <section aria-label="Vencem no período" className="painel self-start">
           <h2 className="titulo-secao pb-2">Vencem no período</h2>

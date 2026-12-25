@@ -45,7 +45,7 @@ export function PainelAcesso({ google, avisos }: { google: boolean; avisos: Reac
 
   return (
     <div className="acesso" data-modo={modo}>
-      <section className="acesso-capa">
+      <header className="acesso-capa">
         <Link href="/" aria-label="Saldo, página inicial" className="acesso-marca">
           <Marca sobreMarca />
         </Link>
@@ -89,7 +89,7 @@ export function PainelAcesso({ google, avisos }: { google: boolean; avisos: Reac
             </li>
           ))}
         </ol>
-      </section>
+      </header>
 
       <main className="acesso-lado">
         <div ref={painel} className="acesso-painel">

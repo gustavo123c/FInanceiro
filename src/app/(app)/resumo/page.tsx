@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BarChart3 } from "lucide-react";
 import { exigirComDados, listarRecorrencias, rotuloDoRecorte, transacoesDoPeriodo } from "@/lib/dados";
 import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/financas/recorte";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
@@ -9,6 +10,7 @@ import { ResultadoPorGrupo } from "@/components/ResultadoPorGrupo";
 import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
 import { BotaoPerguntar } from "@/components/app/BotaoPerguntar";
 import { CartaoAssinaturas } from "@/components/inicio/Detetive";
+import { BotaoAdicionar } from "@/components/inicio/Interativos";
 import { calcularResumo, filtrarPeriodo, totaisPorPessoa } from "@/lib/financas/calculos";
 import { compararCategorias, fraseRitmo, gastoPorDia, gerarInsights, resumoPorMes, ritmoDoMes, taxaDeEconomia } from "@/lib/financas/analise";
 import { hojeISO } from "@/lib/financas/datas";
@@ -111,6 +113,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           modo,
         )
       : null;
+  const semNada = doAtual.length === 0;
+  // De um mês vazio, um toque leva ao último mês com lançamentos.
+  const ultimoMes = semNada
+    ? todas.reduce<string | null>((m, t) => (t.data && t.data < atual.inicio && t.data.slice(0, 7) > (m ?? "") ? t.data.slice(0, 7) : m), null)
+    : null;
   const maxCat = Math.max(1, ...categorias.map((c) => c.total));
 
   const dias = atual.meses
@@ -194,164 +201,195 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         </form>
       )}
 
-      {/* KPIs */}
-      <section aria-label="Números do período" className="faixa grid grid-cols-2 lg:grid-cols-5">
-        {(
-          [
-            ["Entradas", r.entradas, ra.entradas, true],
-            ["Gastos", r.saidas, ra.saidas, false],
-            ["Investido", r.investido, ra.investido, true],
-            ["Saldo", r.saldo, ra.saldo, true],
-          ] as const
-        ).map(([rotulo, v, a, bom]) => (
-          <div key={rotulo} className="painel min-w-0">
-            <p className="text-texto-3 text-[12px]">{rotulo}</p>
-            <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{formatarBRL(v)}</p>
-            <Variacao atual={v} anterior={a} bomSubir={bom} />
-          </div>
-        ))}
-        <div className="painel col-span-2 lg:col-span-1">
-          <p className="text-texto-3 text-[12px]">Taxa de economia</p>
-          <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{taxa === null ? "—" : pct(taxa)}</p>
-          <p className="text-texto-3 mt-1 text-[12px]">
-            {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `antes, ${pct(taxaAnt)}`}
+      {semNada && (
+        <div className="solta vazio">
+          <span className="vazio-icone">
+            <BarChart3 className="size-5" aria-hidden />
+          </span>
+          <p className="font-medium">{filtrado ? "Nada com esse filtro no período" : "Nada lançado neste período"}</p>
+          <p className="text-texto-2 max-w-xs text-[13px]">
+            Com os primeiros lançamentos, aqui aparecem para onde foi o dinheiro e se você está gastando mais rápido.
           </p>
-        </div>
-      </section>
-
-      {insights.length > 0 && (
-        <section aria-labelledby="titulo-insights" className="painel">
-          <h2 id="titulo-insights" className="titulo-secao mb-3">
-            O que chamou atenção
-          </h2>
-          <ul className="grid gap-x-8 gap-y-3 md:grid-cols-3">
-            {insights.map((t) => (
-              <li key={t} className="text-[15px] leading-relaxed text-pretty">
-                {t}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {ritmo && ritmo.diaReferencia > 0 && (
-        <section className="painel">
-          <GraficoRitmo
-            atual={ritmo.atual}
-            media={ritmo.media}
-            dias={diasNoMes(mes)}
-            frase={fraseRitmo(ritmo)}
-            rotuloMes={rotuloMes(mes)}
-            mesesComparados={ritmo.mesesComparados}
-          />
-        </section>
-      )}
-
-      <section className="painel">
-        <GraficoMensal meses={mensal} />
-      </section>
-
-      {/* Filtrado por um, o próprio quadro dele teria uma linha só: some. */}
-      <div className="grid grid-cols-1 items-start gap-6 empty:hidden lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
-        {!recorte.empreendimento && <ResultadoPorGrupo por="empreendimento" movs={doAtual} modo={modo} link={(id) => link(periodo, { empreendimento: id })} />}
-        {!recorte.centro && <ResultadoPorGrupo por="centro" movs={doAtual} modo={modo} link={(id) => link(periodo, { centro: id })} />}
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section aria-labelledby="titulo-cats" className="painel min-w-0 lg:col-span-7">
-          <h2 id="titulo-cats" className="titulo-secao">
-            Em que categorias gastei?
-          </h2>
-          <p className="text-texto-2 mt-0.5 mb-4 text-[13px]">A parte de cada uma e quanto mudou.</p>
-          {categorias.length === 0 ? (
-            <p className="text-texto-2 text-[14px]">Nenhum gasto no período.</p>
-          ) : (
-            <>
-              <div className="mb-4">
-                <RoscaCategorias
-                  itens={categorias.map((c) => ({ categoria: c.categoria, total: c.total, cor: cores.get(c.categoria) ?? "var(--texto-3)" }))}
-                  total={categorias.reduce((s, c) => s + c.total, 0)}
-                />
-              </div>
-              <ul className="-mx-2">
-                {categorias.map((c) => {
-                  const cor = cores.get(c.categoria) ?? "var(--texto-3)";
-                  const v = c.variacao;
-                  return (
-                    <li key={c.categoria}>
-                      <Link
-                        href={`/transacoes?${paramMes}categoria=${encodeURIComponent(c.categoria)}`}
-                        className="hover:bg-superficie-2 block rounded-lg px-2 py-2"
-                      >
-                        <div className="flex items-center gap-2 text-[14px]">
-                          <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
-                          <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
-                          <span className="valor font-medium">{formatarBRL(c.total)}</span>
-                          <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(c.participacao)}</span>
-                          <span
-                            className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`}
-                            title={`Antes: ${formatarBRL(c.anterior)}`}
-                          >
-                            {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
-                          </span>
-                        </div>
-                        <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
-                          <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </section>
-
-        <div className="min-w-0 space-y-6 lg:col-span-5">
-          <section className="painel">
-            <Calendario dias={dias} hoje={hoje} />
-          </section>
-
-          <section aria-labelledby="titulo-pessoas-r" className="painel">
-            <h2 id="titulo-pessoas-r" className="titulo-secao mb-3">
-              Quanto foi para cada pessoa?
-            </h2>
-            {pessoas.length === 0 ? (
-              <p className="text-texto-2 text-[14px]">Nenhuma transação com pessoas no período.</p>
-            ) : (
-              <table className="w-full text-[13px]">
-                <thead className="text-texto-3 text-left text-[12px]">
-                  <tr>
-                    <th className="pb-2 font-medium">Pessoa</th>
-                    <th className="pb-2 text-right font-medium">Enviou</th>
-                    <th className="pb-2 text-right font-medium">Recebeu</th>
-                    <th className="pb-2 text-right font-medium">Saldo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pessoas.map((p) => (
-                    <tr key={p.pessoa} className="border-borda border-t">
-                      <td className="py-2 font-medium">{p.pessoa}</td>
-                      <td className="valor py-2 text-right">{formatarBRL(p.enviado)}</td>
-                      <td className="valor py-2 text-right">{formatarBRL(p.recebido)}</td>
-                      <td className={`valor py-2 text-right ${p.saldo > 0 ? "text-entrada" : ""}`}>{formatarBRL(p.saldo, { sinal: true })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <BotaoAdicionar rotulo="Adicionar lançamento" />
+            {ultimoMes && (
+              <Link href={`/resumo?mes=${ultimoMes}${paramsDoRecorte(recorte) && `&${paramsDoRecorte(recorte)}`}`} className="btn btn-secundario">
+                Ver {rotuloMes(ultimoMes).toLowerCase()}
+              </Link>
             )}
-          </section>
+          </div>
         </div>
-      </div>
+      )}
 
-      {r.faturasIgnoradas > 0 && (
-        <p className="text-texto-3 text-[12px]">
-          {formatarBRL(r.faturasIgnoradas)} em pagamento de fatura não entraram nos gastos: você acompanha o cartão por compra (
-          <Link href="/ajustes#cartao" className="underline">
-            mudar
-          </Link>
-          ).
-        </p>
+      {!semNada && (
+        <>
+          <section aria-label="Números do período" className="faixa grid grid-cols-2 lg:grid-cols-5">
+            {(
+              [
+                ["Entradas", r.entradas, ra.entradas, true],
+                ["Gastos", r.saidas, ra.saidas, false],
+                ["Investido", r.investido, ra.investido, true],
+                ["Saldo", r.saldo, ra.saldo, true],
+              ] as const
+            ).map(([rotulo, v, a, bom]) => (
+              <div key={rotulo} className="painel min-w-0">
+                <p className="text-texto-3 text-[12px]">{rotulo}</p>
+                <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{formatarBRL(v)}</p>
+                <Variacao atual={v} anterior={a} bomSubir={bom} />
+              </div>
+            ))}
+            <div className="painel col-span-2 lg:col-span-1">
+              <p className="text-texto-3 text-[12px]">Taxa de economia</p>
+              <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{taxa === null ? "—" : pct(taxa)}</p>
+              <p className="text-texto-3 mt-1 text-[12px]">
+                {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `antes, ${pct(taxaAnt)}`}
+              </p>
+            </div>
+          </section>
+
+          {insights.length > 0 && (
+            <section aria-labelledby="titulo-insights" className="painel">
+              <h2 id="titulo-insights" className="titulo-secao mb-3">
+                O que chamou atenção
+              </h2>
+              <ul className="grid gap-x-8 gap-y-3 md:grid-cols-3">
+                {insights.map((t) => (
+                  <li key={t} className="text-[15px] leading-relaxed text-pretty">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {ritmo && ritmo.diaReferencia > 0 && (
+            <section className="painel">
+              <GraficoRitmo
+                atual={ritmo.atual}
+                media={ritmo.media}
+                dias={diasNoMes(mes)}
+                frase={fraseRitmo(ritmo)}
+                rotuloMes={rotuloMes(mes)}
+                mesesComparados={ritmo.mesesComparados}
+              />
+            </section>
+          )}
+        </>
+      )}
+
+      {mensal.some((m) => m.entradas || m.saidas || m.investido) && (
+        <section className="painel">
+          <GraficoMensal meses={mensal} />
+        </section>
+      )}
+
+      {!semNada && (
+        <>
+          {/* Filtrado por um, o próprio quadro dele teria uma linha só: some. */}
+          <div className="grid grid-cols-1 items-start gap-6 empty:hidden lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+            {!recorte.empreendimento && (
+              <ResultadoPorGrupo por="empreendimento" movs={doAtual} modo={modo} link={(id) => link(periodo, { empreendimento: id })} />
+            )}
+            {!recorte.centro && <ResultadoPorGrupo por="centro" movs={doAtual} modo={modo} link={(id) => link(periodo, { centro: id })} />}
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <section aria-labelledby="titulo-cats" className="painel min-w-0 lg:col-span-7">
+              <h2 id="titulo-cats" className="titulo-secao">
+                Em que categorias gastei?
+              </h2>
+              <p className="text-texto-2 mt-0.5 mb-4 text-[13px]">A parte de cada uma e quanto mudou.</p>
+              {categorias.length === 0 ? (
+                <p className="text-texto-2 text-[14px]">Nenhum gasto no período.</p>
+              ) : (
+                <>
+                  <div className="mb-4">
+                    <RoscaCategorias
+                      itens={categorias.map((c) => ({ categoria: c.categoria, total: c.total, cor: cores.get(c.categoria) ?? "var(--texto-3)" }))}
+                      total={categorias.reduce((s, c) => s + c.total, 0)}
+                    />
+                  </div>
+                  <ul className="-mx-2">
+                    {categorias.map((c) => {
+                      const cor = cores.get(c.categoria) ?? "var(--texto-3)";
+                      const v = c.variacao;
+                      return (
+                        <li key={c.categoria}>
+                          <Link
+                            href={`/transacoes?${paramMes}categoria=${encodeURIComponent(c.categoria)}`}
+                            className="hover:bg-superficie-2 block rounded-lg px-2 py-2"
+                          >
+                            <div className="flex items-center gap-2 text-[14px]">
+                              <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
+                              <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
+                              <span className="valor font-medium">{formatarBRL(c.total)}</span>
+                              <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(c.participacao)}</span>
+                              <span
+                                className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`}
+                                title={`Antes: ${formatarBRL(c.anterior)}`}
+                              >
+                                {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
+                              </span>
+                            </div>
+                            <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
+                              <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
+                            </div>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </section>
+
+            <div className="min-w-0 space-y-6 lg:col-span-5">
+              <section className="painel">
+                <Calendario dias={dias} hoje={hoje} />
+              </section>
+
+              <section aria-labelledby="titulo-pessoas-r" className="painel">
+                <h2 id="titulo-pessoas-r" className="titulo-secao mb-3">
+                  Quanto foi para cada pessoa?
+                </h2>
+                {pessoas.length === 0 ? (
+                  <p className="text-texto-2 text-[14px]">Nenhuma transação com pessoas no período.</p>
+                ) : (
+                  <table className="w-full text-[13px]">
+                    <thead className="text-texto-3 text-left text-[12px]">
+                      <tr>
+                        <th className="pb-2 font-medium">Pessoa</th>
+                        <th className="pb-2 text-right font-medium">Enviou</th>
+                        <th className="pb-2 text-right font-medium">Recebeu</th>
+                        <th className="pb-2 text-right font-medium">Saldo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pessoas.map((p) => (
+                        <tr key={p.pessoa} className="border-borda border-t">
+                          <td className="py-2 font-medium">{p.pessoa}</td>
+                          <td className="valor py-2 text-right">{formatarBRL(p.enviado)}</td>
+                          <td className="valor py-2 text-right">{formatarBRL(p.recebido)}</td>
+                          <td className={`valor py-2 text-right ${p.saldo > 0 ? "text-entrada" : ""}`}>{formatarBRL(p.saldo, { sinal: true })}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+            </div>
+          </div>
+
+          {r.faturasIgnoradas > 0 && (
+            <p className="text-texto-3 text-[12px]">
+              {formatarBRL(r.faturasIgnoradas)} em pagamento de fatura não entraram nos gastos: você acompanha o cartão por compra (
+              <Link href="/ajustes#cartao" className="underline">
+                mudar
+              </Link>
+              ).
+            </p>
+          )}
+        </>
       )}
 
       {detetive && <CartaoAssinaturas d={detetive} />}

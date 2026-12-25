@@ -5,7 +5,8 @@ import { FileSpreadsheet, Plus } from "lucide-react";
 import { useApp } from "@/components/app/contexto";
 
 export function BotaoAdicionar({ rotulo = "Adicionar", className = "btn btn-primario" }: { rotulo?: string; className?: string }) {
-  const { abrirAdicionar } = useApp();
+  const { abrirAdicionar, podeEditar } = useApp();
+  if (!podeEditar) return null;
   return (
     <button type="button" className={className} onClick={() => abrirAdicionar()}>
       <Plus className="size-4" strokeWidth={2.5} aria-hidden /> {rotulo}
@@ -26,7 +27,7 @@ export function EstadoVazio({ rotuloMes, temHistorico }: { rotuloMes: string; te
           <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha
         </Link>
       </div>
-      <p className="text-texto-3 mt-6 text-[12px]">
+      <p className="text-texto-3 mt-6 text-[12px] max-lg:hidden">
         Atalho: aperte <kbd>N</kbd> em qualquer tela.
       </p>
     </section>

@@ -34,7 +34,7 @@ export function useLargura<T extends HTMLElement>() {
 
 /** Escala "bonita" para o eixo Y: começa em zero e termina num número redondo. */
 export function escalaY(max: number, marcas = 3): number[] {
-  if (max <= 0) return [0, 100_00];
+  if (max < 100) return [0, 100_00]; // menos de R$ 1 daria marcas repetidas ("R$ 0, R$ 0")
   const bruto = max / marcas;
   const pot = Math.pow(10, Math.floor(Math.log10(bruto)));
   const passo = [1, 2, 2.5, 5, 10].map((m) => m * pot).find((p) => p >= bruto) ?? 10 * pot;
