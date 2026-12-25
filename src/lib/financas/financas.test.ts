@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SEED_DEZEMBRO, MODO_CARTAO_SEED } from "./seed-dezembro";
-import { calcularResumo, filtrarPeriodo, maioresGastos, possiveisDuplicatas, riscoCartaoEmDobro, topEstabelecimentos, totaisPorPessoa } from "./calculos";
+import { calcularResumo, filtrarPeriodo, maioresGastos, riscoCartaoEmDobro, topEstabelecimentos, totaisPorPessoa } from "./calculos";
 import { formatarBRL, parseValorBR, variacaoPercentual } from "./dinheiro";
-import { formatarData, inicioDaSemana, ultimoDiaDaSemana } from "./datas";
+import { formatarData, ultimoDiaDaSemana } from "./datas";
 import { padronizarCategoria, sugerirCategoria, CATEGORIAS_PADRAO } from "./categorias";
 import { chaveDuplicata } from "./texto";
 import type { Movimento } from "./tipos";
@@ -101,10 +101,10 @@ describe("transferências e reembolsos", () => {
 });
 
 describe("duplicatas", () => {
-  it("mesma data, valor e descrição (ignorando caixa e acento) é possível duplicata", () => {
-    const novo: Movimento = { id: "n1", tipo: "saida", valorCentavos: 2450, data: "2026-12-04", descricao: "  UBER " };
-    const outro: Movimento = { id: "n2", tipo: "saida", valorCentavos: 2094, data: "2026-12-04", descricao: "Uber" };
-    expect([...possiveisDuplicatas([novo, outro], SEED_DEZEMBRO)]).toEqual(["n1"]);
+  it("mesma data, valor e descrição, ignorando caixa e acento, é a mesma chave", () => {
+    const uber = { data: "2026-12-04", valorCentavos: 2450, descricao: "Uber" };
+    expect(chaveDuplicata({ ...uber, descricao: "  UBER " })).toBe(chaveDuplicata(uber));
+    expect(chaveDuplicata({ ...uber, valorCentavos: 2094 })).not.toBe(chaveDuplicata(uber));
   });
   it("conta diferente não é duplicata", () => {
     const a = { data: "2026-12-04", valorCentavos: 2450, descricao: "Uber", contaId: "nubank" };
@@ -130,9 +130,8 @@ describe("formatos brasileiros", () => {
     expect(parseValorBR("abc")).toBeNull();
     expect(parseValorBR("1,2,3")).toBeNull();
   });
-  it("datas dd/mm/aaaa e semana começando no domingo", () => {
+  it("datas dd/mm/aaaa e último dia da semana", () => {
     expect(formatarData("2026-12-04")).toBe("04/12/2026");
-    expect(inicioDaSemana("2026-12-08")).toBe("2026-12-06"); // terça → domingo
     expect(ultimoDiaDaSemana("2026-12-08", 6)).toBe("2026-12-05");
   });
   it("variação percentual", () => {

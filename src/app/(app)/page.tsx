@@ -18,6 +18,7 @@ import { FazerAgora } from "@/components/inicio/FazerAgora";
 import { Horizonte } from "@/components/inicio/Horizonte";
 import { EstadoVazio } from "@/components/inicio/Interativos";
 import { MetasDoMes } from "@/components/inicio/MetasDoMes";
+import { SEM_CATEGORIA } from "@/lib/financas/lista";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
@@ -182,7 +183,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             tarefas={d.tarefas}
             hoje={d.hoje}
             aprovar={d.aprovar}
-            links={{ abertos: fila("abertos"), revisao: fila("revisao"), espera: fila("espera") }}
+            semCategoria={d.semCategoria}
+            links={{
+              abertos: fila("abertos"),
+              revisao: fila("revisao"),
+              espera: fila("espera"),
+              semCategoria: comMes("/transacoes", `categoria=${encodeURIComponent(SEM_CATEGORIA)}`),
+            }}
           />
           {d.metas.length > 0 && <MetasDoMes metas={d.metas} mes={d.mes} />}
         </div>

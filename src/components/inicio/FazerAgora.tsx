@@ -15,17 +15,31 @@ import { useApp } from "@/components/app/contexto";
 
 const VISIVEIS = 6;
 
+function LinhaAtalho({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <li>
+      <Link href={href} className="toque flex min-h-14 items-center gap-3 py-2 text-[15px]">
+        <span className="flex-1 font-medium">{children}</span>
+        <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
+      </Link>
+    </li>
+  );
+}
+
 /** Tudo o que pede uma ação, numa lista só: o que venceu, o que vence logo e o que está na espera. */
 export function FazerAgora({
   tarefas,
   hoje,
   aprovar,
+  semCategoria,
   links,
 }: {
   tarefas: Tarefa<TransacaoVista>[];
   hoje: string;
   aprovar: number;
-  links: { abertos: string; revisao: string; espera: string };
+  /** Gastos do mês sem categoria: ficam fora da divisão do Resumo */
+  semCategoria: number;
+  links: { abertos: string; revisao: string; espera: string; semCategoria: string };
 }) {
   const { toast, abrirEdicao, podeEditar } = useApp();
   const [pendente, iniciar] = useTransition();
@@ -58,7 +72,7 @@ export function FazerAgora({
       <h2 id="titulo-fazer" className="titulo-secao">
         O que fazer agora
       </h2>
-      {tarefas.length === 0 && aprovar === 0 ? (
+      {tarefas.length === 0 && aprovar === 0 && semCategoria === 0 ? (
         <p className="text-texto-2 mt-2 text-[14px]">
           Nada vence nos próximos 15 dias. Para ser lembrado de aluguel, internet e outras contas,{" "}
           <Link href="/ajustes#recorrencias" className="underline">
@@ -69,14 +83,9 @@ export function FazerAgora({
       ) : (
         <ul className="divide-borda mt-1 divide-y">
           {aprovar > 0 && (
-            <li>
-              <Link href={links.revisao} className="toque flex min-h-14 items-center gap-3 py-2 text-[15px]">
-                <span className="flex-1 font-medium">
-                  {aprovar} {aprovar === 1 ? "lançamento espera" : "lançamentos esperam"} aprovação
-                </span>
-                <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
-              </Link>
-            </li>
+            <LinhaAtalho href={links.revisao}>
+              {aprovar} {aprovar === 1 ? "lançamento espera" : "lançamentos esperam"} aprovação
+            </LinhaAtalho>
           )}
           {vistas.map((t) => {
             const lancamento = t.acao && "t" in t.acao ? t.acao.t : null;
@@ -122,6 +131,11 @@ export function FazerAgora({
               </li>
             );
           })}
+          {semCategoria > 0 && (
+            <LinhaAtalho href={links.semCategoria}>
+              {semCategoria} {semCategoria === 1 ? "gasto" : "gastos"} sem categoria
+            </LinhaAtalho>
+          )}
         </ul>
       )}
       <div className="flex flex-wrap gap-x-5">

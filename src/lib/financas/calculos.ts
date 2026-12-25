@@ -1,7 +1,7 @@
 // Única fonte das regras financeiras. Lista, início, dashboard e exportação usam estas funções.
 import type { ModoCartao, Movimento } from "./tipos";
 import { CATEGORIA_OUTROS } from "./categorias";
-import { capitalizar, chaveDuplicata, normalizar } from "./texto";
+import { capitalizar, normalizar } from "./texto";
 
 export interface Resumo {
   entradas: number; // centavos
@@ -174,10 +174,4 @@ export function riscoCartaoEmDobro(movs: Movimento[], modo: ModoCartao): boolean
   const temFatura = movs.some((m) => m.tipo === "saida" && m.ehPagamentoFatura);
   const temCompraCredito = movs.some((m) => m.tipo === "saida" && !m.ehPagamentoFatura && m.formaPagamento === "credito");
   return temFatura && temCompraCredito;
-}
-
-/** Devolve os ids de `novos` que já existem em `existentes` (mesma data, valor, descrição e conta). */
-export function possiveisDuplicatas(novos: Movimento[], existentes: Movimento[]): Set<string> {
-  const chaves = new Set(existentes.map(chaveDuplicata));
-  return new Set(novos.filter((n) => chaves.has(chaveDuplicata(n))).map((n) => n.id));
 }

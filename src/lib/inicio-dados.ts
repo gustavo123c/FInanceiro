@@ -160,6 +160,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     aPagar: soma(abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento")),
     aReceber: soma(abertos.filter((t) => t.tipo === "entrada")),
     aprovar: abertos.filter((t) => t.status === "pendente" || t.status === "em_revisao").length,
+    semCategoria: [...doMes, ...naEspera].filter((t) => t.tipo === "saida" && !t.categoriaId && !t.ehPagamentoFatura).length,
     tarefas: montarTarefas({
       hoje,
       dias: DIAS_TAREFAS,

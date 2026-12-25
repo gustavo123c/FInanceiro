@@ -33,11 +33,6 @@ export function diaDaSemana(iso: string): number {
   return paraUTC(iso).getUTCDay();
 }
 
-/** Semana começa no domingo. */
-export function inicioDaSemana(iso: string): string {
-  return somarDias(iso, -diaDaSemana(iso));
-}
-
 export function inicioDoMes(iso: string): string {
   return iso.slice(0, 8) + "01";
 }
