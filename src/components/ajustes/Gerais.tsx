@@ -10,13 +10,17 @@ import { copiaCompleta } from "@/app/acoes-seguranca";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import {
   aplicarDensidade,
+  aplicarMovimento,
   aplicarTema,
   alternarPrivado,
   assinarPreferencias,
   lerDensidade,
+  lerMovimento,
   lerTema,
+  movimentoReduzido,
   privadoAtivo,
   type Densidade,
+  type Movimento,
   type Tema,
 } from "@/lib/preferencias";
 import { baixar, paraCSV, paraXLSX } from "@/lib/exportar";
@@ -116,6 +120,8 @@ export function SecaoAparencia() {
   const tema = useSyncExternalStore<Tema>(assinarPreferencias, lerTema, () => "sistema");
   const dens = useSyncExternalStore<Densidade>(assinarPreferencias, lerDensidade, () => "confortavel");
   const privado = useSyncExternalStore(assinarPreferencias, privadoAtivo, () => false);
+  const movimento = useSyncExternalStore<Movimento>(assinarPreferencias, lerMovimento, () => "sistema");
+  const parado = useSyncExternalStore(assinarPreferencias, movimentoReduzido, () => false);
   const TEMAS: { v: Tema; r: string; I: typeof Sun }[] = [
     { v: "sistema", r: "Automático", I: Monitor },
     { v: "claro", r: "Claro", I: Sun },
@@ -133,6 +139,25 @@ export function SecaoAparencia() {
               </button>
             ))}
           </div>
+        </div>
+        <div>
+          <span className="rotulo">Animações</span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(
+              [
+                ["sistema", "Igual ao aparelho"],
+                ["completo", "Ligadas"],
+                ["reduzido", "Desligadas"],
+              ] as const
+            ).map(([v, r]) => (
+              <button key={v} type="button" className="chip" aria-pressed={movimento === v} onClick={() => aplicarMovimento(v)}>
+                {r}
+              </button>
+            ))}
+          </div>
+          {movimento === "sistema" && parado && (
+            <p className="text-texto-3 mt-2 text-[12.5px]">Seu aparelho pede menos movimento, por isso elas estão paradas. Escolha “Ligadas” para ver.</p>
+          )}
         </div>
         <div>
           <span className="rotulo">Densidade da lista</span>

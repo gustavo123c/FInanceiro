@@ -19,11 +19,11 @@ const previsto = (p: Par) => (p.previsto ? `Mais ${formatarBRL(p.previsto)} prev
 
 function Indicador({ rotulo, valor, detalhe, tom = "" }: { rotulo: string; valor: string; detalhe: string; tom?: string }) {
   return (
-    <div className="card min-w-0 p-3.5 md:p-4">
+    <div className="painel min-w-0">
       {/* O número encolhe com o cartão: um saldo de milhões não pode vazar. */}
       <div className="@container">
         <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-        <p className={`valor mt-1 text-[clamp(13px,10cqi,24px)] leading-tight font-semibold ${tom}`}>{valor}</p>
+        <p className={`valor mt-1 text-[clamp(13px,10.5cqi,26px)] leading-tight font-medium ${tom}`}>{valor}</p>
         <p className="text-texto-3 mt-1 text-[12px]">{detalhe}</p>
       </div>
     </div>
@@ -32,7 +32,7 @@ function Indicador({ rotulo, valor, detalhe, tom = "" }: { rotulo: string; valor
 
 function Vencimento({ titulo, c, href, alerta }: { titulo: string; c: Contas; href: string; alerta?: boolean }) {
   return (
-    <Link href={href} className="hover:bg-superficie-2 flex min-h-14 items-center gap-3 px-4 py-2.5 md:px-5">
+    <Link href={href} className="toque flex min-h-14 items-center gap-3 py-2.5">
       <span className="min-w-0 flex-1">
         <span className="block text-[14px] font-medium">{titulo}</span>
         <span className="text-texto-3 text-[12.5px]">{contas(c.quantidade)}</span>
@@ -47,7 +47,7 @@ function Folegos({ cenarios }: { cenarios: Folego[] }) {
   const falta = cenarios.find((c) => c.negativoEm);
   const Icone = falta ? ShieldAlert : ShieldCheck;
   return (
-    <section aria-label="Fôlego do caixa" className="card p-4 md:p-5">
+    <section aria-label="Fôlego do caixa" className="painel">
       <h2 className="titulo-secao flex items-center gap-2">
         <Icone className={`size-5 ${falta ? "text-alerta" : "text-entrada"}`} aria-hidden /> Fôlego do caixa
       </h2>
@@ -83,7 +83,7 @@ function Despesas({ titulo, grupos, href }: { titulo: string; grupos: LinhaGrupo
   const maior = Math.max(1, ...lista.map(total));
   const parte = (v: number) => ({ width: `${(Math.max(0, v) / maior) * 100}%` });
   return (
-    <section aria-label={titulo} className="card p-4 md:p-5">
+    <section aria-label={titulo} className="painel">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="titulo-secao">{titulo}</h2>
         <Link href={href} className="text-marca -my-3 flex min-h-11 items-center text-[13px] font-medium">
@@ -131,7 +131,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   const resultado = r.resultado.realizado;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Painel executivo</h1>
@@ -148,7 +148,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       </div>
       <Filtros rota="/painel" lido={lido} />
 
-      <section aria-label="Números do período" className="grid grid-cols-2 gap-2.5 md:gap-3 xl:grid-cols-4">
+      <section aria-label="Números do período" className="faixa grid grid-cols-2 xl:grid-cols-4">
         <Indicador
           rotulo="Saldo em caixa hoje"
           valor={d.saldoHoje === null ? "—" : formatarBRL(d.saldoHoje)}
@@ -164,12 +164,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
         />
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="card min-w-0 p-4 md:p-5">
+      <div className="grid gap-x-10 gap-y-9 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="painel min-w-0">
           <GraficoFluxo faixas={d.fluxo.faixas} hoje={hoje} />
         </div>
-        <section aria-label="Vencem no período" className="card self-start overflow-hidden p-0">
-          <h2 className="titulo-secao px-4 pt-4 pb-2 md:px-5">Vencem no período</h2>
+        <section aria-label="Vencem no período" className="painel self-start">
+          <h2 className="titulo-secao pb-2">Vencem no período</h2>
           <div className="divide-borda divide-y">
             <Vencimento titulo="A pagar, vencidas" c={r.pagarVencidas} href={relatorio("pagar")} alerta />
             <Vencimento titulo="A pagar, a vencer" c={r.pagarAVencer} href={relatorio("pagar")} />
@@ -177,7 +177,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
             <Vencimento titulo="A receber, a vencer" c={r.receberAVencer} href={relatorio("receber")} />
           </div>
           {nAntes > 0 && (
-            <p className="border-borda text-texto-2 border-t px-4 py-3 text-[12.5px] md:px-5">
+            <p className="border-borda text-texto-2 border-t py-3 text-[12.5px]">
               Antes deste período ainda há {contas(nAntes)} sem pagamento: {formatarBRL(antes.pagar.total)} a pagar e {formatarBRL(antes.receber.total)} a
               receber.{" "}
               <Link href="/vencimentos?situacao=vencidas" className="text-marca underline">
@@ -190,7 +190,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
 
       {folego && <Folegos cenarios={folego} />}
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-x-10 gap-y-9 md:grid-cols-2">
         <Despesas titulo="Despesas por categoria" grupos={agrupar(d.linhas, "categoria")} href={relatorio("categorias")} />
         <Despesas titulo="Despesas por centro de custo" grupos={agrupar(d.linhas, "centro")} href={relatorio("centros")} />
       </div>

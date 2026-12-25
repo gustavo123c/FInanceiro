@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useInclinar } from "@/components/ui/inclinar";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { EXTRATO, GRUPOS, TOTAL_EXTRATO } from "./dados";
 
@@ -14,6 +15,7 @@ const PASSOS = [
 export function CenaExtrato() {
   const [passo, setPasso] = useState(0);
   const passos = useRef<HTMLDivElement>(null);
+  const { area, objeto } = useInclinar<HTMLDivElement>({ x: 4, y: 6 });
 
   useEffect(() => {
     const vigia = new IntersectionObserver((itens) => itens.forEach((i) => i.isIntersecting && setPasso(Number((i.target as HTMLElement).dataset.passo))), {
@@ -25,31 +27,34 @@ export function CenaExtrato() {
 
   return (
     <section className="cena-extrato ini-largura" aria-label="Do extrato do banco ao resumo do mês">
-      <div className="extrato-folha" data-passo-atual={passo} aria-hidden>
-        <div className="extrato-area">
-          {EXTRATO.map((l, i) => {
-            const grupo = GRUPOS.findIndex((g) => g.nome === l.categoria);
-            return (
-              <div key={l.texto} className="extrato-linha" style={{ "--i": i, "--g": grupo } as React.CSSProperties}>
-                <span className="extrato-texto">{l.texto}</span>
-                <span className="extrato-cat">
-                  <i style={{ background: l.cor }} />
-                  {l.categoria}
+      <div ref={area} className="extrato-folha" data-passo-atual={passo} aria-hidden>
+        <div ref={objeto} className="extrato-area">
+          <div className="extrato-giro">
+            <i className="extrato-papel" />
+            {EXTRATO.map((l, i) => {
+              const grupo = GRUPOS.findIndex((g) => g.nome === l.categoria);
+              return (
+                <div key={l.texto} className="extrato-linha" style={{ "--i": i, "--g": grupo } as React.CSSProperties}>
+                  <span className="extrato-texto">{l.texto}</span>
+                  <span className="extrato-cat">
+                    <i style={{ background: l.cor }} />
+                    {l.categoria}
+                  </span>
+                  <span className="extrato-valor">{formatarBRL(l.valor)}</span>
+                </div>
+              );
+            })}
+            {GRUPOS.map((g, i) => (
+              <div key={g.nome} className="extrato-grupo" style={{ "--g": i, "--c": g.cor } as React.CSSProperties}>
+                <span>
+                  <i style={{ background: g.cor }} />
+                  {g.nome}
                 </span>
-                <span className="extrato-valor">{formatarBRL(l.valor)}</span>
+                <span className="extrato-valor">{formatarBRL(g.total)}</span>
+                <b style={{ "--parte": g.total / GRUPOS[0].total } as React.CSSProperties} />
               </div>
-            );
-          })}
-          {GRUPOS.map((g, i) => (
-            <div key={g.nome} className="extrato-grupo" style={{ "--g": i } as React.CSSProperties}>
-              <span>
-                <i style={{ background: g.cor }} />
-                {g.nome}
-              </span>
-              <span className="extrato-valor">{formatarBRL(g.total)}</span>
-              <b style={{ "--parte": g.total / GRUPOS[0].total } as React.CSSProperties} />
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
         <p className="extrato-total">
           <span>Total</span>

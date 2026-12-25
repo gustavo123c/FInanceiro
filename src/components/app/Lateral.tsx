@@ -40,6 +40,9 @@ import { alternarPrivado, assinarPreferencias, privadoAtivo } from "@/lib/prefer
 import { PAPEIS } from "@/lib/atividade";
 import { Avatar, PilhaAvatares } from "@/components/ui/Equipe";
 import { LogoEmpresa, SimboloSaldo } from "@/components/ui/Marca";
+import { useDestino } from "./NavegacaoFluida";
+import { ItemAnimacoes } from "./ItemAnimacoes";
+import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import { useApp } from "./contexto";
 import { SeletorMes } from "./Header";
 import { useMes } from "./navegacao";
@@ -165,7 +168,7 @@ function SeletorEmpresa() {
 
 function ItemNav({ href, rotulo, Icone, ativo, contagem }: { href: string; rotulo: string; Icone: typeof Home; ativo: boolean; contagem?: number }) {
   return (
-    <Link href={href} aria-current={ativo ? "page" : undefined} className="nav-item">
+    <Link href={href} aria-current={ativo ? "page" : undefined} data-alvo-ativo={ativo} className="nav-item">
       <Icone className="size-4 shrink-0" aria-hidden strokeWidth={1.9} />
       <span className="flex-1 truncate">{rotulo}</span>
       {!!contagem && <span className="valor text-texto-3 text-[11.5px]">{contagem}</span>}
@@ -195,6 +198,7 @@ function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
             <kbd>⇧H</kbd>
           </button>
+          <ItemAnimacoes />
           <button
             type="button"
             role="menuitem"
@@ -239,8 +243,12 @@ function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
 
 /** Navegação lateral do computador (lg+). No celular/tablet ficam o Header e a BarraInferior. */
 export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; contagens: { revisao: number; meus: number; espera: number } }) {
-  const caminho = usePathname();
-  const params = useSearchParams();
+  // A marca corre para o item na hora do clique, antes de a tela chegar.
+  const destino = useDestino();
+  const caminhoAtual = usePathname();
+  const paramsAtuais = useSearchParams();
+  const caminho = destino ? destino.split("?")[0] : caminhoAtual;
+  const params = destino ? new URLSearchParams(destino.split("?")[1]) : paramsAtuais;
   const { link } = useMes();
   const { dados, abrirCompartilhar } = useApp();
   const fila = caminho.startsWith("/transacoes") ? params.get("fila") : null;
@@ -249,19 +257,22 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
     return `${base}${base.includes("?") ? "&" : "?"}fila=${f}`;
   };
 
+  const { caixa, indicador } = useIndicadorDeslizante<HTMLElement>(`${caminho}?${fila ?? ""}`, true);
+
   return (
-    <aside className="border-borda vidro-lateral fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r lg:flex">
+    <aside className="border-borda fundo-lateral fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r lg:flex">
       <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-        <span className="logo-marca size-7 rounded-lg">
+        <span className="logo-marca size-7 rounded-[7px]">
           <SimboloSaldo className="size-4" />
         </span>
-        <span className="text-[15px] font-bold tracking-tight">Saldo</span>
+        <span className="text-[17px] font-semibold tracking-[-0.04em]">Saldo</span>
       </div>
       <div className="px-2.5 pb-2">
         <SeletorEmpresa />
       </div>
 
-      <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-2.5 py-2">
+      <nav ref={caixa} aria-label="Principal" className="relative flex-1 space-y-5 overflow-y-auto px-2.5 py-2">
+        <span ref={indicador} className="nav-marca indicador-deslizante pointer-events-none absolute top-0 left-0 opacity-0" aria-hidden />
         <div className="space-y-0.5">
           <ItemNav href={link("/")} rotulo="Visão geral" Icone={Home} ativo={caminho === "/"} />
           <ItemNav href={link("/transacoes")} rotulo="Lançamentos" Icone={List} ativo={caminho.startsWith("/transacoes") && !fila} />
@@ -341,7 +352,7 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
   );
 
   return (
-    <div className="nao-imprimir border-borda vidro-barra linha-brilho sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 lg:flex">
+    <div className="nao-imprimir border-borda fundo-barra sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 lg:flex">
       <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
         <span className="text-texto-3 truncate">{dados.empresa.nome}</span>
         <span className="text-texto-3" aria-hidden>
@@ -363,7 +374,7 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
         <kbd className="ml-auto hidden xl:inline">{mac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <button type="button" onClick={abrirAssistente} className="btn btn-secundario btn-sm gap-1.5" data-dica="Perguntar sobre seus gastos">
-        <Sparkles className="text-marca size-3.5" aria-hidden /> Pergunte
+        <Sparkles className="size-3.5" aria-hidden /> Pergunte
       </button>
       <button type="button" onClick={abrirCompartilhar} className="btn btn-secundario btn-sm gap-2" aria-label="Compartilhar e gerenciar acesso">
         <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />

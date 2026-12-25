@@ -24,12 +24,9 @@ export function useIndicadorDeslizante<C extends HTMLElement = HTMLElement>(chav
       const ra = alvo.getBoundingClientRect();
       ind.style.transition = animar ? "" : "none";
       ind.style.opacity = "1";
-      ind.style.transform = `translateX(${ra.left - rc.left + c.scrollLeft}px)`;
+      ind.style.transform = `translate(${ra.left - rc.left + c.scrollLeft}px, ${cobrir ? ra.top - rc.top + c.scrollTop : 0}px)`;
       ind.style.width = `${ra.width}px`;
-      if (cobrir) {
-        ind.style.top = `${ra.top - rc.top}px`;
-        ind.style.height = `${ra.height}px`;
-      }
+      if (cobrir) ind.style.height = `${ra.height}px`;
     };
     posicionar(ind.dataset.pronto === "1");
     ind.dataset.pronto = "1";

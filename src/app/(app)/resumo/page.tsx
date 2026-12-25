@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lightbulb } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, transacoesDoPeriodo } from "@/lib/dados";
 import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/financas/recorte";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
@@ -161,7 +160,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       )}
 
       {/* KPIs */}
-      <section aria-label="Números do período" className="grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-5">
+      <section aria-label="Números do período" className="faixa grid grid-cols-2 lg:grid-cols-5">
         {(
           [
             ["Entradas", r.entradas, ra.entradas, true],
@@ -170,15 +169,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
             ["Saldo", r.saldo, ra.saldo, true],
           ] as const
         ).map(([rotulo, v, a, bom]) => (
-          <div key={rotulo} className="card min-w-0 p-3.5 md:p-4">
+          <div key={rotulo} className="painel min-w-0">
             <p className="text-texto-3 text-[12px]">{rotulo}</p>
-            <p className="valor mt-1 text-[18px] font-semibold tracking-tight md:text-[20px]">{formatarBRL(v)}</p>
+            <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{formatarBRL(v)}</p>
             <Variacao atual={v} anterior={a} rotulo={rotuloAnt} bomSubir={bom} />
           </div>
         ))}
-        <div className="card col-span-2 p-3.5 md:p-4 lg:col-span-1">
+        <div className="painel col-span-2 lg:col-span-1">
           <p className="text-texto-3 text-[12px]">Taxa de economia</p>
-          <p className="valor mt-1 text-[20px] font-semibold tracking-tight">{taxa === null ? "—" : pct(taxa)}</p>
+          <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{taxa === null ? "—" : pct(taxa)}</p>
           <p className="text-texto-3 mt-1 text-[12px]">
             {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `${pct(taxaAnt)} em ${rotuloAnt}`}
           </p>
@@ -186,13 +185,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       </section>
 
       {insights.length > 0 && (
-        <section aria-labelledby="titulo-insights" className="card p-5">
-          <h2 id="titulo-insights" className="titulo-secao mb-3 flex items-center gap-2">
-            <Lightbulb className="text-marca size-4" aria-hidden /> O que chamou atenção
+        <section aria-labelledby="titulo-insights" className="painel">
+          <h2 id="titulo-insights" className="titulo-secao mb-3">
+            O que chamou atenção
           </h2>
-          <ul className="grid gap-3 md:grid-cols-3">
+          <ul className="grid gap-x-8 gap-y-3 md:grid-cols-3">
             {insights.map((t) => (
-              <li key={t} className="bg-superficie-2 rounded-xl p-4 text-[14px] leading-relaxed">
+              <li key={t} className="text-[15px] leading-relaxed text-pretty">
                 {t}
               </li>
             ))}
@@ -200,7 +199,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         </section>
       )}
 
-      <section className="card p-5">
+      <section className="painel">
         <GraficoMensal meses={mensal} />
       </section>
 
@@ -213,7 +212,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
       {detetive && <CartaoAssinaturas d={detetive} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section aria-labelledby="titulo-cats" className="card min-w-0 p-5 lg:col-span-7">
+        <section aria-labelledby="titulo-cats" className="painel min-w-0 lg:col-span-7">
           <h2 id="titulo-cats" className="titulo-secao">
             Em que categorias gastei?
           </h2>
@@ -263,11 +262,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         </section>
 
         <div className="min-w-0 space-y-6 lg:col-span-5">
-          <section className="card p-5">
+          <section className="painel">
             <Calendario dias={dias} hoje={hoje} />
           </section>
 
-          <section aria-labelledby="titulo-pessoas-r" className="card p-5">
+          <section aria-labelledby="titulo-pessoas-r" className="painel">
             <h2 id="titulo-pessoas-r" className="titulo-secao mb-3">
               Quanto foi para cada pessoa?
             </h2>

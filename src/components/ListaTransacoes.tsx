@@ -284,11 +284,11 @@ function Linha({
   }
 
   return (
-    <li className={`relative overflow-hidden rounded-lg ${saindo ? "linha-saindo" : ""}`}>
+    <li className={`border-borda relative overflow-hidden border-t ${saindo ? "linha-saindo" : ""}`}>
       {deslizar && dx !== 0 && (
         <div
           aria-hidden
-          className={`absolute inset-0 flex items-center rounded-lg px-5 text-sm font-medium ${dx > 0 ? "text-marca justify-start" : "text-perigo justify-end"}`}
+          className={`absolute inset-0 flex items-center px-5 text-sm font-medium ${dx > 0 ? "text-marca justify-start" : "text-perigo justify-end"}`}
           style={{
             background: dx > 0 ? "var(--marca-suave)" : "var(--perigo-suave)",
             opacity: Math.min(1, Math.abs(dx) / 40),
@@ -320,7 +320,7 @@ function Linha({
               }
             : undefined
         }
-        className={`linha bg-fundo hover:bg-superficie-2 toque relative flex items-center gap-3 rounded-lg px-2 transition-[background-color] duration-150 md:px-3 ${
+        className={`linha bg-fundo hover:bg-superficie-2 toque relative flex items-center gap-3 px-1 transition-[background-color] duration-150 md:px-2 ${
           destacado === t.id ? "recem-criado" : ""
         } ${selecao?.marcada ? "bg-marca-suave hover:bg-marca-suave" : ""}`}
       >
@@ -386,7 +386,7 @@ function Linha({
         </button>
         {podeEditar && t.data === null && <BotaoBaixa t={t} />}
         {podeEditar && (
-          <div className="linha-acoes hidden shrink-0 items-center md:flex">
+          <div className={`linha-acoes hidden shrink-0 items-center md:flex ${t.data === null ? "" : "linha-acoes-sobre"}`}>
             <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Editar" data-dica="Editar" onClick={() => abrirEdicao(t)}>
               <Pencil className="size-4" />
             </button>
@@ -426,16 +426,16 @@ export function ListaTransacoes({
   deslizar?: boolean;
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-7">
       {agruparPorDia(transacoes).map((g) => {
         const liquido = g.itens.reduce((s, t) => s + efeitoNoSaldo(t, modo), 0);
         return (
           <section key={g.dia ?? "sem-data"} aria-label={rotuloDiaLongo(g.dia, hoje)}>
-            <header className="flex items-baseline justify-between px-2 pb-1 md:px-3">
-              <h3 className="text-texto-2 text-[13px] font-semibold">{rotuloDiaLongo(g.dia, hoje)}</h3>
-              {g.dia ? <ValorLiquido centavos={liquido} className="text-[12px]" /> : <span className="text-texto-3 text-[12px]">fora dos totais</span>}
+            <header className="flex items-baseline justify-between px-1 pb-2 md:px-2">
+              <h3 className="text-[15px] font-semibold tracking-tight">{rotuloDiaLongo(g.dia, hoje)}</h3>
+              {g.dia ? <ValorLiquido centavos={liquido} className="text-[13px]" /> : <span className="text-texto-3 text-[12px]">fora dos totais</span>}
             </header>
-            <ul className="lista-entra">
+            <ul className="lista-entra border-texto border-t-[1.5px] [&>li:first-child]:border-t-0">
               {g.itens.map((t) => (
                 <Linha
                   key={t.id}

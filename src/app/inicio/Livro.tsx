@@ -1,11 +1,12 @@
 "use client";
 
+import { movimentoReduzido } from "@/lib/preferencias";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { interpretarTexto } from "@/lib/financas/texto-livre";
 import { LINHAS_INICIAIS, type Linha } from "./dados";
-import { Numero } from "./Numero";
+import { Numero } from "@/components/ui/Numero";
 
 const LIMITE = 100_000_000; // R$ 1 milhão: só para o exemplo caber na tela
 const VISIVEIS = 5;
@@ -74,7 +75,7 @@ export function LivroVivo() {
     const el = papel.current;
     if (!el || topo.current === linhas[0].id) return;
     topo.current = linhas[0].id;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (movimentoReduzido()) return;
     const y = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
     el.getAnimations().forEach((a) => a.cancel());
     const altura = el.firstElementChild?.getBoundingClientRect().height ?? 0;
@@ -84,7 +85,7 @@ export function LivroVivo() {
   // Uma demonstração só, na chegada. Para assim que a pessoa encosta no campo.
   useEffect(() => {
     // Ao voltar para a página, o navegador traz o que já estava nela: não lança o exemplo de novo.
-    if (mostrou.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (mostrou.current || movimentoReduzido()) return;
     let t: ReturnType<typeof setTimeout>;
     let n = 0;
     const passo = () => {

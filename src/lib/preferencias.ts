@@ -2,6 +2,8 @@
 
 // Preferências de aparência guardadas no navegador (aplicadas antes da pintura pelo layout).
 export type Tema = "sistema" | "claro" | "escuro";
+/** "sistema" segue o aparelho (no Windows: Efeitos de animação); as outras duas são escolha da pessoa e valem mais. */
+export type Movimento = "sistema" | "completo" | "reduzido";
 export type Densidade = "confortavel" | "compacta";
 
 /** Avisa quem lê as preferências (useSyncExternalStore) que algo mudou. */
@@ -50,4 +52,20 @@ export function alternarPrivado(): boolean {
   localStorage.setItem("privado", novo ? "1" : "0");
   window.dispatchEvent(new Event("privado"));
   return novo;
+}
+
+export function lerMovimento(): Movimento {
+  return (localStorage.getItem("movimento") as Movimento) || "sistema";
+}
+
+export function aplicarMovimento(m: Movimento) {
+  localStorage.setItem("movimento", m);
+  const reduzido = m === "reduzido" || (m === "sistema" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  document.documentElement.dataset.movimento = reduzido ? "reduzido" : "completo";
+  avisar();
+}
+
+/** Vale para o CSS e para o JavaScript: o atributo é posto antes da primeira pintura (ver layout.tsx). */
+export function movimentoReduzido(): boolean {
+  return document.documentElement.dataset.movimento === "reduzido";
 }

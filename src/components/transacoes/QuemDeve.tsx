@@ -48,7 +48,7 @@ export function QuemDeve({ itens }: { itens: TransacaoVista[] }) {
   return (
     <div className="mb-4 grid gap-3 md:grid-cols-2">
       {receber.length > 0 && (
-        <section className="card p-4" aria-labelledby="t-quem-deve">
+        <section className="painel" aria-labelledby="t-quem-deve">
           <div className="flex items-baseline justify-between gap-2">
             <h2 id="t-quem-deve" className="titulo-secao">
               Quem te deve
@@ -64,7 +64,7 @@ export function QuemDeve({ itens }: { itens: TransacaoVista[] }) {
         </section>
       )}
       {pagar.length > 0 && (
-        <section className="card p-4" aria-labelledby="t-voce-deve">
+        <section className="painel" aria-labelledby="t-voce-deve">
           <div className="flex items-baseline justify-between gap-2">
             <h2 id="t-voce-deve" className="titulo-secao">
               Você deve

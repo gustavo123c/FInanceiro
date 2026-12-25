@@ -38,7 +38,7 @@ export function ResultadoPorGrupo({
   const largura = (v: number) => ({ width: v > 0 ? `${Math.max(1.5, (v / maior) * 100)}%` : 0 });
 
   return (
-    <section aria-labelledby={`titulo-por-${por}`} className={`card min-w-0 p-5 ${className}`}>
+    <section aria-labelledby={`titulo-por-${por}`} className={`painel min-w-0 ${className}`}>
       <h2 id={`titulo-por-${por}`} className="titulo-secao">
         {t.titulo}
       </h2>

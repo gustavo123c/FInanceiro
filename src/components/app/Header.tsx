@@ -28,6 +28,7 @@ import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
 import { PAGINAS, estaAtivo, useMes } from "./navegacao";
 import { useDestino } from "./NavegacaoFluida";
+import { ItemAnimacoes } from "./ItemAnimacoes";
 import { useApp } from "./contexto";
 import { SimboloSaldo } from "@/components/ui/Marca";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
@@ -158,6 +159,7 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
             <kbd>⇧H</kbd>
           </button>
+          <ItemAnimacoes />
           <button
             type="button"
             role="menuitem"
@@ -220,7 +222,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   );
 
   return (
-    <header className="nao-imprimir border-borda vidro-barra linha-brilho sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] lg:hidden">
+    <header className="nao-imprimir border-borda fundo-barra sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] lg:hidden">
       <div className="container-app flex h-16 items-center gap-1 max-[399px]:gap-0 md:gap-4">
         <Link href={link("/")} className="alvo-44 flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
           <span className="logo-marca size-8 rounded-lg">
@@ -242,7 +244,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
           <kbd className="ml-3">{mac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
         <button type="button" onClick={abrirAssistente} className="btn btn-fantasma btn-icone alvo-44 size-9 md:hidden" aria-label="Pergunte sobre seus gastos">
-          <Sparkles className="text-marca size-5" />
+          <Sparkles className="size-5" />
         </button>
         <button type="button" onClick={onBuscar} className="btn btn-fantasma btn-icone alvo-44 size-9 md:hidden" aria-label="Buscar">
           <Search className="size-5" />
@@ -271,11 +273,11 @@ export function BarraInferior() {
   return (
     <nav
       aria-label="Principal"
-      className="nao-imprimir border-borda vidro-barra fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="nao-imprimir border-borda fundo-barra fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div ref={caixa} className="relative flex items-center px-1">
         {/* Uma pílula só, que desliza até a aba tocada */}
-        <span ref={pilula} className="indicador-deslizante bg-marca-suave pointer-events-none absolute left-0 rounded-full opacity-0" aria-hidden />
+        <span ref={pilula} className="indicador-deslizante bg-marca-suave pointer-events-none absolute top-0 left-0 rounded-full opacity-0" aria-hidden />
         <Aba p={a} caminho={caminho} href={link(a.href)} />
         <Aba p={b} caminho={caminho} href={link(b.href)} />
         {podeEditar ? (
@@ -284,7 +286,7 @@ export function BarraInferior() {
               type="button"
               onClick={() => abrirAdicionar()}
               aria-label="Adicionar lançamento"
-              className="fab-marca grid size-12 place-items-center rounded-2xl active:scale-95"
+              className="fab-marca grid size-12 place-items-center rounded-[14px]"
             >
               <Plus className="size-6" strokeWidth={2.5} />
             </button>

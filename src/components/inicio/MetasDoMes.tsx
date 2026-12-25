@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Target, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, CheckCircle2, TrendingDown, TrendingUp } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Previsao } from "@/lib/financas/analise";
 import type { Projecao } from "@/lib/financas/projecao";
@@ -84,9 +84,9 @@ export function MetasDoMes({
   if (!projecao && !metas.length) return null;
   const negativo = projecao ? projecao.saldoFinal < 0 : false;
   return (
-    <section className="card p-5" aria-labelledby="titulo-plano">
-      <h2 id="titulo-plano" className="titulo-secao flex items-center gap-2">
-        <Target className="text-marca size-4" aria-hidden /> {projecao ? `Como ${nomeDoMes} deve terminar` : "Limites e metas"}
+    <section className="painel" aria-labelledby="titulo-plano">
+      <h2 id="titulo-plano" className="titulo-secao">
+        {projecao ? `Como ${nomeDoMes} deve terminar` : "Limites e metas"}
       </h2>
 
       {projecao && (

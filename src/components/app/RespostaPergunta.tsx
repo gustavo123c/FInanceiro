@@ -29,7 +29,7 @@ export function RespostaPergunta({ resposta: r, onSair }: { resposta: RespostaAs
   const maior = Math.max(1, ...(r.barras ?? []).map((b) => b.valor));
 
   return (
-    <div className="pergunta-resposta space-y-3 rounded-2xl rounded-tl-md px-4 py-3.5 text-[14px] leading-relaxed">
+    <div className="space-y-4 text-[14px] leading-relaxed">
       <p className="text-[15px] whitespace-pre-line">
         <ComValores texto={r.texto} />
       </p>

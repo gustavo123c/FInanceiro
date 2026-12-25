@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, ChevronRight, Inbox, Landmark, Wallet, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, saldosDasContas, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
 import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
@@ -10,7 +10,8 @@ import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { deslocarMes, diasNoMes, limitesDoMes, mesSelecionado, nomeMes, rotuloDiaLongo, rotuloMes } from "@/lib/financas/periodo";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import { SaldoVivo } from "@/components/inicio/SaldoVivo";
+import { BlocoDoMes, type FolhaDoBloco } from "@/components/inicio/BlocoDoMes";
+import "@/components/inicio/bloco.css";
 import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
@@ -26,39 +27,21 @@ import { AlertaSemData, BotaoAdicionar, EstadoVazio, ProximosPagamentos, type Pa
 
 export const metadata: Metadata = { title: "Visão geral" };
 
-/** Indicador do topo: rótulo pequeno, número grande em mono e uma linha de contexto. */
-function Indicador({
-  rotulo,
-  valor,
-  contexto,
-  href,
-  tom,
-  icone: Icone,
-  cor,
-  className = "",
-}: {
-  rotulo: string;
-  valor: string;
-  contexto: string;
-  href: string;
-  tom?: "alerta" | "perigo";
-  icone: LucideIcon;
-  cor: string;
-  className?: string;
-}) {
+/** Uma linha do resumo: o que é, o detalhe embaixo e o valor grande à direita. */
+function LinhaResumo({ rotulo, valor, contexto, href, tom }: { rotulo: string; valor: string; contexto: string; href: string; tom?: "alerta" | "perigo" }) {
   return (
-    <Link href={href} className={`card group toque relative block overflow-hidden p-4 ${className}`} style={{ "--cor": cor } as React.CSSProperties}>
-      <span className="indicador-brilho" aria-hidden />
-      <p className="text-texto-2 flex items-center gap-2 text-[12.5px] font-medium">
-        <span className="indicador-icone grid size-7 shrink-0 place-items-center rounded-lg">
-          <Icone className="size-[15px]" aria-hidden />
+    <li>
+      <Link href={href} className="linha-resumo group toque">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium">{rotulo}</span>
+          <span className={`block truncate text-[13px] ${tom === "perigo" ? "text-perigo" : tom === "alerta" ? "text-alerta" : "text-texto-3"}`}>
+            {contexto}
+          </span>
         </span>
-        <span className="flex-1 truncate">{rotulo}</span>
-        <ChevronRight className="text-texto-3 size-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-      </p>
-      <p className="valor mt-1.5 text-[22px] leading-tight font-semibold">{valor}</p>
-      <p className={`mt-1 text-[12px] ${tom === "perigo" ? "text-perigo" : tom === "alerta" ? "text-alerta" : "text-texto-3"}`}>{contexto}</p>
-    </Link>
+        <span className="valor text-[21px] font-medium">{valor}</span>
+        <ChevronRight className="text-texto-3 size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
+      </Link>
+    </li>
   );
 }
 
@@ -138,16 +121,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   const previsao = mes === hoje.slice(0, 7) ? previsaoDoMes(ritmo, mes, r.saldo) : null;
   // Saldo do mês acumulado dia a dia até hoje (para a projeção e o "pode gastar por dia").
   const diaHoje = mes === hoje.slice(0, 7) ? Number(hoje.slice(8)) : 0;
-  const saldoAteDia = Array.from(
-    { length: diaHoje },
-    (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
-  );
-  // Linha do cartão do saldo: até hoje no mês atual, o mês inteiro nos meses passados.
+  // Até hoje no mês atual, o mês inteiro nos meses passados.
   const diasDaLinha = diaHoje > 0 ? diaHoje : mes < hoje.slice(0, 7) ? diasNoMes(mes) : 0;
-  const serieSaldo =
-    diaHoje > 0
-      ? saldoAteDia
-      : Array.from({ length: diasDaLinha }, (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo);
+  const ateDia = Array.from({ length: diasDaLinha }, (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo));
+  const saldoAteDia = diaHoje > 0 ? ateDia.map((d) => d.saldo) : [];
+  const folhas: FolhaDoBloco[] = (
+    [
+      ["saldo", "Saldo"],
+      ["entradas", "Entradas"],
+      ["saidas", "Gastos"],
+      ["investido", "Investido"],
+    ] as const
+  ).map(([chave, rotulo]) => ({ chave, rotulo, centavos: r[chave], serie: ateDia.map((d) => d[chave]) }));
   // Recorrências, metas, projeção e assinaturas são da empresa toda: com filtro, ficam de fora.
   const detetive = diaHoje > 0 && !filtrado ? detetiveDeAssinaturas(todas, recorrencias, hoje) : null;
   const projecao =
@@ -229,113 +214,56 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   // Só aparece depois que a pessoa informa o saldo de alguma conta: antes disso o número não quer dizer nada.
   const comSaldo = contas.filter((c) => c.saldoInicial.data && (c.tipo === "corrente" || c.tipo === "carteira"));
 
+  // As mesmas cores das folhas do bloco: saldo em cobalto, gastos em tinta.
   const segmentos = [
-    { rotulo: "Gastos", fracao: comp.gasto, cor: "var(--serie-gasto)" },
-    { rotulo: "Investido", fracao: comp.investido, cor: "var(--invest)" },
-    { rotulo: "Sobrou", fracao: comp.sobra, cor: "var(--entrada)" },
+    { rotulo: "Gastos", fracao: comp.gasto, cor: "var(--tinta)" },
+    { rotulo: "Investido", fracao: comp.investido, cor: "var(--texto-3)" },
+    { rotulo: "Sobrou", fracao: comp.sobra, cor: "var(--marca)" },
   ].filter((s) => s.fracao > 0);
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3 max-lg:order-1 lg:col-span-12">
-        <div>
+    <div className="grid grid-cols-1 items-start gap-x-12 gap-y-9 lg:grid-cols-12">
+      <div className="min-w-0 max-lg:contents lg:col-span-5">
+        <header className="max-lg:order-1">
           <h1 className="titulo-pagina">Visão geral</h1>
-          <p className="text-texto-2 text-[13px]">
+          <p className="text-texto-2 mt-1.5 text-[14px]">
             {empresa.nome} · {rotuloMes(mes)}
             {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
           </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <BotaoPerguntar className="btn btn-secundario btn-sm" />
-          {aguardando > 0 && (
-            <Link href={filaHref("revisao")} className="btn btn-secundario btn-sm">
-              <Inbox className="size-4" aria-hidden /> {aguardando} aguardando aprovação
-            </Link>
-          )}
-        </div>
-        <FiltroRecorte className="-mx-4 w-[calc(100%+2rem)] px-4 lg:mx-0 lg:w-full lg:px-0" />
-      </header>
+          <BotaoPerguntar className="btn btn-secundario btn-sm mt-4 lg:hidden" />
+          <FiltroRecorte className="-mx-4 mt-3 w-[calc(100%+2rem)] px-4 lg:mx-0 lg:w-full lg:px-0" />
+        </header>
 
-      {/* No celular o saldo já está no cartão principal; os outros indicadores viram um trilho que desliza de lado. */}
-      <section
-        aria-label="Indicadores"
-        className="trilho -mx-4 flex gap-3 overflow-x-auto px-4 max-lg:order-3 lg:col-span-12 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0"
-      >
-        <Indicador
-          rotulo={`Saldo de ${nomeMes(mes)}`}
-          valor={formatarBRL(r.saldo)}
-          contexto={comparacao ?? "Entradas menos gastos e investimentos"}
-          href={comMes("/resumo")}
-          icone={Wallet}
-          cor="var(--marca)"
-          className="max-lg:hidden"
-        />
-        <Indicador
-          rotulo="A pagar"
-          valor={formatarBRL(soma(aPagar))}
-          contexto={vencidos > 0 ? `${vencidos} vencido${vencidos === 1 ? "" : "s"}` : `${aPagar.length} em aberto`}
-          tom={vencidos > 0 ? "perigo" : undefined}
-          href={filaHref("abertos")}
-          icone={ArrowUpRight}
-          cor="var(--perigo)"
-          className="max-lg:min-w-[160px] max-lg:flex-1"
-        />
-        <Indicador
-          rotulo="A receber"
-          valor={formatarBRL(soma(aReceber))}
-          contexto={`${aReceber.length} em aberto`}
-          href={filaHref("abertos")}
-          icone={ArrowDownLeft}
-          cor="var(--entrada)"
-          className="max-lg:min-w-[160px] max-lg:flex-1"
-        />
-        <Indicador
-          rotulo="Aguardando aprovação"
-          valor={String(aguardando)}
-          contexto={aguardando ? "Pendentes ou em revisão" : "Nada parado na fila"}
-          tom={aguardando ? "alerta" : undefined}
-          href={filaHref("revisao")}
-          icone={Inbox}
-          cor="var(--alerta)"
-          className="max-lg:min-w-[160px] max-lg:flex-1"
-        />
-      </section>
-
-      <div className="min-w-0 space-y-4 max-lg:contents max-lg:space-y-0 lg:col-span-5">
-        {/* Saldo */}
-        <section className="card cartao-saldo p-5 max-lg:order-2 md:p-6" data-tom={r.saldo < 0 ? "negativo" : "positivo"} aria-labelledby="titulo-saldo">
-          <SaldoVivo centavos={r.saldo} serie={serieSaldo} dias={diasNoMes(mes)} nomeMes={nomeMes(mes).toLowerCase()}>
-            {comparacao && (
-              <p className={`mt-1 flex items-center gap-1 text-[13px] ${subiu ? "text-entrada" : "text-texto-2"}`}>
-                {subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
-                <span className="valor">{comparacao}</span>
-              </p>
+        <section aria-label="Em aberto" className="max-lg:order-3 lg:mt-7">
+          <ul className="resumo-linhas">
+            <LinhaResumo
+              rotulo="A pagar"
+              valor={formatarBRL(soma(aPagar))}
+              contexto={vencidos > 0 ? `${vencidos} vencido${vencidos === 1 ? "" : "s"}` : `${aPagar.length} em aberto`}
+              tom={vencidos > 0 ? "perigo" : undefined}
+              href={filaHref("abertos")}
+            />
+            <LinhaResumo rotulo="A receber" valor={formatarBRL(soma(aReceber))} contexto={`${aReceber.length} em aberto`} href={filaHref("abertos")} />
+            {aguardando > 0 && (
+              <LinhaResumo
+                rotulo="Aguardando aprovação"
+                valor={String(aguardando)}
+                contexto="Pendentes ou em revisão"
+                tom="alerta"
+                href={filaHref("revisao")}
+              />
             )}
-          </SaldoVivo>
-
-          {/* A letra encolhe para os três caberem inteiros; se ainda assim não couber, quebra a linha (nunca corta o valor). */}
-          <div className="saldo-caixa border-borda relative mt-5 border-t pt-4">
-            <dl
-              className="saldo-trio flex flex-wrap justify-between gap-x-3 gap-y-2"
-              style={{ "--letras": [r.entradas, r.saidas, r.investido].reduce((n, v) => n + formatarBRL(v).length, 0) } as React.CSSProperties}
-            >
-              {(
-                [
-                  ["Entradas", r.entradas],
-                  ["Gastos", r.saidas],
-                  ["Investido", r.investido],
-                ] as const
-              ).map(([rotulo, v]) => (
-                <div key={rotulo} className="min-w-0">
-                  <dt className="text-texto-3 text-[12px]">{rotulo}</dt>
-                  <dd className="valor mt-0.5 font-semibold">{formatarBRL(v)}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
+            {comSaldo.length > 0 && (
+              <LinhaResumo
+                rotulo="Saldo nas contas"
+                valor={formatarBRL(comSaldo.reduce((t, c) => t + c.saldo, 0))}
+                contexto={comSaldo.map((c) => c.nome).join(", ")}
+                href="/contas"
+              />
+            )}
+          </ul>
           {segmentos.length > 0 && (
-            <div className="mt-5">
+            <div className="mt-6">
               <p className="text-texto-3 mb-2 text-[12px]">
                 {r.entradas > 0 ? "Para onde foi o que entrou" : "Sem entradas neste mês"}
                 {comp.excedente > 0 && (
@@ -365,19 +293,20 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             </div>
           )}
         </section>
+      </div>
 
-        {comSaldo.length > 0 && (
-          <Link href="/contas" className="card group toque flex items-center gap-3 p-4 max-lg:order-2">
-            <Landmark className="text-texto-2 size-5 shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-medium">Saldo nas contas</span>
-              <span className="text-texto-3 block truncate text-[12px]">{comSaldo.map((c) => c.nome).join(", ")}</span>
+      <div className="min-w-0 max-lg:order-2 lg:col-span-7">
+        <BlocoDoMes key={mes} mes={mes} nomeMes={nomeMes(mes).toLowerCase()} dias={diasNoMes(mes)} folhas={folhas}>
+          {comparacao && (
+            <span className="valor inline-flex items-center gap-1.5">
+              {subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
+              {comparacao}
             </span>
-            <span className="valor shrink-0 text-[16px] font-semibold">{formatarBRL(comSaldo.reduce((s, c) => s + c.saldo, 0))}</span>
-            <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
-          </Link>
-        )}
+          )}
+        </BlocoDoMes>
+      </div>
 
+      <div className="min-w-0 space-y-9 max-lg:contents lg:col-span-5">
         {risco && (
           <div role="alert" className="card flex gap-3 p-4 text-[13px] max-lg:order-4">
             <AlertTriangle className="text-alerta size-5 shrink-0" aria-hidden />
@@ -420,7 +349,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         )}
 
         {detetive && (detetive.aumentos.length > 0 || detetive.parecidas.length > 0) && (
-          <section className="card p-4 max-lg:order-4" aria-label="Avisos sobre assinaturas">
+          <section className="painel max-lg:order-4" aria-label="Avisos sobre assinaturas">
             <AvisosDetetive d={detetive} limite={2} />
             <Link href="/resumo#titulo-assinaturas" className="text-marca mt-1 flex min-h-11 items-center text-[13px] font-medium hover:underline md:min-h-9">
               Ver assinaturas e contas fixas
@@ -430,7 +359,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
         {/* Ritmo */}
         {ritmo.diaReferencia > 0 && (
-          <section className="card p-5 max-lg:order-6">
+          <section className="painel max-lg:order-6">
             <GraficoRitmo
               atual={ritmo.atual}
               media={ritmo.media}
@@ -444,7 +373,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
         {/* Categorias */}
         {top.length > 0 && (
-          <section className="card p-5 max-lg:order-6" aria-labelledby="titulo-cat">
+          <section className="painel max-lg:order-6" aria-labelledby="titulo-cat">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="titulo-cat" className="titulo-secao">
                 Onde a empresa mais gastou?
@@ -506,7 +435,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
         {/* Pessoas */}
         {pessoas.length > 0 && (
-          <section className="card p-5 max-lg:order-6" aria-labelledby="titulo-pessoas">
+          <section className="painel max-lg:order-6" aria-labelledby="titulo-pessoas">
             <h2 id="titulo-pessoas" className="titulo-secao mb-3">
               Fornecedores e clientes
             </h2>
@@ -539,7 +468,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
       {/* Últimos lançamentos */}
       <section className="min-w-0 max-lg:order-5 lg:col-span-7" aria-labelledby="titulo-ultimos">
-        <div className="mb-3 flex items-center justify-between gap-3 px-2 md:px-3">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="titulo-ultimos" className="titulo-secao">
             Últimos lançamentos
           </h2>
@@ -548,7 +477,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         {doMes.length ? (
           <ListaTransacoes transacoes={doMes.slice(0, 10)} hoje={hoje} modo={modo} />
         ) : (
-          <p className="text-texto-2 px-3 text-[14px]">
+          <p className="text-texto-2 text-[14px]">
             Nenhum lançamento com data em {nomeMes(mes)}
             {filtrado ? " com esse filtro" : ""}.
           </p>

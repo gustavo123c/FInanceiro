@@ -27,10 +27,12 @@ export const viewport: Viewport = {
   ],
 };
 
-// Aplica tema, densidade e modo privacidade antes da primeira pintura (sem "piscar").
+// Aplica tema, animações, densidade e modo privacidade antes da primeira pintura (sem "piscar").
 const PREFERENCIAS = `(function(){try{var d=document.documentElement,t=localStorage.getItem('tema')||'sistema';
 var e=t==='sistema'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(t==='claro'?'light':'dark');
-d.dataset.theme=e;d.dataset.densidade=localStorage.getItem('densidade')||'confortavel';
+d.dataset.theme=e;var m=localStorage.getItem('movimento')||'sistema';
+d.dataset.movimento=m==='reduzido'||(m==='sistema'&&matchMedia('(prefers-reduced-motion: reduce)').matches)?'reduzido':'completo';
+d.dataset.densidade=localStorage.getItem('densidade')||'confortavel';
 if(localStorage.getItem('privado')==='1')d.dataset.privado='1';}catch(_){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

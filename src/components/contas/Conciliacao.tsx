@@ -42,9 +42,9 @@ interface Edicao {
 
 function Quadro({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe: string; tom?: "ok" | "alerta" }) {
   return (
-    <div className="card p-4">
+    <div className="painel min-w-0">
       <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-      <p className={`valor mt-1 text-[22px] leading-tight font-semibold ${tom === "ok" ? "text-entrada" : tom === "alerta" ? "text-alerta" : ""}`}>{valor}</p>
+      <p className={`valor mt-1 text-[24px] leading-tight font-medium ${tom === "ok" ? "text-entrada" : tom === "alerta" ? "text-alerta" : ""}`}>{valor}</p>
       <p className="text-texto-3 mt-1 text-[12px]">{detalhe}</p>
     </div>
   );

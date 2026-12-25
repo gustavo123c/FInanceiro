@@ -20,9 +20,9 @@ function Item({ t, remover }: { t: ToastAtivo; remover: (id: number) => void }) 
   return (
     <div
       role={t.tipo === "erro" ? "alert" : "status"}
-      className="anim-baixo toast-vidro pointer-events-auto flex w-full items-center gap-3 rounded-xl py-2.5 pr-2 pl-4 text-sm shadow-lg md:w-auto md:min-w-80"
+      className="anim-baixo aviso-toast pointer-events-auto flex w-full items-center gap-3 rounded-xl py-2.5 pr-2 pl-4 text-sm shadow-lg md:w-auto md:min-w-80"
     >
-      <Icone className={`size-4 shrink-0 ${t.tipo === "erro" ? "text-perigo" : "opacity-70"}`} aria-hidden />
+      <Icone className={`size-4 shrink-0 ${t.tipo === "erro" ? "" : "opacity-70"}`} aria-hidden />
       <span className="min-w-0 flex-1">{t.mensagem}</span>
       {t.acao && (
         <button
@@ -36,8 +36,7 @@ function Item({ t, remover }: { t: ToastAtivo; remover: (id: number) => void }) 
               onFechar();
             }
           }}
-          className="text-marca hover:bg-marca-suave h-8 shrink-0 rounded-md px-3 font-semibold disabled:opacity-50"
-          style={{ color: "color-mix(in srgb, var(--marca) 70%, var(--fundo))" }}
+          className="h-8 shrink-0 rounded-md px-3 font-semibold underline underline-offset-4 disabled:opacity-50"
         >
           {t.acao.rotulo}
         </button>

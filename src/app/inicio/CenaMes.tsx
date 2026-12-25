@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { DIA_NEGATIVO, HOJE, MES } from "./dados";
-import { Numero } from "./Numero";
+import { Numero } from "@/components/ui/Numero";
 
 const ULTIMO = MES.length;
 const TETO = Math.max(...MES.map((d) => d.saldo)) * 1.08;

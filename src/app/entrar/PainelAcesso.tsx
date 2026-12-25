@@ -1,5 +1,6 @@
 "use client";
 
+import { movimentoReduzido } from "@/lib/preferencias";
 import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Marca } from "@/components/Marca";
@@ -38,7 +39,7 @@ export function PainelAcesso({ google, avisos }: { google: boolean; avisos: Reac
   };
 
   const tremer = useCallback(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (movimentoReduzido()) return;
     painel.current?.animate({ transform: ["none", "translateX(-7px)", "translateX(5px)", "translateX(-3px)", "none"] }, { duration: 320, easing: "ease-out" });
   }, []);
 

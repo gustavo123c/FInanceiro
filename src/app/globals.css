@@ -39,7 +39,6 @@
   --invest: #b18cff;
   --invest-suave: rgba(177, 140, 255, 0.14);
   --sombra-flutuante: 0 16px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--borda-forte);
-  --sombra-card: 0 1px 0 rgba(255, 255, 255, 0.045) inset, 0 10px 30px -22px rgba(0, 0, 0, 0.9);
   --grade: rgba(255, 255, 255, 0.05);
   --serie-gasto: #8b8b95;
 }
@@ -74,7 +73,6 @@
   --invest: #7047d6;
   --invest-suave: rgba(112, 71, 214, 0.09);
   --sombra-flutuante: 0 16px 48px rgba(20, 20, 15, 0.12), 0 0 0 1px var(--borda-forte);
-  --sombra-card: 0 1px 2px rgba(20, 20, 15, 0.04);
   --grade: rgba(20, 20, 15, 0.06);
   --serie-gasto: #6b6b73;
 }
@@ -109,13 +107,15 @@
   --color-serie-gasto: var(--serie-gasto);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --radius-card: 16px;
-  --radius-modal: 20px;
+  --radius-card: 14px;
+  --radius-modal: 18px;
   --ease-suave: cubic-bezier(0.2, 0, 0, 1);
-  --ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-saida: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 html {
+  --sai: cubic-bezier(0.23, 1, 0.32, 1);
+  --move: cubic-bezier(0.77, 0, 0.175, 1);
   background: var(--fundo);
   color: var(--texto);
   -webkit-tap-highlight-color: transparent;
@@ -147,11 +147,39 @@ body {
   .valor {
     font-family: var(--font-mono), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
     white-space: nowrap;
   }
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Número que rola: só os algarismos que mudaram andam (ver Numero.tsx) */
+  .numero {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+  }
+  .numero-visor {
+    user-select: none;
+    display: inline-flex;
+    line-height: 1.15;
+  }
+  .numero-casa {
+    display: inline-block;
+    height: 1.15em;
+    /* Corta só em cima e embaixo: o espaço entre letras é negativo e o algarismo passa da própria casa. */
+    overflow-x: visible;
+    overflow-y: clip;
+  }
+  .numero-fita {
+    display: block;
+    transition: transform var(--rolar, 620ms) var(--sai);
+  }
+  .numero-fita > span {
+    display: block;
+    height: 1.15em;
   }
 
   /* Modo privacidade (Shift+H): valores borrados */
@@ -170,27 +198,48 @@ body {
 
   /* ---------- Componentes base ---------- */
   .card {
-    background-color: color-mix(in srgb, var(--superficie) 88%, transparent);
-    background-image: radial-gradient(460px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--marca) 9%, transparent), transparent 60%);
+    background: var(--superficie);
     border: 1px solid var(--borda);
     border-radius: var(--radius-card);
-    box-shadow: var(--sombra-card);
-    transition:
-      border-color 250ms var(--ease-suave),
-      box-shadow 300ms var(--ease-suave),
-      transform 300ms var(--ease-saida);
   }
-  @media (hover: hover) {
-    .card:hover {
-      border-color: color-mix(in srgb, var(--marca) 26%, var(--borda-forte));
-    }
+  a.card,
+  button.card {
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
     a.card:hover,
     button.card:hover {
-      transform: translateY(-2px);
-      box-shadow:
-        var(--sombra-card),
-        0 16px 36px -20px color-mix(in srgb, var(--marca) 55%, transparent);
+      background: var(--superficie-2);
+      border-color: var(--borda-forte);
     }
+  }
+
+  /* Seção sem caixa: uma linha forte em cima, como no papel */
+  .painel {
+    padding-top: 16px;
+    border-top: 1.5px solid var(--texto);
+  }
+  /* Números lado a lado, cada um pendurado na própria linha */
+  .faixa {
+    gap: 22px clamp(16px, 2vw, 28px);
+  }
+  .faixa > .painel {
+    padding-top: 12px;
+  }
+  .resumo-linhas {
+    border-top: 1.5px solid var(--texto);
+  }
+  .resumo-linhas > li + li {
+    border-top: 1px solid var(--borda-forte);
+  }
+  .linha-resumo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding-block: 10px;
   }
 
   .btn {
@@ -199,68 +248,50 @@ body {
     justify-content: center;
     gap: 6px;
     height: 36px;
-    padding: 0 12px;
+    padding: 0 13px;
     border-radius: 10px;
     font-size: 13.5px;
-    font-weight: 500;
-    letter-spacing: -0.005em;
+    font-weight: 550;
+    letter-spacing: -0.01em;
     white-space: nowrap;
     transition:
-      background-color 150ms var(--ease-suave),
-      background-position 800ms var(--ease-saida),
-      border-color 150ms var(--ease-suave),
-      box-shadow 200ms var(--ease-suave),
-      color 150ms var(--ease-suave),
-      transform 150ms var(--ease-suave);
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms var(--sai),
+      color 140ms ease,
+      transform 140ms var(--sai);
     cursor: pointer;
   }
   .btn:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
   .btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }
-  /* Ação principal: degradê da marca com um reflexo que passa no hover */
-  .btn-primario,
-  .btn-marca {
-    color: var(--marca-texto);
+  /* Teclas: a ação principal e a secundária têm espessura e afundam ao apertar. */
+  .btn-primario {
+    background: var(--tinta);
+    color: var(--tinta-texto);
     font-weight: 600;
-    background-color: var(--marca);
-    background-image:
-      linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.32) 50%, transparent 62%),
-      linear-gradient(110deg, var(--marca), color-mix(in srgb, var(--marca) 55%, var(--invest)));
-    background-size:
-      260% 100%,
-      100% 100%;
-    background-position:
-      130% 0,
-      0 0;
-    background-repeat: no-repeat;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      0 6px 18px -8px color-mix(in srgb, var(--marca) 80%, transparent);
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--tinta-texto) 26%, var(--tinta));
   }
-  .btn-primario:hover:not(:disabled),
-  .btn-marca:hover:not(:disabled) {
-    background-position:
-      -30% 0,
-      0 0;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      0 10px 26px -8px color-mix(in srgb, var(--marca) 90%, transparent);
+  .btn-primario:hover:not(:disabled) {
+    background: var(--tinta-hover);
   }
   .btn-secundario {
-    background: color-mix(in srgb, var(--superficie) 75%, transparent);
+    background: var(--superficie);
     color: var(--texto);
     border: 1px solid var(--borda-forte);
-    box-shadow: var(--sombra-card);
-    backdrop-filter: blur(8px);
+    box-shadow: inset 0 -2px 0 var(--borda);
   }
   .btn-secundario:hover:not(:disabled) {
     background: var(--superficie-2);
-    border-color: color-mix(in srgb, var(--marca) 35%, var(--borda-forte));
+  }
+  .btn-primario:active:not(:disabled),
+  .btn-secundario:active:not(:disabled) {
+    transform: translateY(1.5px);
+    box-shadow: inset 0 0 0 transparent;
   }
   .btn-fantasma {
     color: var(--texto-2);
@@ -291,14 +322,13 @@ body {
     height: 36px;
     border-radius: 10px;
     border: 1px solid var(--borda-forte);
-    background: color-mix(in srgb, var(--superficie-2) 55%, var(--superficie));
+    background: var(--superficie);
     padding: 0 12px;
     font-size: 16px; /* evita zoom no iOS */
     color: var(--texto);
     transition:
-      border-color 150ms var(--ease-suave),
-      background-color 150ms var(--ease-suave),
-      box-shadow 200ms var(--ease-suave);
+      border-color 140ms ease,
+      box-shadow 140ms ease;
   }
   @media (min-width: 768px) {
     .campo {
@@ -316,10 +346,7 @@ body {
   .campo:focus-visible {
     outline: none;
     border-color: var(--marca);
-    background: var(--superficie);
-    box-shadow:
-      0 0 0 4px var(--marca-suave),
-      0 8px 22px -14px var(--marca);
+    box-shadow: inset 0 0 0 1px var(--marca);
   }
 
   .rotulo {
@@ -334,7 +361,7 @@ body {
     gap: 6px;
     height: 28px;
     padding: 0 10px;
-    border-radius: 999px;
+    border-radius: 8px;
     border: 1px solid var(--borda-forte);
     font-size: 12.5px;
     font-weight: 500;
@@ -348,10 +375,9 @@ body {
   }
   .chip[aria-pressed="true"],
   .chip[data-ativo="true"] {
-    background: linear-gradient(110deg, var(--marca), color-mix(in srgb, var(--marca) 55%, var(--invest)));
+    background: var(--tinta);
     border-color: transparent;
-    color: var(--marca-texto);
-    box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--marca) 80%, transparent);
+    color: var(--tinta-texto);
   }
 
   /* Selo (status, papel): retângulo baixo com ponto colorido; a cor nunca vem sozinha (sempre com texto) */
@@ -395,12 +421,11 @@ body {
     background: var(--texto-3);
   }
 
-  /* Rótulo pequeno de seção (estilo índice) */
+  /* Rótulo pequeno de seção */
   .sobrelinha {
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: -0.005em;
     color: var(--texto-3);
   }
 
@@ -412,40 +437,26 @@ body {
     position: relative;
     height: 34px;
     padding: 0 10px;
-    border-radius: 10px;
+    border-radius: 9px;
     font-size: 13.5px;
     font-weight: 500;
     color: var(--texto-2);
-    transition:
-      background-color 150ms var(--ease-suave),
-      color 150ms var(--ease-suave),
-      padding 200ms var(--ease-saida);
-  }
-  .nav-item > svg:first-child {
-    transition: color 150ms var(--ease-suave);
+    transition: color 140ms ease;
   }
   .nav-item:hover {
-    background: var(--superficie-2);
     color: var(--texto);
   }
   .nav-item[aria-current="page"] {
-    background: linear-gradient(90deg, var(--marca-suave), color-mix(in srgb, var(--marca) 3%, transparent));
     color: var(--texto);
     font-weight: 600;
   }
   .nav-item[aria-current="page"] > svg:first-child {
     color: var(--marca);
   }
-  .nav-item[aria-current="page"]::before {
-    content: "";
-    position: absolute;
-    left: -10px;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: linear-gradient(var(--marca), var(--invest));
-    box-shadow: 0 0 12px var(--marca);
+  /* A marca do item atual é uma só e corre até ele (ver Lateral.tsx) */
+  .nav-marca {
+    border-radius: 9px;
+    background: var(--superficie-3);
   }
 
   /* Skeleton */
@@ -508,20 +519,33 @@ body {
   .anim-baixo {
     animation: entrar-baixo 220ms var(--ease-suave);
   }
-  .anim-direita {
-    animation: entrar-direita 220ms var(--ease-suave);
-  }
-  .anim-aparecer {
-    animation: aparecer 180ms var(--ease-suave);
-  }
 
   /* ---------------------------------------------------------------- movimento
      Curvas: saída rápida e pouso suave (--ease-saida); entradas em cascata. */
   @keyframes subir {
     from {
       opacity: 0;
-      transform: translateY(14px);
-      filter: blur(4px);
+      transform: translateY(10px);
+    }
+  }
+  /* A linha desdobra como papel, presa pela borda de cima. */
+  @keyframes desdobrar {
+    from {
+      opacity: 0;
+      transform: perspective(900px) rotateX(-38deg);
+    }
+  }
+  /* A janela chega deitada e assenta de frente. */
+  @keyframes assentar {
+    from {
+      opacity: 0;
+      transform: perspective(1200px) translateY(36px) rotateX(14deg);
+    }
+  }
+  @keyframes levantar {
+    to {
+      opacity: 0;
+      transform: perspective(1200px) translateY(18px) rotateX(7deg);
     }
   }
   @keyframes descer-sair {
@@ -592,48 +616,36 @@ body {
     }
   }
 
-  /* Tela nova: cada bloco sobe em cascata (só os primeiros, para não atrasar o resto). */
-  #conteudo > * > * {
-    animation: subir 420ms var(--ease-saida) backwards;
+  /* Tela nova: cada bloco sobe em cascata curta (só os primeiros, para não atrasar o resto). */
+  #conteudo > * > *,
+  #conteudo > * > [class*="contents"] > * {
+    animation: subir 340ms var(--sai) backwards;
   }
   #conteudo > * > :nth-child(2) {
-    animation-delay: 50ms;
+    animation-delay: 40ms;
   }
   #conteudo > * > :nth-child(3) {
-    animation-delay: 100ms;
+    animation-delay: 80ms;
   }
-  #conteudo > * > :nth-child(4) {
-    animation-delay: 150ms;
-  }
-  #conteudo > * > :nth-child(5) {
-    animation-delay: 200ms;
-  }
-  #conteudo > * > :nth-child(n + 6) {
-    animation-delay: 240ms;
-  }
-  /* Colunas com display: contents (Início no celular): anima os blocos de dentro */
-  #conteudo > * > [class*="contents"] > * {
-    animation: subir 420ms var(--ease-saida) 80ms backwards;
+  #conteudo > * > :nth-child(n + 4) {
+    animation-delay: 110ms;
   }
 
-  /* Linhas da lista entram em cascata */
   .lista-entra > li {
-    animation: subir 360ms var(--ease-saida) backwards;
+    transform-origin: top;
+    animation: desdobrar 420ms var(--sai) backwards;
   }
   .lista-entra > li:nth-child(2) {
-    animation-delay: 30ms;
+    animation-delay: 35ms;
   }
   .lista-entra > li:nth-child(3) {
-    animation-delay: 60ms;
+    animation-delay: 65ms;
   }
   .lista-entra > li:nth-child(4) {
     animation-delay: 90ms;
   }
-  .lista-entra > li:nth-child(5) {
-    animation-delay: 120ms;
-  }
-  .lista-entra > li:nth-child(n + 6) {
-    animation-delay: 150ms;
+  .lista-entra > li:nth-child(n + 5) {
+    animation-delay: 110ms;
   }
 
   /* Gráficos e barras crescem ao aparecer */
@@ -654,54 +666,6 @@ body {
     animation: girar-entrar 700ms var(--ease-saida) 150ms backwards;
   }
 
-  /* Cartão do saldo: brilho suave na cor da marca, que "respira" devagar */
-  .cartao-saldo {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-  }
-  .cartao-saldo::before {
-    content: "";
-    position: absolute;
-    inset: -40% -20% auto auto;
-    z-index: -1;
-    width: 85%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--marca) 22%, transparent), transparent);
-    filter: blur(8px);
-    animation: respirar 7s ease-in-out infinite alternate;
-    pointer-events: none;
-  }
-  .cartao-saldo[data-tom="negativo"]::before {
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--perigo) 16%, transparent), transparent);
-  }
-  @keyframes respirar {
-    from {
-      opacity: 0.65;
-      transform: translate(0, 0) scale(1);
-    }
-    to {
-      opacity: 1;
-      transform: translate(-6%, 4%) scale(1.08);
-    }
-  }
-  .saldo-area {
-    animation: aparecer 900ms var(--ease-suave) 500ms backwards;
-  }
-  .saldo-ponto {
-    background: var(--marca);
-    box-shadow: 0 0 0 3px var(--superficie);
-  }
-  .saldo-ponto[data-pulsa="true"]::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: var(--marca);
-    animation: onda 1.8s var(--ease-saida) 1.2s infinite;
-  }
-
   /* Linha excluída deslizando: some e o espaço fecha */
   .linha-saindo {
     max-height: 96px;
@@ -718,8 +682,9 @@ body {
   /* Pílula/sublinhado que desliza até a aba ativa (ver Indicador.tsx) */
   .indicador-deslizante {
     transition:
-      transform 420ms var(--ease-saida),
-      width 420ms var(--ease-saida),
+      transform 280ms var(--sai),
+      width 280ms var(--sai),
+      height 280ms var(--sai),
       opacity 200ms linear;
     will-change: transform;
   }
@@ -747,7 +712,7 @@ body {
     }
   }
 
-  /* Meta batida: confete (Comemorar.tsx) e um brilho passando na barra */
+  /* Meta batida: confete (Comemorar.tsx) */
   .confete {
     position: fixed;
     z-index: 90;
@@ -776,20 +741,7 @@ body {
     }
   }
   .meta-batida {
-    background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%) !important;
-    background-size: 250% 100% !important;
     background-color: var(--entrada) !important;
-    animation:
-      crescer-x 700ms var(--ease-saida) 200ms backwards,
-      reluzir 2.6s ease-in-out 1s infinite;
-  }
-  @keyframes reluzir {
-    from {
-      background-position: 120% 0;
-    }
-    to {
-      background-position: -120% 0;
-    }
   }
 
   /* Barra inferior: a pílula da aba ativa "abre" */
@@ -802,9 +754,8 @@ body {
     position: fixed;
     inset: 0 0 auto 0;
     z-index: 70;
-    height: 3px;
+    height: 2px;
     background: var(--marca);
-    box-shadow: 0 0 10px var(--marca);
     transform: scaleX(0);
     transform-origin: left;
     opacity: 0;
@@ -840,37 +791,34 @@ body {
     animation: sumir 200ms var(--ease-suave) forwards;
   }
   @media (min-width: 768px) {
-    dialog.folha-centro[data-fechando],
+    dialog.folha-centro[data-fechando] {
+      animation: levantar 170ms var(--ease-suave) forwards;
+    }
     dialog.folha-topo[data-fechando] {
-      animation: zoom-sair 160ms var(--ease-suave) forwards;
+      animation: zoom-sair 140ms var(--ease-suave) forwards;
     }
     dialog.folha-lado[data-fechando] {
       animation: sair-direita 200ms var(--ease-suave) forwards;
     }
   }
 
-  /* "Reduzir movimento" ligado no aparelho: nada desliza, gira ou cresce; as coisas só esmaecem.
-     (Antes tudo era desligado e o site ficava parado demais.) */
-  @media (prefers-reduced-motion: reduce) {
+  /* Movimento reduzido: vem do aparelho ou da opção "Animações" (ver preferencias.ts).
+     Nada desliza, gira ou cresce; as coisas só esmaecem. */
+  :root[data-movimento="reduzido"] {
     #conteudo > * > *,
     #conteudo > * > [class*="contents"] > *,
     .lista-entra > li,
     .anim-baixo,
-    .anim-direita,
     .rosca-gira,
     .menu,
     dialog.folha[open] {
       animation-name: aparecer !important;
-      animation-duration: 200ms !important;
+      animation-duration: 180ms !important;
     }
     dialog.folha[data-fechando] {
       animation-name: sumir !important;
     }
-    .indicador-deslizante,
-    .meta-batida,
     .mes-rotulo,
-    .cartao-saldo::before,
-    .saldo-ponto::after,
     .barra-cresce,
     .barra-sobe,
     .linha-desenha,
@@ -878,8 +826,18 @@ body {
     .esqueleto {
       animation: none !important;
     }
+    .btn,
+    .fab-marca,
+    .toque {
+      transition-property: background-color, border-color, color, opacity;
+    }
+    .btn:active:not(:disabled),
+    .fab-marca:active,
     .toque:active {
       transform: none;
+    }
+    .numero-fita {
+      transition: none;
     }
     .indicador-deslizante {
       transition: opacity 150ms linear !important;
@@ -911,9 +869,7 @@ body {
     margin: 0;
     padding: 0;
     border: 0;
-    background: color-mix(in srgb, var(--superficie) 98%, transparent);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    background: var(--superficie);
     color: var(--texto);
     max-width: none;
     max-height: 92dvh;
@@ -942,7 +898,8 @@ body {
       border-radius: var(--radius-modal);
     }
     dialog.folha-centro[open] {
-      animation: zoom-entrar 200ms var(--ease-suave);
+      transform-origin: bottom;
+      animation: assentar 320ms var(--sai);
     }
     dialog.folha-lado {
       inset: 0 0 0 auto;
@@ -990,9 +947,8 @@ body {
       transform: translateX(-50%);
       padding: 4px 8px;
       border-radius: 8px;
-      background: color-mix(in srgb, var(--texto) 92%, var(--marca));
-      color: var(--fundo);
-      box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.5);
+      background: var(--tinta);
+      color: var(--tinta-texto);
       font-size: 12px;
       font-weight: 500;
       white-space: nowrap;
@@ -1026,9 +982,7 @@ body {
     min-width: 220px;
     padding: 6px;
     border-radius: 14px;
-    background: color-mix(in srgb, var(--superficie) 86%, transparent);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    background: var(--superficie);
     box-shadow: var(--sombra-flutuante);
     animation: zoom-entrar 150ms var(--ease-suave);
   }
@@ -1054,6 +1008,12 @@ body {
     opacity: 0;
     transition: opacity 150ms var(--ease-suave);
   }
+  /* Sobre a linha, à esquerda do valor: assim os valores alinham com o total do dia. */
+  .linha-acoes-sobre {
+    position: absolute;
+    right: 170px;
+    background: var(--superficie-2);
+  }
   .linha:hover .linha-acoes,
   .linha:focus-within .linha-acoes {
     opacity: 1;
@@ -1065,23 +1025,18 @@ body {
   }
 
   .titulo-secao {
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
   }
   .titulo-pagina {
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    background: linear-gradient(100deg, var(--texto) 35%, color-mix(in srgb, var(--marca) 85%, var(--texto)) 75%, var(--invest));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  @media (min-width: 768px) {
-    .titulo-pagina {
-      font-size: 30px;
-    }
+    font-size: clamp(30px, 3.2vw, 44px);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+    text-wrap: balance;
+    margin-bottom: 5px;
   }
 
   /* Estado vazio: ícone em moldura + título + texto + ação */
@@ -1101,7 +1056,7 @@ body {
     margin-bottom: 8px;
     border-radius: 12px;
     border: 1px solid var(--borda-forte);
-    background: linear-gradient(180deg, var(--superficie-2), var(--superficie));
+    background: var(--superficie-2);
     color: var(--texto-2);
   }
 
@@ -1205,242 +1160,49 @@ body {
 }
 
 /* ============================================================
-   Visual do site
+   Partes do site
    ============================================================ */
 @layer components {
-  /* Fundo vivo atrás de todas as telas: luzes da marca + grade */
-  .ambiente {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
+  .fundo-lateral {
+    background: var(--lateral);
   }
-  .ambiente > i {
-    position: absolute;
-    border-radius: 9999px;
-    filter: blur(90px);
-    opacity: 0.22;
+  .fundo-barra {
+    background: var(--fundo);
   }
-  .ambiente > i:nth-child(1) {
-    width: 52vmax;
-    height: 52vmax;
-    left: -18vmax;
-    top: -24vmax;
-    background: radial-gradient(circle, var(--marca), transparent 65%);
-    animation: login-deriva-1 34s ease-in-out infinite alternate;
-  }
-  .ambiente > i:nth-child(2) {
-    width: 44vmax;
-    height: 44vmax;
-    right: -18vmax;
-    top: 18vh;
-    background: radial-gradient(circle, var(--invest), transparent 65%);
-    animation: login-deriva-2 40s ease-in-out infinite alternate;
-  }
-  .ambiente > i:nth-child(3) {
-    width: 38vmax;
-    height: 38vmax;
-    left: 30vw;
-    bottom: -26vmax;
-    opacity: 0.09;
-    background: radial-gradient(circle, var(--entrada), transparent 65%);
-    animation: login-deriva-3 46s ease-in-out infinite alternate;
-  }
-  :root[data-theme="light"] .ambiente > i {
-    opacity: 0.09;
-  }
-  :root[data-theme="light"] .ambiente > i:nth-child(3) {
-    opacity: 0.05;
-  }
-  .ambiente > b {
-    position: absolute;
-    inset: 0;
-    background-image: linear-gradient(var(--grade) 1px, transparent 1px), linear-gradient(90deg, var(--grade) 1px, transparent 1px);
-    background-size: 48px 48px;
-    opacity: 0.55;
-    mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 20%, transparent 75%);
-  }
-
-  /* Barras de vidro: lateral, cabeçalhos e barra de baixo */
-  .vidro-lateral {
-    background: color-mix(in srgb, var(--lateral) 72%, transparent);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
-  }
-  .vidro-barra {
-    background: color-mix(in srgb, var(--fundo) 74%, transparent);
-    backdrop-filter: blur(18px) saturate(160%);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-  }
-  .vidro-barra.fixed {
-    background: color-mix(in srgb, var(--superficie) 97%, transparent);
-  }
-  .linha-brilho {
-    position: relative;
-  }
-  .linha-brilho::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      color-mix(in srgb, var(--marca) 55%, transparent),
-      color-mix(in srgb, var(--invest) 45%, transparent),
-      transparent
-    );
-    pointer-events: none;
-  }
-
-  /* Logo em degradê com brilho que respira */
   .logo-marca {
-    position: relative;
-    isolation: isolate;
     display: grid;
     place-items: center;
-    color: var(--marca-texto);
-    background: linear-gradient(135deg, var(--marca), color-mix(in srgb, var(--marca) 45%, var(--invest)));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  }
-  .logo-marca::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
-    z-index: -1;
-    border-radius: inherit;
     background: var(--marca);
-    filter: blur(12px);
-    opacity: 0.45;
-    animation: login-pulsa 3.6s ease-in-out infinite;
-  }
-
-  /* Botão de adicionar da barra de baixo */
-  .fab-marca {
-    position: relative;
     color: var(--marca-texto);
-    background: linear-gradient(135deg, var(--marca), color-mix(in srgb, var(--marca) 45%, var(--invest)));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.25),
-      0 10px 24px -8px color-mix(in srgb, var(--marca) 90%, transparent);
-    transition: transform 200ms var(--ease-saida);
-  }
-  .fab-marca::before {
-    content: "";
-    position: absolute;
-    inset: -4px;
-    border-radius: 20px;
-    border: 1.5px solid color-mix(in srgb, var(--marca) 60%, transparent);
-    animation: fab-onda 2.8s ease-out infinite;
-    pointer-events: none;
-  }
-  @keyframes fab-onda {
-    0% {
-      transform: scale(0.92);
-      opacity: 0.9;
-    }
-    70%,
-    100% {
-      transform: scale(1.25);
-      opacity: 0;
-    }
   }
 
-  /* Cartão do saldo: borda colorida que gira devagar */
-  .cartao-saldo::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    padding: 1.5px;
-    background: conic-gradient(from var(--login-angulo), transparent 0 55%, var(--marca) 70%, var(--invest) 80%, var(--entrada) 88%, transparent 96%);
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    animation: login-gira 9s linear infinite;
-    pointer-events: none;
-  }
-
-  /* Números de destaque em degradê da marca */
-  .numero-destaque {
-    background: linear-gradient(100deg, var(--texto) 40%, color-mix(in srgb, var(--marca) 70%, var(--texto)));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  html[data-privado="1"] .numero-destaque {
-    color: var(--texto);
-    background: none;
-  }
-  /* Centavos com cor própria: semitransparentes dentro do degradê, eles somem em alguns navegadores */
-  .valor-centavos {
-    color: var(--texto-2);
-    -webkit-text-fill-color: var(--texto-2);
-  }
-  /* O saldo encolhe para caber inteiro no cartão (--letras = largura do texto em caracteres) */
-  .saldo-caixa {
-    container-type: inline-size;
-  }
-  .saldo-numero {
-    font-size: min(44px, calc(100cqi / (var(--letras) * 0.62)));
-  }
-
-  .saldo-trio dd {
-    font-size: clamp(12px, calc((100cqi - 26px) / (var(--letras) * 0.65)), 16px);
-  }
-
-  /* Aviso (toast) de vidro */
-  .toast-vidro {
-    background: color-mix(in srgb, var(--superficie-3) 88%, transparent);
-    color: var(--texto);
-    border: 1px solid var(--borda-forte);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    box-shadow:
-      var(--sombra-flutuante),
-      0 0 0 1px color-mix(in srgb, var(--marca) 15%, transparent);
-  }
-
-  /* Indicadores do topo: ícone colorido e brilho no canto */
-  .indicador-icone {
-    color: var(--cor);
-    background: color-mix(in srgb, var(--cor) 14%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor) 22%, transparent);
-  }
-  .indicador-brilho {
-    position: absolute;
-    right: -30%;
-    top: -60%;
-    width: 70%;
-    aspect-ratio: 1;
-    border-radius: 9999px;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--cor) 18%, transparent), transparent);
-    opacity: 0.6;
+  /* Botão de adicionar da barra de baixo: a mesma tecla, no cobalto da marca */
+  .fab-marca {
+    background: var(--marca);
+    color: var(--marca-texto);
+    box-shadow: inset 0 -4px 0 color-mix(in srgb, #000 24%, var(--marca));
     transition:
-      opacity 300ms var(--ease-suave),
-      transform 500ms var(--ease-saida);
-    pointer-events: none;
+      transform 140ms var(--sai),
+      box-shadow 140ms var(--sai);
   }
-  .group:hover > .indicador-brilho {
-    opacity: 1;
-    transform: scale(1.25);
+  .fab-marca:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 0 0 transparent;
   }
 
-  /* Sublinhado das abas em degradê com brilho */
+  /* Aviso (toast) */
+  .aviso-toast {
+    background: var(--tinta);
+    color: var(--tinta-texto);
+  }
+
   .sublinhado-marca {
-    background: linear-gradient(90deg, var(--marca), var(--invest));
-    box-shadow: 0 0 10px color-mix(in srgb, var(--marca) 70%, transparent);
+    background: var(--texto);
   }
 
   /* "Pergunte": conversa sobre os próprios números */
   .pergunta-topo {
-    background: linear-gradient(var(--superficie) 70%, transparent);
+    background: var(--superficie);
   }
   .pergunta-pronta {
     display: flex;
@@ -1457,7 +1219,7 @@ body {
     transition: background-color 160ms var(--ease-suave);
   }
   .pergunta-pronta:hover {
-    background: var(--marca-suave);
+    background: var(--superficie-2);
   }
   .pergunta-seta {
     color: var(--texto-3);
@@ -1467,13 +1229,12 @@ body {
     color: var(--marca);
   }
   .pergunta-minha {
-    background: linear-gradient(100deg, var(--marca), color-mix(in srgb, var(--marca) 55%, var(--invest)));
-    color: var(--marca-texto);
-    font-weight: 500;
-  }
-  .pergunta-resposta {
-    background: color-mix(in srgb, var(--superficie-2) 80%, transparent);
-    border: 1px solid var(--borda);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--texto);
+    font-size: 17px;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
   }
   .pergunta-pensando i {
     width: 7px;
@@ -1499,32 +1260,7 @@ body {
 
   /* Dica dos gráficos */
   .dica-grafico {
-    background: color-mix(in srgb, var(--superficie) 88%, transparent);
+    background: var(--superficie);
     border: 1px solid var(--borda-forte);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-  }
-}
-
-@media (max-width: 1023px) {
-  /* No celular, luzes paradas (poupa bateria) */
-  .ambiente > i {
-    animation: none !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ambiente > i,
-  .logo-marca::after,
-  .fab-marca::before,
-  .cartao-saldo::after {
-    animation: none !important;
-  }
-  .fab-marca::before {
-    display: none;
-  }
-  .card,
-  .btn {
-    transition: none !important;
   }
 }

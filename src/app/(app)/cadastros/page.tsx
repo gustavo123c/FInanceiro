@@ -43,7 +43,7 @@ async function Conteudo() {
           <Link key={href} href={href} className="card toque flex min-h-14 items-center gap-2.5 p-3 text-[13.5px] font-medium">
             <Icone className="text-texto-2 size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">{rotulo}</span>
-            <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
+            <ChevronRight className="text-texto-3 size-4 shrink-0 max-sm:hidden" aria-hidden />
           </Link>
         ))}
       </nav>

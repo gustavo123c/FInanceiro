@@ -1,16 +1,14 @@
 /** Esqueletos com o mesmo desenho das telas reais (sem pular layout ao carregar). */
 export function EsqueletoPagina() {
   return (
-    <div aria-busy="true" aria-label="Carregando" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="space-y-4 lg:col-span-5">
-        <div className="esqueleto h-56 rounded-[14px]" />
-        <div className="esqueleto h-40 rounded-[14px]" />
-        <div className="esqueleto h-48 rounded-[14px]" />
-      </div>
-      <div className="space-y-3 lg:col-span-7">
-        <div className="esqueleto h-6 w-48" />
+    <div aria-busy="true" aria-label="Carregando" className="space-y-8">
+      <div className="esqueleto h-11 w-64" />
+      <div className="esqueleto h-56" />
+      <div className="space-y-px">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="esqueleto h-14 rounded-xl" />
+          <div key={i} className="border-borda border-t py-3">
+            <div className="esqueleto h-6" style={{ width: `${92 - i * 7}%` }} />
+          </div>
         ))}
       </div>
     </div>

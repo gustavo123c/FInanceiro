@@ -42,7 +42,7 @@ export function AvisosDetetive({ d, limite = 3 }: { d: Detetive; limite?: number
 export function CartaoAssinaturas({ d }: { d: Detetive }) {
   if (!d.assinaturas.length) return null;
   return (
-    <section aria-labelledby="titulo-assinaturas" className="card p-5">
+    <section aria-labelledby="titulo-assinaturas" className="painel">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="titulo-assinaturas" className="titulo-secao flex items-center gap-2">
           <Search className="text-marca size-4" aria-hidden /> Assinaturas e contas fixas

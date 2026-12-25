@@ -16,7 +16,7 @@ export function GraficoProjecao({ dias, hoje, nomeDoMes }: { dias: DiaProjetado[
   const idClip = useId().replace(/:/g, "");
   const n = dias.length;
   const altura = 150;
-  const m = { t: 10, r: 10, b: 22, l: 52 };
+  const m = { t: 10, r: 10, b: 22, l: 66 };
   const w = Math.max(0, largura - m.l - m.r);
   const h = altura - m.t - m.b;
   const valores = dias.map((d) => d.saldo);

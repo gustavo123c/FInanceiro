@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { CreditCard, FileSpreadsheet, Hourglass, Plus, Repeat } from "lucide-react";
+import { CreditCard, FileSpreadsheet, Plus, Repeat } from "lucide-react";
 import { BotaoBaixa } from "@/components/ListaTransacoes";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { lancarRecorrencia } from "@/app/acoes";
@@ -21,11 +21,8 @@ export function BotaoAdicionar({ rotulo = "Adicionar", className = "btn btn-prim
 
 export function EstadoVazio({ rotuloMes, temHistorico }: { rotuloMes: string; temHistorico: boolean }) {
   return (
-    <section className="card mx-auto max-w-xl px-6 py-12 text-center">
-      <div className="bg-marca-suave text-marca mx-auto mb-5 grid size-14 place-items-center rounded-2xl">
-        <Plus className="size-7" strokeWidth={2.2} aria-hidden />
-      </div>
-      <h1 className="text-[24px] font-semibold tracking-tight">{temHistorico ? `Nada lançado em ${rotuloMes}` : "Comece pelo seu primeiro gasto"}</h1>
+    <section className="mx-auto max-w-xl py-14 text-center md:py-20">
+      <h1 className="titulo-pagina">{temHistorico ? `Nada lançado em ${rotuloMes}` : "Comece pelo seu primeiro gasto"}</h1>
       <p className="text-texto-2 mx-auto mt-2 max-w-sm text-[14px]">
         Digite algo como <b className="text-texto">“uber 23,50 ontem”</b> ou importe a planilha do banco. O site organiza e calcula para você.
       </p>
@@ -47,13 +44,12 @@ export function AlertaSemData({ itens }: { itens: TransacaoVista[] }) {
   if (!itens.length) return null;
   const aReceber = itens.filter((t) => t.tipo === "entrada").reduce((s, t) => s + t.valorCentavos, 0);
   return (
-    <section className="card flex items-start gap-3 p-4" aria-label="Na espera">
-      <Hourglass className="text-alerta mt-0.5 size-5 shrink-0" aria-hidden />
+    <section className="painel flex items-start" aria-label="Na espera">
       <div className="min-w-0 flex-1 text-[14px]">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-medium">
-              Na espera {aReceber > 0 && <span className="valor text-texto-2 font-normal">· {formatarBRL(aReceber)} a receber</span>}
+            <p className="titulo-secao">
+              Na espera {aReceber > 0 && <span className="valor text-texto-2 inline-block text-[14px] font-normal">{formatarBRL(aReceber)} a receber</span>}
             </p>
             <p className="text-texto-2 text-[13px]">Sem data certa. Fora dos totais até você marcar que recebeu ou pagou.</p>
           </div>
@@ -99,7 +95,7 @@ export function ProximosPagamentos({ itens }: { itens: Pagamento[] }) {
   const { toast } = useApp();
   const [pendente, iniciar] = useTransition();
   return (
-    <section className="card p-5" aria-labelledby="titulo-proximos">
+    <section className="painel" aria-labelledby="titulo-proximos">
       <div className="mb-3 flex items-center justify-between">
         <h2 id="titulo-proximos" className="titulo-secao">
           O que vence nos próximos dias?

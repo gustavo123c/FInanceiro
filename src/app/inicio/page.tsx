@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Marca } from "@/components/Marca";
+import { Animacoes } from "./Animacoes";
 import { CenaExtrato } from "./CenaExtrato";
 import { CenaMes } from "./CenaMes";
 import { LivroVivo, ProvedorLivro, SaldoFinal } from "./Livro";
@@ -49,6 +50,7 @@ export default function Inicio() {
         <header className="ini-largura ini-topo">
           <Marca />
           <nav aria-label="Acesso">
+            <Animacoes soQuandoParado />
             <Link href="/entrar">Entrar</Link>
             <Link href="/entrar#criar" className="ini-botao">
               Criar conta
@@ -127,6 +129,7 @@ export default function Inicio() {
         <footer className="ini-largura ini-rodape">
           <Marca />
           <nav aria-label="Rodapé">
+            <Animacoes />
             <Link href="/privacidade">Privacidade</Link>
             <Link href="/entrar">Entrar</Link>
           </nav>

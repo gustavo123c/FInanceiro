@@ -1,5 +1,6 @@
 "use client";
 
+import { movimentoReduzido } from "@/lib/preferencias";
 import { useEffect, useRef } from "react";
 import { useMes } from "./navegacao";
 
@@ -13,14 +14,15 @@ export function TransicaoMes() {
     anterior.current = mes;
     if (de === mes) return;
     const el = document.getElementById("conteudo");
-    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Na Visão geral quem vira é o bloco do mês.
+    if (!el || movimentoReduzido() || el.querySelector(".bloco")) return;
     const lado = mes > de ? 1 : -1;
     el.animate(
       [
-        { opacity: 0.35, transform: `translateX(${lado * 28}px)` },
+        { opacity: 0.35, transform: `translateX(${lado * 20}px)` },
         { opacity: 1, transform: "none" },
       ],
-      { duration: 380, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+      { duration: 300, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
     );
   }, [mes]);
 

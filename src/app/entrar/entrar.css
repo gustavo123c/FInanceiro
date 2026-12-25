@@ -297,7 +297,7 @@
     display: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:root[data-movimento="reduzido"] {
   .acesso-folha li::before {
     animation: none;
   }

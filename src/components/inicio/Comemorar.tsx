@@ -1,5 +1,6 @@
 "use client";
 
+import { movimentoReduzido } from "@/lib/preferencias";
 import { useEffect, useRef } from "react";
 
 const CORES = ["var(--marca)", "var(--entrada)", "var(--invest)", "var(--alerta)", "var(--info)"];
@@ -22,7 +23,7 @@ export function Comemorar({ chave }: { chave: string }) {
     }
     // Vibrar só depois de algum toque na página (antes disso o navegador bloqueia e reclama).
     if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) navigator.vibrate?.([12, 60, 18]);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !ancora.current) return;
+    if (movimentoReduzido() || !ancora.current) return;
     const r = ancora.current.getBoundingClientRect();
     const caixa = document.createElement("div");
     caixa.className = "confete";

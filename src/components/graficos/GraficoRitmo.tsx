@@ -27,7 +27,7 @@ export function GraficoRitmo({
   const [ref, largura, medido] = useLargura<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const altura = 168;
-  const m = { t: 8, r: 8, b: 22, l: 52 };
+  const m = { t: 8, r: 8, b: 22, l: 66 };
   const w = Math.max(0, largura - m.l - m.r);
   const h = altura - m.t - m.b;
   const max = Math.max(1, ...atual, ...(media ?? []));

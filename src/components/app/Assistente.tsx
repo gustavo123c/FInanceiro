@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, PiggyBank, RotateCcw, Scale, Sparkles, Target, X, type LucideIcon } from "lucide-react";
 import { perguntar, type RespostaAssistente } from "@/app/acoes-assistente";
+import { movimentoReduzido } from "@/lib/preferencias";
 import { Folha } from "@/components/ui/Folha";
 import { BotaoMicrofone, useVoz } from "./Voz";
 import { RespostaPergunta } from "./RespostaPergunta";
@@ -67,7 +68,7 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
 
   // A pergunta nova fica no alto, com a resposta inteira visível logo abaixo.
   useEffect(() => {
-    if (conversa.length) ultima.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (conversa.length) ultima.current?.scrollIntoView({ block: "start", behavior: movimentoReduzido() ? "auto" : "smooth" });
   }, [conversa]);
 
   return (
@@ -109,12 +110,7 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
           />
           {voz.suportado && !texto && <BotaoMicrofone ouvindo={voz.ouvindo} onClick={voz.ouvindo ? voz.parar : voz.iniciar} />}
           {(texto || !voz.suportado) && (
-            <button
-              type="submit"
-              className="btn btn-primario btn-icone size-11 shrink-0 rounded-full"
-              disabled={!texto.trim() || pensando}
-              aria-label="Perguntar"
-            >
+            <button type="submit" className="btn btn-primario btn-icone size-11 shrink-0" disabled={!texto.trim() || pensando} aria-label="Perguntar">
               <ArrowUp className="size-5" aria-hidden />
             </button>
           )}
@@ -165,12 +161,12 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
           ))}
         </div>
       ) : (
-        <div className="space-y-6 px-5 pt-2 pb-6 md:px-6" aria-live="polite">
+        <div className="space-y-9 px-5 pt-2 pb-6 md:px-6" aria-live="polite">
           {conversa.map((t, i) => {
             const fim = i === conversa.length - 1;
             return (
               <div key={i} ref={fim ? ultima : undefined} className="anim-baixo scroll-mt-20 space-y-3">
-                <p className="pergunta-minha ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md px-3.5 py-2 text-[14.5px] break-words">{t.pergunta}</p>
+                <p className="pergunta-minha text-pretty break-words">{t.pergunta}</p>
                 {t.resposta ? (
                   <RespostaPergunta resposta={t.resposta} onSair={onFechar} />
                 ) : (
@@ -190,7 +186,7 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
                         key={s}
                         type="button"
                         onClick={() => enviar(s)}
-                        className="chip toque h-auto min-h-11 max-w-full rounded-2xl px-3.5 py-1.5 text-left whitespace-normal md:min-h-9"
+                        className="chip toque h-auto min-h-11 max-w-full px-3.5 py-1.5 text-left whitespace-normal md:min-h-9"
                       >
                         {s}
                       </button>
