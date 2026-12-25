@@ -2,6 +2,7 @@
 // Cada palavra sublinhada na tela é uma escolha; aqui ficam só as regras, sem tela.
 import type { RegraCategorizacao } from "./categorias";
 import { formatarData, somarDias } from "./datas";
+import { lerDivida, numerosPorExtenso } from "./fala";
 import { normalizar } from "./texto";
 import { interpretarTexto, type LancamentoInterpretado } from "./texto-livre";
 import type { FormaPagamento, TipoMovimento } from "./tipos";
@@ -90,26 +91,58 @@ export function montarFrase(e: EstadoFrase): Parte[] {
   }
 }
 
-export interface FraseLida extends LancamentoInterpretado {
+export interface FraseLida extends Omit<LancamentoInterpretado, "data"> {
+  /** null: dívida sem dia certo ("Caio me deve 50"), que fica na espera */
+  data: string | null;
   valorCentavos: number;
   parcelas: number;
 }
 
 const VEZES = /(?:^|\s)(?:em\s+|de\s+)?(\d{1,2})\s?(?:x|vezes)(?=\s|$)/i;
 
+const MOEDA = /\b(reais|real|centavos?)\b/i;
+const NUMERO_NO_FIM = /\d(\s+(hoje|ontem|anteontem|em\s+\d+\s*(x|vezes)|(no|em)\s+(pix|cr[eé]dito|d[eé]bito|boleto|dinheiro)))*[.!]?$/i;
+
 /**
- * Lê "uber 24,50 ontem" ou "geladeira 3000 em 10x". Só vale quando há um valor na frase:
+ * Lê "uber 24,50 ontem", "geladeira 3000 em 10x" ou "Caio me deve 50". Só vale quando há um valor na frase:
  * sem ele, o texto é apenas a descrição. `tipoEscolhido` é a aba marcada, que um verbo ("recebi") pode trocar.
+ * Número por extenso só conta com "reais" ou "centavos" junto: "Dois Irmãos" é um nome.
  */
 export function lerFrase(texto: string, tipoEscolhido: TipoMovimento, hoje: string, regras: RegraCategorizacao[] = []): FraseLida | null {
+  return ler(texto, tipoEscolhido, hoje, regras) ?? (MOEDA.test(texto) ? ler(numerosPorExtenso(texto), tipoEscolhido, hoje, regras) : null);
+}
+
+/** Para quem ditou: "uber vinte e quatro" também vale, desde que o número feche a frase. "Uma pizza" continua sem valor. */
+export function lerFraseFalada(texto: string, tipoEscolhido: TipoMovimento, hoje: string, regras: RegraCategorizacao[] = []): FraseLida | null {
+  const lida = lerFrase(texto, tipoEscolhido, hoje, regras);
+  if (lida) return lida;
+  const escrita = numerosPorExtenso(texto);
+  return NUMERO_NO_FIM.test(escrita) ? ler(escrita, tipoEscolhido, hoje, regras) : null;
+}
+
+function ler(texto: string, tipoEscolhido: TipoMovimento, hoje: string, regras: RegraCategorizacao[]): FraseLida | null {
   const vezes = texto.match(VEZES);
   const parcelas = vezes && Number(vezes[1]) >= 2 && Number(vezes[1]) <= 24 ? Number(vezes[1]) : 1;
-  const r = interpretarTexto(parcelas > 1 ? texto.replace(VEZES, " ") : texto, hoje, regras);
+  const frase = (parcelas > 1 ? texto.replace(VEZES, " ") : texto).trim().replace(/[.!]+$/, "");
+  const divida = lerDivida(frase);
+  const r = interpretarTexto(divida?.texto ?? frase, hoje, regras);
   if (!r || r.valorCentavos === null || r.valorCentavos <= 0) return null;
+  const valorCentavos = r.valorCentavos;
+  if (divida)
+    return {
+      ...r,
+      valorCentavos,
+      tipo: divida.tipo,
+      data: null,
+      pessoa: divida.pessoa,
+      descricao: r.descricao || divida.pessoa,
+      categoria: divida.tipo === "saida" ? r.categoria : null,
+      parcelas: 1,
+    };
   const tipo = r.tipo === "saida" ? tipoEscolhido : r.tipo;
   return {
     ...r,
-    valorCentavos: r.valorCentavos,
+    valorCentavos,
     tipo,
     categoria: tipo === "saida" ? r.categoria : null,
     // "Gasto" é o nome que sobra quando a frase só tem o valor: numa entrada ele não faz sentido.

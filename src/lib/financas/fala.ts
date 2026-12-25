@@ -122,31 +122,20 @@ export interface FalaInterpretada extends LancamentoInterpretado {
   espera: boolean;
 }
 
-export function interpretarFala(fala: string, hoje: string, regras: RegraCategorizacao[] = []): FalaInterpretada | null {
-  let t = numerosPorExtenso(fala.trim()).replace(/[.!?]+$/, "");
-  let espera = false;
-  let tipoForcado: "entrada" | "saida" | null = null;
-  let pessoa: string | null = null;
-  // "o Caio me deve 50", "Caio tá me devendo 50"
+/** "o Caio me deve 50" e "devo 80 pra Ana": quem, de que lado, e o resto da frase. */
+export function lerDivida(t: string): { tipo: "entrada" | "saida"; pessoa: string; texto: string } | null {
+  const nome = (p: string) => p.trim().charAt(0).toUpperCase() + p.trim().slice(1);
   const deve = t.match(/^(?:o |a )?(.+?)\s+(?:me deve|(?:esta|está|ta|tá) me devendo|ficou me devendo)\s+(.+)$/i);
-  // "devo 50 pro Caio", "eu devo 50 para o Caio"
+  if (deve) return { tipo: "entrada", pessoa: nome(deve[1]), texto: `${deve[2]} ${deve[1].trim()}` };
   const devo = t.match(/^(?:eu )?(?:devo|to devendo|tô devendo|estou devendo|fiquei devendo)\s+(.+?)\s+(?:pro|pra|para o|para a|para|ao|à|a)\s+(.+)$/i);
-  if (deve) {
-    espera = true;
-    tipoForcado = "entrada";
-    pessoa = deve[1].trim();
-    t = `${deve[2]} ${pessoa}`;
-  } else if (devo) {
-    espera = true;
-    tipoForcado = "saida";
-    pessoa = devo[2].trim();
-    t = `${devo[1]} ${pessoa}`;
-  }
-  const r = interpretarTexto(t, hoje, regras);
+  if (devo) return { tipo: "saida", pessoa: nome(devo[2]), texto: `${devo[1]} ${devo[2].trim()}` };
+  return null;
+}
+
+export function interpretarFala(fala: string, hoje: string, regras: RegraCategorizacao[] = []): FalaInterpretada | null {
+  const t = numerosPorExtenso(fala.trim()).replace(/[.!?]+$/, "");
+  const d = lerDivida(t);
+  const r = interpretarTexto(d?.texto ?? t, hoje, regras);
   if (!r) return null;
-  if (tipoForcado) {
-    const nome = pessoa!.charAt(0).toUpperCase() + pessoa!.slice(1);
-    return { ...r, tipo: tipoForcado, pessoa: nome, descricao: r.descricao || nome, espera };
-  }
-  return { ...r, espera };
+  return d ? { ...r, tipo: d.tipo, pessoa: d.pessoa, descricao: r.descricao || d.pessoa, espera: true } : { ...r, espera: false };
 }

@@ -78,8 +78,20 @@ function semAcento(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
+/** Como se fala e como o celular transcreve: "12 reais e 90 centavos" → "12,90 reais", "24 e 50" → "24,50", "90 centavos" → "0,90". */
+export function juntarCentavos(texto: string): string {
+  return texto
+    .replace(
+      /(?<![\d/.,])(\d[\d.]*)\s*(?:reais|real|contos?|pilas?)\s+e\s+(\d{1,2})\s+centavos?\b/gi,
+      (_, r: string, c: string) => `${r},${c.padStart(2, "0")} reais`,
+    )
+    .replace(/(?<![\d/.,])(\d[\d.]*)\s*(?:reais|real|contos?|pilas?)\s+e\s+(\d{2})(?![\d/.,]|\s*(?:reais|x\b|vezes))/gi, "$1,$2 reais")
+    .replace(/(?<![\d/.,]|\bdia\s)(\d{1,4})\s+e\s+(\d{2})(?![\d/.,]|\s*(?:reais|x\b|vezes))(?:\s+centavos?\b)?/gi, "$1,$2")
+    .replace(/(?<![\d/.,])(\d{1,2})\s+centavos?\b/gi, (_, c: string) => `0,${c.padStart(2, "0")}`);
+}
+
 export function interpretarTexto(textoOriginal: string, hoje: string, regras: RegraCategorizacao[] = []): LancamentoInterpretado | null {
-  const original = textoOriginal.trim();
+  const original = juntarCentavos(textoOriginal.trim());
   if (!original) return null;
 
   // Tokens preservando a grafia original (para nomes) e uma versão normalizada (para regras).

@@ -30,6 +30,9 @@ exatidão, mande os campos; eles valem mais que a frase:
 vem com `"repetido": true`. Sem esse código, um lançamento igual (mesmo dia, valor, descrição e conta) é recusado com `409`, a não
 ser que você mande `"permitir_igual": true`.
 
+A resposta traz `mensagem`, uma frase pronta para mostrar ou falar: `"Uber, R$ 24,50, em Transporte, ontem."`. No erro ela vem no
+mesmo lugar. O `texto` também pode ser ditado: "uber vinte e quatro e cinquenta", "padaria 12 reais e 90 centavos", "Caio me deve 50".
+
 ## Consultar
 
 | Pedido                                             | O que volta                                                   |

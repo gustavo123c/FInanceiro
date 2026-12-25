@@ -45,7 +45,7 @@ function responderErro(e: unknown): NextResponse {
           : [500, "Algo deu errado aqui. Tente de novo em instantes."];
   if (status === 500) registrarErro("api v1", e);
   return NextResponse.json(
-    { erro: { codigo: CODIGOS[status] ?? "erro", mensagem } },
+    { erro: { codigo: CODIGOS[status] ?? "erro", mensagem }, mensagem },
     {
       status,
       headers: { ...SEM_CACHE, ...(status === 401 && { "WWW-Authenticate": "Bearer" }), ...(status === 429 && { "Retry-After": "60" }) },

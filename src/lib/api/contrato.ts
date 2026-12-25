@@ -73,7 +73,11 @@ export const Pagina = z
   .meta({ id: "PaginaDeLancamentos" });
 
 export const Gravado = z
-  .object({ repetido: z.boolean().meta({ description: "true: este envio já tinha sido gravado e nada foi criado agora." }), dados: z.array(Lancamento) })
+  .object({
+    repetido: z.boolean().meta({ description: "true: este envio já tinha sido gravado e nada foi criado agora." }),
+    mensagem: z.string().meta({ description: "Frase pronta para mostrar ou falar.", example: "Uber, R$ 24,50, em Transporte, ontem." }),
+    dados: z.array(Lancamento),
+  })
   .meta({ id: "Gravado" });
 
 export const Conta = z.object({ id, nome: z.string(), tipo: z.string(), saldo_centavos: centavos }).meta({ id: "Conta" });
@@ -97,7 +101,9 @@ export const Eu = z
   })
   .meta({ id: "Eu" });
 
-export const Erro = z.object({ erro: z.object({ codigo: z.string(), mensagem: z.string() }) }).meta({ id: "Erro" });
+export const Erro = z
+  .object({ erro: z.object({ codigo: z.string(), mensagem: z.string() }), mensagem: z.string().meta({ description: "A mesma frase de erro.mensagem." }) })
+  .meta({ id: "Erro" });
 
 /** O cursor é opaco para quem usa: data e id do último item da página. */
 export const fazerCursor = (l: { data: string | null; id: string }) => Buffer.from(`${l.data ?? ""}|${l.id}`).toString("base64url");

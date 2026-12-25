@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dizerData, intencaoDaBusca, lerFrase, montarFrase, type EstadoFrase } from "./frase";
+import { dizerData, intencaoDaBusca, lerFrase, lerFraseFalada, montarFrase, type EstadoFrase } from "./frase";
 
 const HOJE = "2026-12-25";
 const base: EstadoFrase = {
@@ -90,5 +90,41 @@ describe("busca que também lança e pergunta", () => {
   });
   it("nome solto e número solto continuam sendo busca", () => {
     expect(["uber", "24,50", "quantum", "comodato", "", "a 5"].map(de)).toEqual(Array(6).fill(null));
+  });
+});
+
+describe("como se fala", () => {
+  const ler = (t: string) => {
+    const r = lerFraseFalada(t, "saida", HOJE);
+    return r && [r.valorCentavos, r.descricao, r.tipo];
+  };
+  it.each([
+    ["padaria 12 reais e 90 centavos", 1290, "Padaria"],
+    ["uber 24 e 50", 2450, "Uber"],
+    ["Uber vinte e quatro e cinquenta", 2450, "Uber"],
+    ["uber vinte e quatro reais e cinquenta centavos", 2450, "Uber"],
+    ["mercado 1.200 reais e 5 centavos", 120005, "Mercado"],
+    ["bala 50 centavos", 50, "Bala"],
+    ["gastei 30 reais no mercado.", 3000, "Mercado"],
+    ["geladeira três mil em dez vezes", 300000, "Geladeira"],
+    ["mercado oitenta no pix ontem", 8000, "Mercado"],
+  ])("%s", (frase, valor, nome) => {
+    expect(ler(frase)).toEqual([valor, nome, "saida"]);
+  });
+  it("ditado sem valor continua sem valor", () => {
+    expect(["uma pizza", "dois cafés no centro", "almoço"].map(ler)).toEqual([null, null, null]);
+  });
+  it("datas e parcelas continuam como eram", () => {
+    expect(lerFrase("luz 24/12 e agua 50", "saida", HOJE)).toMatchObject({ valorCentavos: 5000, data: "2026-12-24" });
+    expect(lerFrase("mercado dia 24 50", "saida", HOJE)).toMatchObject({ valorCentavos: 5000, data: "2026-12-24" });
+  });
+  it("dívida fica na espera, com a pessoa e o lado certo", () => {
+    expect(lerFrase("Caio me deve 50", "saida", HOJE)).toMatchObject({ tipo: "entrada", valorCentavos: 5000, data: null, pessoa: "Caio" });
+    expect(lerFrase("devo 80 pra Ana", "entrada", HOJE)).toMatchObject({ tipo: "saida", valorCentavos: 8000, data: null, pessoa: "Ana" });
+  });
+  it("na escrita, número por extenso sem reais é nome", () => {
+    expect(lerFrase("Dois Irmãos", "saida", HOJE)).toBeNull();
+    expect(lerFrase("uma pizza", "saida", HOJE)).toBeNull();
+    expect(lerFrase("pizza quarenta reais", "saida", HOJE)).toMatchObject({ valorCentavos: 4000, descricao: "Pizza" });
   });
 });

@@ -1,10 +1,11 @@
 // Do pedido da API para as linhas do banco, com as mesmas regras da tela de lançar. Sem banco: o contexto vem pronto.
 import type { z } from "zod";
 import { type RegraCategorizacao, sugerirCategoria } from "../financas/categorias";
-import { lerFrase } from "../financas/frase";
+import { dizerData, lerFraseFalada } from "../financas/frase";
+import { formatarBRL } from "../financas/dinheiro";
 import { capitalizar, normalizar } from "../financas/texto";
 import { esquemaLancamento, linhaDoLancamento, linhasDoEnvio, numeroDeParcelas, temCategoria } from "../lancamentos/regras";
-import type { NovoLancamento } from "./contrato";
+import type { Lancamento, NovoLancamento } from "./contrato";
 
 export interface Contexto {
   empresa: { id: string; nome: string };
@@ -26,7 +27,7 @@ function achar<T extends { id: string; nome: string }>(lista: T[], pedido: strin
 }
 
 export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, agora: { hoje: string; hora: string }, envioId: string | null) {
-  const lida = p.texto ? lerFrase(p.texto, p.tipo ?? "saida", agora.hoje, c.regras) : null;
+  const lida = p.texto ? lerFraseFalada(p.texto, p.tipo ?? "saida", agora.hoje, c.regras) : null;
   const valorCentavos = p.valor_centavos ?? lida?.valorCentavos;
   if (!valorCentavos) throw new PedidoRecusado("Não achei o valor no texto. Escreva, por exemplo, “uber 24,50”.");
   const tipo = p.tipo ?? lida?.tipo ?? "saida";
@@ -44,7 +45,7 @@ export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, ago
   const lido = esquemaLancamento.safeParse({
     tipo,
     valorCentavos,
-    data: p.data !== undefined ? p.data : (lida?.data ?? agora.hoje),
+    data: p.data !== undefined ? p.data : lida ? lida.data : agora.hoje,
     descricao: descricao.slice(0, 120),
     categoriaId: categoria?.id ?? null,
     pessoa,
@@ -62,4 +63,18 @@ export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, ago
   const linhas = linhasDoEnvio(linha, numeroDeParcelas(t, p.parcelas ?? lida?.parcelas), { envioId, hora: t.data === agora.hoje ? agora.hora : null });
   const nome = tipo === "transferencia" ? "" : (t.pessoa ?? "");
   return { linhas, pessoa: nome ? capitalizar(nome) : "", pessoaNormalizada: normalizar(nome) };
+}
+
+/** "Uber, R$ 24,50, em Transporte, ontem.": o que a Siri lê depois de lançar. */
+export function dizerGravado(l: z.infer<typeof Lancamento>[], repetido: boolean, hoje: string): string {
+  const [p] = l;
+  if (!p) return "Nada foi lançado.";
+  const valor = `${l.length > 1 ? `${l.length} parcelas de ` : ""}${formatarBRL(p.valor_centavos)}`;
+  const partes = [
+    p.descricao || p.pessoa?.nome,
+    valor.replace(/\u00a0/g, " "),
+    p.tipo === "entrada" ? "entrada" : p.categoria && `em ${p.categoria.nome}`,
+    p.data ? dizerData(p.data, hoje) : "na espera",
+  ];
+  return `${repetido ? "Já estava lançado: " : ""}${partes.filter(Boolean).join(", ")}.`;
 }

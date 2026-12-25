@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chaveBemEscrita, codigoDeEnvio, sortearChave } from "./chave";
 import { NovoLancamento, fazerCursor, lerCursor } from "./contrato";
-import { type Contexto, montarPedido } from "./lancar";
+import { type Contexto, dizerGravado, montarPedido } from "./lancar";
 import { montarOpenapi } from "./openapi";
 
 const C1 = "00000000-0000-4000-8000-000000000001";
@@ -107,4 +107,33 @@ it("a documentação aponta só para esquemas que existem e descreve todas as ro
   const novo = doc.components.schemas.NovoLancamento as { properties: object; additionalProperties: boolean };
   expect(novo.properties).toHaveProperty("texto");
   expect(novo.additionalProperties).toBe(false);
+});
+
+describe("frase de volta, para a Siri ler", () => {
+  const base = {
+    id: "00000000-0000-4000-8000-000000000001",
+    tipo: "saida" as const,
+    valor_centavos: 2450,
+    data: "2026-12-24",
+    vencimento: null,
+    descricao: "Uber",
+    situacao: "pago" as const,
+    forma_pagamento: null,
+    observacao: null,
+    pagamento_de_fatura: false,
+    reembolso_de_id: null,
+    categoria: { id: "00000000-0000-4000-8000-000000000002", nome: "Transporte" },
+    conta: null,
+    conta_destino: null,
+    pessoa: null,
+    criado_em: "2026-12-25T12:00:00Z",
+  };
+  it.each([
+    [[base], false, "Uber, R$ 24,50, em Transporte, ontem."],
+    [[base], true, "Já estava lançado: Uber, R$ 24,50, em Transporte, ontem."],
+    [[{ ...base, categoria: null }, base], false, "Uber, 2 parcelas de R$ 24,50, ontem."],
+    [[{ ...base, tipo: "entrada" as const, categoria: null, descricao: "Caio", data: null }], false, "Caio, R$ 24,50, entrada, na espera."],
+  ])("%#", (l, repetido, frase) => {
+    expect(dizerGravado(l, repetido, "2026-12-25")).toBe(frase);
+  });
 });

@@ -211,6 +211,11 @@ export function SecaoIntegracoes({ chaves, pedirSenha, site }: { chaves: ChaveVi
                 Em Corpo da Solicitação, deixe JSON e adicione um campo de texto chamado <span className="font-mono text-[13px]">texto</span>, com a “Entrada
                 Fornecida”.
               </li>
+              <li>
+                Para ouvir a confirmação, adicione “Obter Valor do Dicionário”, com a chave <span className="font-mono text-[13px]">mensagem</span>, e depois
+                “Falar Texto”.
+              </li>
+              <li>Dê um nome curto, como “Lançar gasto”. Aí é só dizer “E aí Siri, Lançar gasto”.</li>
             </ol>
           </div>
           <div>

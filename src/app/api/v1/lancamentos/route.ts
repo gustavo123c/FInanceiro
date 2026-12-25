@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { codigoDeEnvio } from "@/lib/api/chave";
 import { Filtro, type Lancamento, NovoLancamento, fazerCursor, lerCursor } from "@/lib/api/contrato";
-import { montarPedido } from "@/lib/api/lancar";
+import { dizerGravado, montarPedido } from "@/lib/api/lancar";
 import { Recusa, lerCorpo, rota } from "@/lib/api/v1";
 import { horaAgora } from "@/lib/acoes-comum";
 
@@ -29,5 +29,5 @@ export const POST = rota(async ({ req, hoje, banco, contexto }) => {
     p_pessoa_normalizada: pessoaNormalizada,
     p_permitir_igual: pedido.permitir_igual ?? false,
   });
-  return { corpo: { repetido: r.repetido, dados: r.lancamentos }, status: r.repetido ? 200 : 201 };
+  return { corpo: { repetido: r.repetido, mensagem: dizerGravado(r.lancamentos, r.repetido, hoje), dados: r.lancamentos }, status: r.repetido ? 200 : 201 };
 });

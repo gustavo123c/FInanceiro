@@ -109,7 +109,8 @@ export function ModalAdicionar({
     tipo,
     valorCentavos: lida?.valorCentavos ?? base.valorCentavos,
     descricao: lida ? lida.descricao : texto,
-    data: ler("data", lida && lida.data !== hoje ? lida.data : null),
+    // null é uma leitura também: "Caio me deve 50" não tem dia certo.
+    data: lida && !tocados.has("data") && lida.data !== hoje ? lida.data : base.data,
     // A categoria escolhida para um gasto não serve quando o texto vira uma entrada.
     categoriaId: tipo === base.tipo ? ler("categoriaId", sugeridaId) : sugeridaId,
     pessoa: ler("pessoa", lida?.pessoa),

@@ -170,12 +170,15 @@ test("API: criar a chave, lançar de fora, ver no site e desligar", async ({ pag
 
   const criado = await lancarDeFora({ texto: "padaria 18,90" }, "pedido-1");
   expect(criado.status()).toBe(201);
-  const [lancamento] = (await criado.json()).dados;
+  const resposta = await criado.json();
+  const [lancamento] = resposta.dados;
+  expect(resposta.mensagem).toMatch(/^Padaria, R\$ 18,90, .*hoje\.$/);
   expect(lancamento).toMatchObject({ valor_centavos: 1890, tipo: "saida", situacao: "pago" });
   const repetido = await lancarDeFora({ texto: "padaria 18,90" }, "pedido-1");
   expect([repetido.status(), (await repetido.json()).repetido]).toEqual([200, true]);
   expect((await lancarDeFora({ texto: "padaria 18,90" }, "pedido-2")).status()).toBe(409);
-  expect((await lancarDeFora({ texto: "sem valor" }, "pedido-3")).status()).toBe(422);
+  const semValor = await lancarDeFora({ texto: "sem valor" }, "pedido-3");
+  expect([semValor.status(), (await semValor.json()).mensagem]).toEqual([422, expect.stringContaining("Não achei o valor")]);
   expect((await request.get("/api/v1/lancamentos")).status()).toBe(401);
 
   const resumo = await (await request.get("/api/v1/resumo", { headers })).json();
