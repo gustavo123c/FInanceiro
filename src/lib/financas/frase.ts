@@ -30,6 +30,8 @@ export interface EstadoFrase {
   /** null: este lançamento não aceita parcelas */
   parcelas: number | null;
   pessoa: string;
+  /** Ainda não foi paga: a data é o vencimento. */
+  aberta?: boolean;
 }
 
 const COMO: Record<FormaPagamento, string> = {
@@ -49,10 +51,18 @@ export function dizerData(data: string | null, hoje: string): string {
   return data.slice(0, 4) === hoje.slice(0, 4) ? `em ${formatarData(data).slice(0, 5)}` : `em ${formatarData(data)}`;
 }
 
+/** Conta que ainda não foi paga: "vence amanhã"; o que vão pagar: "até 05/01". */
+export const dizerVencimento = (tipo: TipoMovimento, data: string | null, hoje: string): string =>
+  tipo === "entrada" ? `até ${dizerData(data, hoje).replace(/^em /, "")}` : `vence ${dizerData(data, hoje)}`;
+
+/** O dia do lançamento lido, como a tela diz antes de salvar. */
+export const dizerQuando = (l: { tipo: TipoMovimento; data: string | null; vencimento: string | null }, hoje: string): string =>
+  l.vencimento ? dizerVencimento(l.tipo, l.vencimento, hoje) : dizerData(l.data, hoje);
+
 export function montarFrase(e: EstadoFrase): Parte[] {
-  const data: Parte = { palavra: "data", texto: dizerData(e.data, e.hoje), depois: "," };
+  const data: Parte = { palavra: "data", texto: e.aberta ? dizerVencimento(e.tipo, e.data, e.hoje) : dizerData(e.data, e.hoje), depois: "," };
   const conta: Parte = { palavra: "conta", texto: e.conta ?? "qual conta?", vazia: !e.conta };
-  const forma: Parte = { palavra: "forma", texto: e.forma ? COMO[e.forma] : "como pagou?", vazia: !e.forma };
+  const forma: Parte = { palavra: "forma", texto: e.forma ? COMO[e.forma] : e.aberta ? "como vai pagar?" : "como pagou?", vazia: !e.forma };
   const categoria: Parte = { palavra: "categoria", texto: e.categoria ?? "qual categoria?", vazia: !e.categoria };
   const pessoa = (com: string, pergunta: string): Parte => ({ palavra: "pessoa", texto: e.pessoa ? `${com} ${e.pessoa}` : pergunta, vazia: !e.pessoa });
 
@@ -69,12 +79,12 @@ export function montarFrase(e: EstadoFrase): Parte[] {
       return [{ texto: "Investido" }, data, { texto: "saiu de" }, { ...conta, depois: "," }, forma];
     case "entrada":
       return [
-        { texto: "Entrou" },
+        { texto: e.aberta ? "A receber" : "Entrou" },
         data,
         { texto: "em" },
         { ...conta, depois: "," },
         { ...pessoa("de", "de quem?"), depois: "," },
-        { ...forma, texto: e.forma ? forma.texto : "como recebeu?", depois: "," },
+        { ...forma, texto: e.forma ? forma.texto : e.aberta ? "como vai receber?" : "como recebeu?", depois: "," },
         categoria,
       ];
     case "saida":
@@ -82,7 +92,7 @@ export function montarFrase(e: EstadoFrase): Parte[] {
         { texto: "Em" },
         { ...categoria, depois: "," },
         data,
-        { texto: "saiu de" },
+        { texto: e.aberta ? "sai de" : "saiu de" },
         { ...conta, depois: "," },
         { ...forma, depois: "," },
         ...(e.parcelas === null ? [] : [{ palavra: "parcelas" as const, texto: e.parcelas > 1 ? `em ${e.parcelas}×` : "à vista", depois: "," }]),
@@ -100,7 +110,7 @@ export interface FraseLida extends Omit<LancamentoInterpretado, "data"> {
 
 const VEZES = /(?:^|\s)(?:em\s+|de\s+)?(\d{1,2})\s?(?:x|vezes)(?=\s|$)/i;
 
-const MOEDA = /\b(reais|real|centavos?)\b/i;
+const MOEDA = /\b(reais|real|centavos?|contos?|pilas?)\b/i;
 const NUMERO_NO_FIM = /\d(\s+(hoje|ontem|anteontem|em\s+\d+\s*(x|vezes)|(no|em)\s+(pix|cr[eé]dito|d[eé]bito|boleto|dinheiro)))*[.!]?$/i;
 
 /**
@@ -135,7 +145,8 @@ function ler(texto: string, tipoEscolhido: TipoMovimento, hoje: string, regras: 
       ...r,
       valorCentavos,
       tipo: divida.tipo,
-      data: null,
+      // "Caio me deve 50" não tem dia; "Caio me deve 50 até sexta" tem.
+      data: r.vencimento,
       pessoa: divida.pessoa,
       descricao: r.descricao || divida.pessoa,
       categoria: divida.tipo === "saida" ? r.categoria : null,

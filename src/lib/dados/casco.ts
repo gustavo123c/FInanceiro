@@ -1,7 +1,7 @@
 import "server-only";
 import { bancosDisponiveis } from "@/lib/bancos/indice";
 import { atalhosFrequentes } from "@/lib/financas/atalhos";
-import type { RegraCategorizacao } from "@/lib/financas/categorias";
+import { comNomesDasCategorias, type RegraCategorizacao } from "@/lib/financas/categorias";
 import { hojeISO } from "@/lib/financas/datas";
 import { iaDisponivel } from "@/lib/ia";
 import type { Agrupador, Categoria, Conta, DadosApp, Papel, Pessoa, PixRecebedor, Titular } from "@/lib/tipos-app";
@@ -50,7 +50,10 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     pessoas: d.pessoas,
     contas: d.contas,
     titulares: d.titulares,
-    regras: d.regras,
+    regras: comNomesDasCategorias(
+      d.regras,
+      d.categorias.filter((c) => !c.arquivada).map((c) => c.nome),
+    ),
     atalhos: atalhosFrequentes(d.recentes),
     pix: d.pix,
     bancos: bancosDisponiveis(),

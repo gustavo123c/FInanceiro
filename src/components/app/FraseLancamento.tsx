@@ -29,10 +29,12 @@ interface Props {
   hoje: string;
   /** Só na criação: um lançamento que já existe não muda de parcelas. */
   parcelas?: { n: number; mudar: (n: number) => void };
+  /** Conta que ainda vai ser paga: a data é o vencimento. */
+  aberta?: boolean;
 }
 
 /** O lançamento em forma de frase: cada palavra sublinhada abre as opções dela logo abaixo, uma de cada vez. */
-export function FraseLancamento({ estado, mudar, dados, hoje, parcelas }: Props) {
+export function FraseLancamento({ estado, mudar, dados, hoje, parcelas, aberta: aVencer }: Props) {
   const [aberta, setAberta] = useState<Palavra | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const idPainel = useId();
@@ -48,6 +50,7 @@ export function FraseLancamento({ estado, mudar, dados, hoje, parcelas }: Props)
     forma: estado.formaPagamento,
     parcelas: podeParcelar ? parcelas.n : null,
     pessoa: estado.pessoa.trim(),
+    aberta: aVencer,
   });
   // Trocar o tipo pode tirar da frase a palavra que estava aberta.
   const painel = aberta && partes.some((p) => p.palavra === aberta) ? aberta : null;
@@ -219,7 +222,7 @@ function Datas({
             type="date"
             value={estado.data ?? ""}
             onChange={(e) => mudar({ data: e.target.value || null })}
-            className="chip tabular cursor-pointer bg-transparent"
+            className="chip tabular cursor-pointer"
             data-ativo={!naEspera && estado.data !== hoje && estado.data !== ontem}
           />
           <button

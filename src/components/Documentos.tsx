@@ -12,7 +12,7 @@ import { EnviarDocumento } from "./EnviarDocumento";
 import { LinhaAnexo } from "./app/Anexos";
 import { useApp } from "./app/contexto";
 
-const SELECT = "chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 shrink-0 cursor-pointer truncate bg-transparent";
+const SELECT = "chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 shrink-0 cursor-pointer truncate";
 const PAGINA = 50;
 const ROTULO_REGISTRO = { conta: "Conta", titular: "Titular", pessoa: "Cliente ou fornecedor", empreendimento: "Empreendimento" } as const;
 

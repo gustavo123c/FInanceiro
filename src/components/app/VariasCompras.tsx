@@ -6,7 +6,7 @@ import { IconeCategoria } from "@/components/Icone";
 import { semQueda, telaAntiga } from "@/lib/acao-cliente";
 import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { dizerData } from "@/lib/financas/frase";
+import { dizerQuando } from "@/lib/financas/frase";
 import { FORMAS_PAGAMENTO } from "@/lib/financas/tipos";
 import { paraEnvio, type EstadoLancamento } from "./CamposLancamento";
 import { useApp } from "./contexto";
@@ -37,7 +37,7 @@ export function VariasCompras({ compras, hoje, onUmaSo }: { compras: Compra[]; h
                 : e.tipo === "investimento"
                   ? "Investimento"
                   : "Transferência",
-            dizerData(e.data, hoje),
+            dizerQuando(e, hoje),
             e.pessoa !== e.descricao && e.pessoa,
             e.formaPagamento && FORMAS_PAGAMENTO[e.formaPagamento],
             parcelas > 1 && `${parcelas}×`,

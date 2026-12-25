@@ -203,3 +203,9 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Juntar categorias ou pessoas** é uma função só no banco (tudo ou nada) e leva também regras, metas e documentos.
 - **Acessibilidade conferida com o axe** (WCAG 2.2 AA) nas telas de dentro, no claro e no escuro, sem pendências em 25/12/2026.
 - **Janelas fora do primeiro carregamento** (`Janelas.tsx`): são baixadas quando o aparelho fica livre, ou na hora, se a pessoa pedir antes.
+
+## Contas a vencer escritas em frase
+
+- "luz 180 vence dia 28", "pagar internet 99 sexta" e "gás 110 amanhã" ficam em aberto (situação pendente, com vencimento). Sem uma dessas palavras, o dia dito continua sendo o que já passou.
+- "transferi 200 para poupança" vira transferência só quando a conta existe no site. Sem ela, guardar é investimento e tirar de lá é entrada, nunca gasto.
+- "Beleza", "Pets", "Impostos e taxas" e "Doações" são reconhecidas, mas só aparecem para quem criou uma categoria assim. O site não cria categoria nova sozinho.

@@ -1,7 +1,7 @@
 // Do pedido da API para as linhas do banco, com as mesmas regras da tela de lançar. Sem banco: o contexto vem pronto.
 import type { z } from "zod";
-import { type RegraCategorizacao, categoriaDaLista, sugerirCategoria } from "../financas/categorias";
-import { dizerData, lerFraseFalada } from "../financas/frase";
+import { type RegraCategorizacao, categoriaDaLista, comNomesDasCategorias, sugerirCategoria } from "../financas/categorias";
+import { dizerData, dizerVencimento, lerFraseFalada } from "../financas/frase";
 import { lerVarias } from "../financas/varias";
 import { formatarBRL } from "../financas/dinheiro";
 import { capitalizar, normalizar } from "../financas/texto";
@@ -28,16 +28,20 @@ function achar<T extends { id: string; nome: string }>(lista: T[], pedido: strin
 }
 
 export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, agora: { hoje: string; hora: string }, envioId: string | null) {
-  const varias = p.texto && !p.valor_centavos ? lerVarias(p.texto, p.tipo ?? "saida", agora.hoje, c.regras) : null;
+  const regras = comNomesDasCategorias(
+    c.regras,
+    c.categorias.map((x) => x.nome),
+  );
+  const varias = p.texto && !p.valor_centavos ? lerVarias(p.texto, p.tipo ?? "saida", agora.hoje, regras) : null;
   if (varias) throw new PedidoRecusado(`O texto tem ${varias.length} lançamentos: ${varias.map((v) => v.descricao).join(", ")}. Mande um de cada vez.`);
-  const lida = p.texto ? lerFraseFalada(p.texto, p.tipo ?? "saida", agora.hoje, c.regras) : null;
+  const lida = p.texto ? lerFraseFalada(p.texto, p.tipo ?? "saida", agora.hoje, regras) : null;
   const valorCentavos = p.valor_centavos ?? lida?.valorCentavos;
   if (!valorCentavos) throw new PedidoRecusado("Não achei o valor no texto. Escreva, por exemplo, “uber 24,50”.");
   const tipo = p.tipo ?? lida?.tipo ?? "saida";
   const descricao = p.descricao ?? lida?.descricao ?? p.texto ?? "";
   const pessoa = p.pessoa !== undefined ? p.pessoa : (lida?.pessoa ?? null);
 
-  const sugerida = tipo === "saida" && p.categoria === undefined ? (lida?.categoria ?? sugerirCategoria(descricao, c.regras)) : null;
+  const sugerida = tipo === "saida" && p.categoria === undefined ? (lida?.categoria ?? sugerirCategoria(descricao, regras)) : null;
   const nomeSugerido = categoriaDaLista(
     sugerida,
     c.categorias.map((x) => x.nome),
@@ -62,6 +66,8 @@ export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, ago
     ehPagamentoFatura: lida?.ehPagamentoFatura ?? false,
     ...(p.situacao && { status: p.situacao }),
     ...(p.vencimento !== undefined && { vencimento: p.vencimento }),
+    // "luz 180 vence dia 28": fica em aberto, como no site.
+    ...(lida?.vencimento && !p.situacao && p.data === undefined && p.vencimento === undefined && { status: "pendente", vencimento: lida.vencimento }),
     formaPagamento: p.forma_pagamento !== undefined ? p.forma_pagamento : (lida?.formaPagamento ?? null),
   });
   if (!lido.success) throw new PedidoRecusado(lido.error.issues[0]?.message ?? "Dados inválidos.");
@@ -81,7 +87,7 @@ export function dizerGravado(l: z.infer<typeof Lancamento>[], repetido: boolean,
     p.descricao || p.pessoa?.nome,
     valor.replace(/\u00a0/g, " "),
     p.tipo === "entrada" ? "entrada" : p.categoria && `em ${p.categoria.nome}`,
-    p.data ? dizerData(p.data, hoje) : "na espera",
+    p.vencimento && p.situacao !== "pago" ? dizerVencimento(p.tipo, p.vencimento, hoje) : p.data ? dizerData(p.data, hoje) : "na espera",
   ];
   return `${repetido ? "Já estava lançado: " : ""}${partes.filter(Boolean).join(", ")}.`;
 }

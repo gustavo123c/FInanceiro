@@ -17,6 +17,44 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
     cor: "#d28e05",
     icone: "utensils",
     palavras: [
+      "pao",
+      "paes",
+      "bolo",
+      "coxinha",
+      "salgado",
+      "marmita",
+      "quentinha",
+      "doce",
+      "sorvete",
+      "churrasco",
+      "carne",
+      "frango",
+      "peixe",
+      "fruta",
+      "verdura",
+      "legume",
+      "refrigerante",
+      "suco",
+      "agua de coco",
+      "pastel",
+      "esfiha",
+      "cachorro quente",
+      "cafezinho",
+      "janta",
+      "refeicao",
+      "cesta basica",
+      "leite",
+      "ovo",
+      "arroz",
+      "feijao",
+      "queijo",
+      "chocolate",
+      "tapioca",
+      "delivery",
+      "vale refeicao",
+      "vale alimentacao",
+      "comida japonesa",
+      "espetinho",
       "comida",
       "ifood",
       "rappi",
@@ -73,6 +111,21 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
     cor: "#338ced",
     icone: "car",
     palavras: [
+      "lava jato",
+      "lava rapido",
+      "oficina",
+      "mecanico",
+      "pneu",
+      "seguro do carro",
+      "seguro da moto",
+      "seguro auto",
+      "troca de oleo",
+      "revisao do carro",
+      "multa",
+      "carro",
+      "moto",
+      "corrida",
+      "van escolar",
       "uber",
       "99",
       "99pop",
@@ -119,6 +172,14 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
     cor: "#d6409f",
     icone: "party-popper",
     palavras: [
+      "viagem",
+      "passeio",
+      "praia",
+      "jogo",
+      "futebol",
+      "vinho",
+      "museu",
+      "clube",
       "bar",
       "cerveja",
       "chopp",
@@ -189,6 +250,22 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
     cor: "#12a5bd",
     icone: "home",
     palavras: [
+      "diarista",
+      "faxina",
+      "faxineira",
+      "conserto",
+      "reforma",
+      "encanador",
+      "eletricista",
+      "pedreiro",
+      "chaveiro",
+      "material de limpeza",
+      "botijao",
+      "recarga",
+      "conta do celular",
+      "plano do celular",
+      "lavanderia",
+      "manutencao",
       "aluguel",
       "condominio",
       "luz",
@@ -229,6 +306,15 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
     cor: "#0aac23",
     icone: "heart-pulse",
     palavras: [
+      "vacina",
+      "terapia",
+      "oculos",
+      "medicamento",
+      "medica",
+      "nutricionista",
+      "pediatra",
+      "ortodontista",
+      "lente de contato",
       "farmacia",
       "remedio",
       "drogaria",
@@ -263,6 +349,15 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
     cor: "#5b9cf0",
     icone: "graduation-cap",
     palavras: [
+      "aula",
+      "ingles",
+      "apostila",
+      "uniforme",
+      "caderno",
+      "matricula",
+      "cursinho",
+      "creche",
+      "pos graduacao",
       "curso",
       "faculdade",
       "escola",
@@ -286,6 +381,30 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
     cor: "#eb6263",
     icone: "shopping-bag",
     palavras: [
+      "tenis",
+      "sapato",
+      "camiseta",
+      "camisa",
+      "calca",
+      "vestido",
+      "bolsa",
+      "casaco",
+      "perfume",
+      "brinquedo",
+      "movel",
+      "moveis",
+      "sofa",
+      "geladeira",
+      "fogao",
+      "televisao",
+      "notebook",
+      "fone",
+      "capinha",
+      "chinelo",
+      "bermuda",
+      "jaqueta",
+      "relogio",
+      "mochila",
       "shopee",
       "mercado livre",
       "amazon",
@@ -321,6 +440,39 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
   { nome: CATEGORIA_OUTROS, cor: "#6b717c", icone: "circle-ellipsis", palavras: [] },
 ];
 
+/** Não vêm prontas no site: só servem para quem criou uma categoria assim ("Beleza", "Pets"…). */
+export const CATEGORIAS_COMUNS: Pick<CategoriaPadrao, "nome" | "palavras">[] = [
+  {
+    nome: "Beleza",
+    palavras: [
+      "cabelo",
+      "corte de cabelo",
+      "cabeleireiro",
+      "cabeleireira",
+      "barbeiro",
+      "barbearia",
+      "barba",
+      "manicure",
+      "pedicure",
+      "unha",
+      "salao",
+      "sobrancelha",
+      "depilacao",
+      "maquiagem",
+      "estetica",
+    ],
+  },
+  {
+    nome: "Pets",
+    palavras: ["racao", "racao do cachorro", "veterinario", "veterinaria", "pet", "pet shop", "petshop", "petz", "cobasi", "cachorro", "gato", "banho e tosa"],
+  },
+  {
+    nome: "Impostos e taxas",
+    palavras: ["imposto", "imposto de renda", "darf", "das mei", "tarifa", "tarifa bancaria", "taxa", "juros", "iof", "anuidade", "cartorio", "inss"],
+  },
+  { nome: "Doações", palavras: ["doacao", "dizimo", "oferta", "igreja", "vaquinha"] },
+];
+
 /** Nomes alternativos que devem cair na mesma categoria (padronização). */
 const SINONIMOS: Record<string, string> = {
   cartao: CATEGORIA_CARTAO,
@@ -347,6 +499,23 @@ const SINONIMOS: Record<string, string> = {
   casa: "Moradia",
   saude: "Saúde",
   educacao: "Educação",
+  cuidados: "Beleza",
+  "cuidados pessoais": "Beleza",
+  "cuidado pessoal": "Beleza",
+  "beleza e cuidados": "Beleza",
+  estetica: "Beleza",
+  salao: "Beleza",
+  pet: "Pets",
+  animais: "Pets",
+  "animais de estimacao": "Pets",
+  cachorro: "Pets",
+  impostos: "Impostos e taxas",
+  taxas: "Impostos e taxas",
+  tarifas: "Impostos e taxas",
+  "taxas e impostos": "Impostos e taxas",
+  doacao: "Doações",
+  dizimo: "Doações",
+  igreja: "Doações",
 };
 
 /**
@@ -382,8 +551,10 @@ export interface RegraCategorizacao {
   categoria: string;
 }
 
+/** "2 cafés" e "camisetas" valem como "café" e "camiseta". */
+const singular = (t: string) => t.replace(/([a-z]{4,})s\b/g, "$1");
 function contemPalavra(texto: string, palavra: string): boolean {
-  return ` ${texto} `.includes(` ${palavra} `);
+  return ` ${singular(texto)} `.includes(` ${singular(palavra)} `);
 }
 
 /**
@@ -391,6 +562,20 @@ function contemPalavra(texto: string, palavra: string): boolean {
  * 1) regras aprendidas do usuário (ele já corrigiu essa descrição antes);
  * 2) palavras-chave das categorias padrão.
  */
+/** Nomes largos demais para reconhecer sozinhos: "casa de carnes" não é da casa. */
+const NOMES_LARGOS = /^(casa|outros?|outras?|geral|gerais|diversos?|pessoal|pessoais|loja|gastos?|contas?|dia a dia)$/;
+
+/** Quem criou "Academia" e escreve "academia 90" espera a categoria dela. O que o site aprendeu com a pessoa vale mais. */
+export function comNomesDasCategorias(regras: RegraCategorizacao[], nomes: string[]): RegraCategorizacao[] {
+  const prontas = new Set(CATEGORIAS_PADRAO.map((c) => normalizar(c.nome)));
+  return [
+    ...regras,
+    ...nomes
+      .map((nome) => ({ padrao: normalizar(nome), categoria: nome }))
+      .filter((r) => r.padrao.length > 2 && !prontas.has(r.padrao) && !NOMES_LARGOS.test(r.padrao)),
+  ];
+}
+
 export function sugerirCategoria(descricao: string, regras: RegraCategorizacao[] = []): string | null {
   const d = normalizar(descricao);
   if (!d) return null;
@@ -405,7 +590,7 @@ export function sugerirCategoria(descricao: string, regras: RegraCategorizacao[]
     .replace(/\s+/g, " ")
     .trim();
   let melhor: { nome: string; tam: number } | null = null;
-  for (const c of CATEGORIAS_PADRAO) {
+  for (const c of [...CATEGORIAS_PADRAO, ...CATEGORIAS_COMUNS]) {
     for (const p of c.palavras) {
       if (contemPalavra(semMeio, p) && (!melhor || p.length > melhor.tam)) melhor = { nome: c.nome, tam: p.length };
     }

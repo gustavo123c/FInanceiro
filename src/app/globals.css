@@ -432,6 +432,9 @@ body {
     border-color: transparent;
     color: var(--tinta-texto);
   }
+  .chip[data-ativo="true"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
 
   /* Lançamento em forma de frase: palavras sublinhadas são as escolhas */
   .frase {

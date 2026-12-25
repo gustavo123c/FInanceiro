@@ -5,6 +5,7 @@ import { parseValorBR } from "./dinheiro";
 import { dataReal, somarDias } from "./datas";
 import { ehLinhaDeSaldo, ehLinhaDeTotal } from "./rodape";
 import {
+  CATEGORIAS_PADRAO,
   categoriaDaLista,
   ehPagamentoDeFatura,
   padronizarCategoria,
@@ -388,7 +389,9 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
     let categoria: string | null = null;
     if (tipo === "saida") {
       const lida = sugerirCategoria(descricao, o.regras);
-      const sugestao = categoriaDaLista(lida, o.categorias) ?? lida;
+      // Uma que não existe só é criada se for das que o site já traz, ou se a pessoa já a usou.
+      const conhecida = CATEGORIAS_PADRAO.some((c) => c.nome === lida) || o.regras?.some((r) => r.categoria === lida);
+      const sugestao = categoriaDaLista(lida, o.categorias) ?? (conhecida ? lida : null);
       const daPlanilha = mapa.categoria !== undefined ? titulo(l[mapa.categoria]) : "";
       categoria =
         (fatura ? CATEGORIA_CARTAO : null) ??

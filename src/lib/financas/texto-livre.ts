@@ -2,6 +2,7 @@
 // "investi 100,50", "gasolina 80 sábado". Roda no navegador, sem IA e sem rede.
 import type { FormaPagamento, TipoMovimento } from "./tipos";
 import { parseValorBR } from "./dinheiro";
+import { lerVencimento } from "./a-vencer";
 import { somarDias, ultimoDiaDaSemana } from "./datas";
 import { CATEGORIA_CARTAO, CATEGORIA_PESSOAS, ehPagamentoDeFatura, sugerirCategoria, type RegraCategorizacao } from "./categorias";
 import { diasNoMes } from "./periodo";
@@ -11,6 +12,8 @@ export interface LancamentoInterpretado {
   tipo: TipoMovimento;
   valorCentavos: number | null;
   data: string;
+  /** Conta que ainda não foi paga ("vence dia 28"): o mesmo dia de `data`. */
+  vencimento: string | null;
   descricao: string;
   categoria: string | null;
   pessoa: string | null;
@@ -36,10 +39,16 @@ const DIAS_SEMANA: Record<string, number> = {
 const VERBOS_ENTRADA = ["recebi", "ganhei", "entrou", "caiu", "recebido", "recebimento"];
 // Dizem que o dinheiro entrou, mas fazem parte do nome do lançamento: "reembolso 45,90", "estorno netflix".
 const SINAIS_ENTRADA = ["reembolso", "estorno", "cashback", "rendimento", "rendimentos", "aposentadoria", "vendi", "venda", "devolveram", "reembolsaram"];
+/** Também são dinheiro que entrou, a não ser que a pessoa diga que pagou: "freela 1200", mas "paguei o freela 300". */
+const GANHOS = ["freela", "freelance", "frila", "comissao", "bonus"];
 const ME_PAGARAM = ["pagaram", "mandaram"];
 /** "Ana me pagou 50", "minha mãe me deu 100": quem mandou o dinheiro. */
 const ME_PAGOU =
   /^(?:[oa]\s+)?(\p{L}+(?:\s+\p{L}+){0,2}?)\s+me\s+(?:pagou|devolveu|mandou|passou|transferiu|enviou|deu|reembolsou|fez(?:\s+um)?(?=\s+pix))\s+/iu;
+/** "Ana vai me pagar 50 dia 5": ainda não entrou. */
+const VAI_ME_PAGAR = /^(?:[oa]\s+)?(\p{L}+(?:\s+\p{L}+){0,2}?)\s+(?:vai|ficou\s+de)\s+me\s+(?:pagar|devolver|mandar|passar|transferir|dar)\s+/iu;
+/** Lugares onde se guarda dinheiro: mandar para lá é investir, tirar de lá não é gastar. */
+const GUARDADO = /^(?:poupanca|reserva|cofrinho|caixinha)$/;
 /** Verbos que viram o nome do lançamento quando não sobra outro. */
 const VIRAM_NOME: Record<string, string> = {
   emprestei: "Empréstimo",
@@ -86,6 +95,10 @@ const LIGACOES = new Set([
   "r",
   "rs",
   "real",
+  "conto",
+  "contos",
+  "pila",
+  "pilas",
   "e",
   "um",
   "uma",
@@ -119,6 +132,16 @@ export function juntarCentavos(texto: string): string {
     .replace(/(?<![\d/.,])(\d{1,2})\s+centavos?\b/gi, (_, c: string) => `0,${c.padStart(2, "0")}`);
 }
 
+/** Em dezembro, "5 de janeiro" é o que está chegando, e não o de quase um ano atrás. */
+function dataPerto(dia: number, mes: number, hoje: string): string | null {
+  const passada = dataPassada(dia, mes, hoje);
+  if (!passada) return null;
+  const mesSeguinte = `${Number(passada.slice(0, 4)) + 1}${passada.slice(4, 7)}`;
+  if (dia > diasNoMes(mesSeguinte)) return passada;
+  const seguinte = `${mesSeguinte}${passada.slice(7)}`;
+  return seguinte <= somarDias(hoje, 45) && passada < somarDias(hoje, -240) ? seguinte : passada;
+}
+
 /** Dia e mês sem ano: o mais recente que já passou. null quando o dia não existe ("31/02"). */
 function dataPassada(dia: number, mes: number, hoje: string): string | null {
   if (mes < 1 || mes > 12 || dia < 1) return null;
@@ -133,6 +156,14 @@ function dataPassada(dia: number, mes: number, hoje: string): string | null {
 export function interpretarTexto(textoOriginal: string, hoje: string, regras: RegraCategorizacao[] = []): LancamentoInterpretado | null {
   let original = juntarCentavos(textoOriginal.trim());
   if (!original) return null;
+  const vai = original.match(VAI_ME_PAGAR);
+  if (vai) original = `receber ${original.slice(vai[0].length)} de ${vai[1]}`;
+  // Comprado para outro dia ("bolo pra amanhã 50") foi pago hoje.
+  original = original.replace(/\s+(?:pra|para)\s+amanh[aã](?=\s|$)/gi, "");
+  const aVencer = lerVencimento(original, hoje);
+  if (aVencer) original = `${aVencer.receber ? "recebi " : ""}${aVencer.texto}`;
+  // A guia do MEI: aqui "das" é o nome dela, e não uma ligação.
+  original = original.replace(/(?<=^|\s)das\s+(mei|simples)(?=\s|$)/gi, (_, g: string) => `DAS-${g.toUpperCase()}`);
   const quem = original.match(ME_PAGOU);
   const pagador = quem && !LIGACOES.has(semAcento(quem[1].toLowerCase())) ? quem[1].replace(/^(meu|minha)\s+/i, "") : null;
   if (pagador) original = `recebi ${original.slice(quem![0].length)}`;
@@ -152,7 +183,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
       const [dia, mes] = [Number(dm[1]), Number(dm[2])];
       const ano = dm[3] && (dm[3].length === 2 ? `20${dm[3]}` : dm[3]);
       const inteira = ano && mes >= 1 && mes <= 12 && dia >= 1 && dia <= diasNoMes(`${ano}-${dm[2].padStart(2, "0")}`);
-      const lida = ano ? (inteira ? `${ano}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}` : null) : dataPassada(dia, mes, hoje);
+      const lida = ano ? (inteira ? `${ano}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}` : null) : dataPerto(dia, mes, hoje);
       if (lida) data = lida;
       continue;
     }
@@ -184,7 +215,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     const dia = /^\d{1,2}$/.test(tokens[inicio]?.n ?? "") ? Number(tokens[inicio].n) : 0;
     const mesDito = dia && tokens[inicio + 1]?.n === "de" ? MESES_NOME.indexOf(tokens[inicio + 2]?.n) + 1 : 0;
     if (mesDito) {
-      data = dataPassada(dia, mesDito, hoje) ?? data;
+      data = dataPerto(dia, mesDito, hoje) ?? data;
       i = inicio + 2;
       continue;
     }
@@ -235,7 +266,8 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
   if (palavras.some((p) => VERBOS_INVEST.includes(p))) tipo = "investimento";
   else if (
     palavras.some((p) => VERBOS_ENTRADA.includes(p) || SINAIS_ENTRADA.includes(p) || ME_PAGARAM.includes(p)) ||
-    /^(bolsa familia|auxilio brasil)\b/.test(textoN) ||
+    /^(bolsa familia|auxilio brasil|decimo terceiro)\b/.test(textoN) ||
+    (palavras.some((p) => GANHOS.includes(p)) && !palavras.some((p) => VERBOS_SAIDA.includes(p))) ||
     (palavras.includes("peguei") && palavras.some((p) => p === "emprestado" || p === "emprestada")) ||
     PALAVRAS_SALARIO.some((p) => textoN === p || textoN.startsWith(p + " "))
   )
@@ -279,12 +311,31 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     }
   }
 
+  // "transferi 200 para poupança" é guardar; "tirei 100 da poupança" é o dinheiro voltando.
+  let guardado = "";
+  if (tipo === "saida" && pessoa && GUARDADO.test(normalizar(pessoa))) {
+    tipo = "investimento";
+    guardado = pessoa;
+    pessoa = null;
+  } else if (tipo === "saida" && palavras.some((p) => p === "tirei" || p === "resgatei")) {
+    const onde = palavras.find((p) => GUARDADO.test(p));
+    if (onde) {
+      tipo = "entrada";
+      guardado = `Resgate d${onde === "cofrinho" ? "o" : "a"} ${tokens.find((t) => t.n === onde)!.orig.toLowerCase()}`;
+    }
+  }
+
   // 6) Descrição = o que sobrou, sem verbos e conectivos
   const todasVerbos = new Set([...VERBOS_ENTRADA, ...ME_PAGARAM, ...VERBOS_INVEST, ...VERBOS_SAIDA]);
   const nomes = tokens.map((t) => !todasVerbos.has(t.n) && !LIGACOES.has(t.n));
   // A ligação entre duas palavras do nome faz parte dele: "arroz e feijão", "pão de queijo".
-  const resto = tokens.filter((t, i) => nomes[i] || (NO_MEIO.test(t.n) && nomes[i - 1] && nomes[i + 1])).map((t) => VIRAM_NOME[t.n] ?? t.orig);
-  let descricao = resto.join(" ").trim();
+  const resto = tokens
+    .filter((t, i) => nomes[i] || (NO_MEIO.test(t.n) && nomes[i - 1] && nomes[i + 1]))
+    .map((t, i, l) =>
+      // "vendi um bolo" → "Venda de bolo"
+      t.n === "vendi" && l[i + 1] && !NO_MEIO.test(l[i + 1].n) ? "Venda de" : (VIRAM_NOME[t.n] ?? t.orig),
+    );
+  let descricao = guardado || resto.join(" ").trim();
   if (descricao) descricao = descricao.charAt(0).toUpperCase() + descricao.slice(1);
   if (!descricao) {
     if (pessoa) descricao = pessoa;
@@ -303,5 +354,16 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
   }
   if (tipo === "entrada" && PALAVRAS_SALARIO.includes(normalizar(descricao))) descricao = "Salário";
 
-  return { tipo, valorCentavos, data, descricao, categoria, pessoa, formaPagamento, ehPagamentoFatura: ehFatura };
+  if (aVencer) data = aVencer.data;
+  return {
+    tipo,
+    valorCentavos,
+    data,
+    vencimento: aVencer || data > hoje ? data : null,
+    descricao,
+    categoria,
+    pessoa,
+    formaPagamento,
+    ehPagamentoFatura: ehFatura,
+  };
 }

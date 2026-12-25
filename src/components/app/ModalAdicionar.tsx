@@ -17,6 +17,7 @@ export interface Preenchido {
 import { Folha } from "@/components/ui/Folha";
 import { cancelarLancamentos, criarLancamento } from "@/app/acoes-lancamentos";
 import { hojeISO } from "@/lib/financas/datas";
+import { lerEntreContas } from "@/lib/financas/entre-contas";
 import { lerFrase, type FraseLida } from "@/lib/financas/frase";
 import { lerVarias } from "@/lib/financas/varias";
 import { categoriaDaLista, sugerirCategoria } from "@/lib/financas/categorias";
@@ -118,7 +119,9 @@ export function ModalAdicionar({
 
   // Com o valor digitado no campo dele, o texto é só a descrição ("Parcela 2 de 5" não vira R$ 5).
   const lida = tocados.has("valorCentavos") ? null : lerFrase(texto, base.tipo, hoje, dados.regras);
-  const tipo = tocados.has("tipo") ? base.tipo : (lida?.tipo ?? base.tipo);
+  // "transferi 200 para poupança": o dinheiro só muda de conta.
+  const entreContas = lida && !tocados.has("tipo") ? lerEntreContas(texto, dados.contas, base.contaId) : null;
+  const tipo = tocados.has("tipo") ? base.tipo : entreContas ? "transferencia" : (lida?.tipo ?? base.tipo);
   const sugeridaId = tipo === "saida" ? idCategoria(lida?.tipo === "saida" ? lida.categoria : sugerirCategoria(texto, dados.regras)) : null;
   const ler = <C extends keyof EstadoLancamento>(campo: C, valor: EstadoLancamento[C] | null | undefined) =>
     tocados.has(campo) ? base[campo] : (valor ?? base[campo]);
@@ -126,14 +129,20 @@ export function ModalAdicionar({
     ...base,
     tipo,
     valorCentavos: lida?.valorCentavos ?? base.valorCentavos,
-    descricao: lida ? lida.descricao : texto,
+    descricao: entreContas ? "" : lida ? lida.descricao : texto,
     // null é uma leitura também: "Caio me deve 50" não tem dia certo.
     data: lida && !tocados.has("data") && lida.data !== hoje ? lida.data : base.data,
     // A categoria escolhida para um gasto não serve quando o texto vira uma entrada.
     categoriaId: tipo === base.tipo ? ler("categoriaId", sugeridaId) : sugeridaId,
-    pessoa: ler("pessoa", lida?.pessoa),
+    pessoa: ler("pessoa", entreContas ? "" : lida?.pessoa),
+    contaId: ler("contaId", entreContas?.de),
+    contaDestinoId: ler("contaDestinoId", entreContas?.para),
+    // "vence dia 28": fica em aberto, e não como pago.
+    vencimento: ler("vencimento", lida?.vencimento),
+    status: ler("status", lida?.vencimento ? "pendente" : null),
     formaPagamento: ler("formaPagamento", lida?.formaPagamento),
   };
+  const aVencer = estado.status !== "pago" && !!estado.vencimento && estado.vencimento === estado.data;
   // "gás 110 e água 20": cada compra vira um lançamento. Se a pessoa já mexeu em algum campo, ela fala de um só.
   const compras: Compra[] | null =
     umaSo || tocados.size || arquivos.length
@@ -148,6 +157,7 @@ export function ModalAdicionar({
             categoriaId: l.tipo === "saida" ? idCategoria(l.categoria) : null,
             pessoa: l.pessoa ?? "",
             formaPagamento: l.formaPagamento,
+            ...(l.vencimento && { vencimento: l.vencimento, status: "pendente" as const }),
           },
           parcelas: l.data ? l.parcelas : 1,
         })) ?? null);
@@ -190,9 +200,10 @@ export function ModalAdicionar({
     preencher({
       tipo: r.tipo,
       valorCentavos: r.valorCentavos ?? 0,
-      data: r.espera ? null : r.data,
+      data: r.espera ? r.vencimento : r.data,
       descricao: r.descricao,
       pessoa: r.pessoa ?? "",
+      ...(r.vencimento && { vencimento: r.vencimento, status: "pendente" as const }),
       ...(r.formaPagamento && { formaPagamento: r.formaPagamento }),
     });
     navigator.vibrate?.([8, 40, 8]);
@@ -227,7 +238,12 @@ export function ModalAdicionar({
     setAvisoFora("Lido do texto que você colou. Confira e salve.");
   }
 
-  function mudar(p: Partial<EstadoLancamento>) {
+  function mudar(mudanca: Partial<EstadoLancamento>) {
+    // Mudou o dia de uma conta a vencer: o vencimento acompanha. Um dia que já chegou é pagamento feito.
+    const p =
+      aVencer && mudanca.data !== undefined
+        ? { ...mudanca, ...(mudanca.data && mudanca.data > hoje ? { vencimento: mudanca.data } : { vencimento: null, status: "pago" as const }) }
+        : mudanca;
     setErro(null);
     setDuplicata(null);
     // Corrigiu o valor que veio do texto: ele deixa de ser lido, e o campo passa a mostrar só a descrição.
@@ -310,7 +326,8 @@ export function ModalAdicionar({
       ultimoEnvio.current = null;
       setArquivos([]);
       // O próximo continua no mesmo dia e na mesma conta.
-      if (outro) recomecar({ ...estadoVazio(dados, estado.tipo, hoje), data: estado.data, contaId: estado.contaId });
+      if (outro)
+        recomecar({ ...estadoVazio(dados, estado.tipo, hoje), data: aVencer ? hoje : estado.data, contaId: entreContas ? base.contaId : estado.contaId });
       else onFechar();
     };
     // Sem internet: guarda no aparelho e envia sozinho quando a conexão voltar.
@@ -464,7 +481,7 @@ export function ModalAdicionar({
                     ? `Ouvi: “${ouvido}”. Confira e salve.`
                     : compras
                       ? "Separei uma compra em cada linha."
-                      : lida && lida.descricao && lida.descricao !== texto.trim()
+                      : lida && !entreContas && lida.descricao && lida.descricao !== texto.trim()
                         ? `Fica como “${lida.descricao}”`
                         : !texto && "Escreva junto o valor e o dia, ou cole o texto de um comprovante."}
               </p>
@@ -483,6 +500,7 @@ export function ModalAdicionar({
               dados={dados}
               hoje={hoje}
               parcelas={{ n: parcelas, mudar: setParcelasEscolhidas }}
+              aberta={aVencer}
             />
             <div className="space-y-2">
               <ArquivosEscolhidos arquivos={arquivos} onRemover={(i) => setArquivos((l) => l.filter((_, n) => n !== i))} />

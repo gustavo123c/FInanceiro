@@ -5,6 +5,7 @@ import { usuarioAtual } from "@/lib/supabase/server";
 import { chaveDuplicata, normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
+import { dizerVencimento } from "@/lib/financas/frase";
 import { foraDoNormal } from "@/lib/financas/comparativo";
 import { erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
@@ -95,7 +96,11 @@ export async function criarLancamento(
     }
     revalidar();
     const sinal = t.tipo === "entrada" ? "+" : t.tipo === "saida" ? "−" : "";
-    let mensagem = `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo`;
+    // Conta em aberto ainda não saiu nem entrou: a mensagem diz quando vence.
+    const emAberto = !!t.vencimento && !!t.status && t.status !== "pago" && (t.tipo === "saida" || t.tipo === "entrada");
+    let mensagem = emAberto
+      ? `${descricao} ${formatarBRL(t.valorCentavos)} salvo em aberto, ${dizerVencimento(t.tipo, t.vencimento!, hojeISO())}`
+      : `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo`;
     // Gasto bem acima do que costuma ser nessa categoria (últimos 4 meses): avisa junto, sem travar nada.
     if (t.tipo === "saida" && t.categoriaId && t.data) {
       const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);

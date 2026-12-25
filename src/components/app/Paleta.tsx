@@ -8,7 +8,9 @@ import { buscarLancamentos, type ResultadoBusca } from "@/app/acoes-lancamentos"
 import { normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { dizerData, intencaoDaBusca, type FraseLida } from "@/lib/financas/frase";
+import { categoriaDaLista } from "@/lib/financas/categorias";
+import { lerEntreContas } from "@/lib/financas/entre-contas";
+import { dizerQuando, intencaoDaBusca, type FraseLida } from "@/lib/financas/frase";
 import { lerVarias } from "@/lib/financas/varias";
 import { alternarPrivado } from "@/lib/preferencias";
 import { ValorTransacao } from "@/components/ui/Valor";
@@ -29,7 +31,7 @@ interface Comando {
 const VERBO = { saida: "Lançar gasto", entrada: "Lançar entrada", transferencia: "Lançar transferência", investimento: "Lançar investimento" };
 
 function resumoDaFrase(f: FraseLida, hoje: string): string {
-  return [f.descricao, `${formatarBRL(f.valorCentavos)}${f.parcelas > 1 ? ` em ${f.parcelas}x` : ""}`, f.categoria, dizerData(f.data, hoje)]
+  return [f.descricao, `${formatarBRL(f.valorCentavos)}${f.parcelas > 1 ? ` em ${f.parcelas}x` : ""}`, f.categoria, dizerQuando(f, hoje)]
     .filter(Boolean)
     .join(" · ");
 }
@@ -118,10 +120,21 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
   if (intencao && "pergunta" in intencao) agora.push(perguntarTexto);
   else if (intencao && podeEditar) {
     const varias = lerVarias(q, "saida", hoje, dados.regras);
+    const entreContas = lerEntreContas(q, dados.contas, dados.contas[0]?.id ?? null);
+    const nomeDaConta = (id: string) => dados.contas.find((c) => c.id === id)?.nome;
+    const nomesCats = dados.categorias.filter((c) => !c.arquivada).map((c) => c.nome);
     agora.push(
       varias
         ? lancarTexto(`Lançar os ${varias.length}`, varias.map((f) => `${f.descricao} ${formatarBRL(f.valorCentavos)}`).join(" · "))
-        : lancarTexto(VERBO[intencao.lancar.tipo], resumoDaFrase(intencao.lancar, hoje)),
+        : entreContas
+          ? lancarTexto(
+              VERBO.transferencia,
+              `${nomeDaConta(entreContas.de)} → ${nomeDaConta(entreContas.para)} · ${formatarBRL(intencao.lancar.valorCentavos)}`,
+            )
+          : lancarTexto(
+              VERBO[intencao.lancar.tipo],
+              resumoDaFrase({ ...intencao.lancar, categoria: categoriaDaLista(intencao.lancar.categoria, nomesCats) }, hoje),
+            ),
     );
   } else if (termo.length > 2 && !achou.length && !resultados.length) agora.push(perguntarTexto);
   const filtrados = [...agora, ...achou];

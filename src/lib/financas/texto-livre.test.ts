@@ -72,8 +72,9 @@ describe("texto livre", () => {
     });
   });
 
-  it("dd/mm no futuro vira ano anterior", () => {
-    expect(ler("bar 50 25/12").data).toBe("2025-12-25");
+  it("dd/mm no futuro: longe é o do ano anterior; perto é o que está chegando", () => {
+    expect(ler("bar 50 25/06").data <= HOJE).toBe(true);
+    expect(ler("bar 50 25/12")).toMatchObject({ data: "2026-12-25", vencimento: "2026-12-25" });
   });
 
   it("aprende com regras do usuário", () => {
@@ -105,7 +106,7 @@ describe("texto livre", () => {
     ["o joão me fez um pix de 80", { pessoa: "João", formaPagamento: "pix", valorCentavos: 8000 }],
     ["minha mãe me deu 100", { pessoa: "Mãe" }],
     ["me pagaram 300", { descricao: "Entrada", pessoa: null }],
-    ["vendi a bike por 700", { descricao: "Venda bike", pessoa: null }],
+    ["vendi a bike por 700", { descricao: "Venda de bike", pessoa: null }],
     ["venda do sofá 300", { descricao: "Venda do sofá", pessoa: null }],
     ["reembolso 45,90", { descricao: "Reembolso" }],
     ["estorno netflix 55,90", { descricao: "Estorno netflix" }],

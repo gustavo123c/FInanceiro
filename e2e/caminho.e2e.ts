@@ -74,6 +74,15 @@ test("um campo só: busca, lança e pergunta", async ({ page }) => {
   await janela(page).getByRole("button", { name: "Salvar os 2" }).click();
   await expect(aviso(page, "2 lançamentos salvos")).toBeVisible();
 
+  // Conta que ainda vai vencer fica em aberto, e não como paga.
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await campo.fill("internet 99 vence amanhã");
+  await expect(janela(page).getByRole("option").first()).toContainText("vence amanhã");
+  await campo.press("Enter");
+  await expect(page.getByLabel("O que foi?")).toHaveValue("internet 99 vence amanhã");
+  await janela(page).getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(aviso(page, "salvo em aberto, vence amanhã")).toBeVisible();
+
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   await campo.fill("quanto gastei com padaria?");
   await expect(janela(page).getByRole("option").first()).toContainText("Perguntar");

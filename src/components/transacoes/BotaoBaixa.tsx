@@ -110,7 +110,7 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
                   aria-label="Outra data"
                   value={data}
                   onChange={(e) => setData(e.target.value)}
-                  className="chip tabular cursor-pointer bg-transparent"
+                  className="chip tabular cursor-pointer"
                   data-ativo={data !== hoje && data !== ontem}
                 />
               </div>

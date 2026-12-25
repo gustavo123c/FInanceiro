@@ -12,10 +12,10 @@ const MAX = 12;
 const SEPARADOR = /(\s+e\s+|\s*[,;]\s+|\s*;|\s+\+\s*|\s*\n\s*)/i;
 
 const DIA =
-  "(?:hoje|hj|ontem|anteontem|amanha|(?:n[oa] )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:-feira)?|(?:no )?dia \\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)";
+  "(?:(?:vence|ate) )?(?:hoje|hj|ontem|anteontem|amanha|(?:n[oa] )?(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:-feira)?|(?:no )?dia \\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)";
 const FORMA = "(?:(?:no|na|em|via|de) )?(?:pix|cartao|credito|debito|dinheiro|especie|boleto)";
 /** Tudo o que pode vir depois do valor sem que ele deixe de ser o valor: "50 no pix ontem", "3000 em 10x". */
-const SO_ACOMPANHA = new RegExp(`^(?:${DIA}|${FORMA}|reais|real|contos?|pilas?|(?:em )?\\d{1,2} ?(?:x|vezes))(?: |$)`);
+const SO_ACOMPANHA = new RegExp(`^(?:${DIA}|${FORMA}|reais|real|contos?|pilas?|(?:do )?mes que vem|(?:em )?\\d{1,2} ?(?:x|vezes))(?: |$)`);
 const LUGAR = /^(?:no|na|nos|nas|em|com|do|da|dos|das|pro|pra|para)\s+\S/;
 const VERBO = /^(?:recebi|ganhei|vendi|investi|apliquei|guardei|paguei|gastei|comprei|mandei|enviei|transferi|dei|devo)$/;
 /** Estes valem para o que vem depois: "recebi 50 da Ana e 30 do Caio". */
@@ -45,10 +45,18 @@ function completo(trecho: string): boolean {
   return false;
 }
 
+/** "50 mercado": o valor antes do nome. "2 pizzas" é quantidade. */
+function valorPrimeiro(trecho: string): boolean {
+  const m = simples(trecho).match(/^(r\$\s*)?(\d[\d.]*(?:,\d{1,2})?) (?!x\b|vezes\b)[a-z][^\d]*$/);
+  return !!m && (!!m[1] || m[2].includes(",") || (parseValorBR(m[2]) ?? 0) >= 500);
+}
+
 /** Os pedaços da frase, um por compra. Uma compra só (ou dúvida): lista com um pedaço. */
 export function separarCompras(texto: string): string[] {
   const inteira = juntarCentavos(texto.trim());
   const partes = inteira.split(SEPARADOR);
+  const pedacos = partes.filter((_, i) => i % 2 === 0 && partes[i].trim());
+  if (pedacos.length > 1 && pedacos.length <= MAX && pedacos.every(valorPrimeiro)) return pedacos.map((p) => p.trim());
   const compras: string[] = [];
   let atual = "";
   for (let i = 0; i < partes.length; i += 2) {
@@ -87,7 +95,7 @@ export function lerVarias(texto: string, tipoEscolhido: TipoMovimento, hoje: str
   const forma = comForma.length === 1 && itens.at(-1)!.formaPagamento;
   return itens.map((l) => ({
     ...l,
-    ...(paraTodas && l.data && { data: itens[i].data }),
+    ...(paraTodas && l.data && { data: itens[i].data, vencimento: itens[i].vencimento }),
     ...(forma && { formaPagamento: forma }),
   }));
 }

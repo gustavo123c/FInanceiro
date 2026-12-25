@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { exigirComDados, listarCategorias, listarRegras } from "@/lib/dados";
+import { comNomesDasCategorias } from "@/lib/financas/categorias";
 import { hojeISO } from "@/lib/financas/datas";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { ImportarPlanilha } from "./ImportarPlanilha";
@@ -13,7 +14,8 @@ async function Conteudo() {
   const {
     dados: [categorias, regras],
   } = await exigirComDados((u) => Promise.all([listarCategorias(u.supabase), listarRegras(u.supabase)]));
-  return <ImportarPlanilha hoje={hojeISO()} categorias={categorias.map((c) => c.nome)} regras={regras} />;
+  const nomes = categorias.map((c) => c.nome);
+  return <ImportarPlanilha hoje={hojeISO()} categorias={nomes} regras={comNomesDasCategorias(regras, nomes)} />;
 }
 
 export default function Planilha() {

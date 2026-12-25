@@ -55,7 +55,7 @@ export function FiltroRecorte({ className = "", campos = CAMPOS_RECORTE }: { cla
         <select
           key={f.campo}
           aria-label={f.rotulo}
-          className="chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 shrink-0 cursor-pointer truncate bg-transparent"
+          className="chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 shrink-0 cursor-pointer truncate"
           data-ativo={!!recorte[f.campo]}
           value={recorte[f.campo] ?? ""}
           onChange={(e) => mudar(f.campo, e.target.value)}
