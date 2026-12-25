@@ -46,13 +46,15 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
 
   return (
     <div className="mx-auto max-w-[900px] space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="mr-auto">
           <h1 className="titulo-pagina">Documentos</h1>
           <p className="text-texto-2 text-[13px]">Contratos, comprovantes, extratos e relatórios da empresa.</p>
         </div>
-        <EnviarDocumento />
-        <div className="w-full max-w-52">
+        <div className="md:order-2">
+          <EnviarDocumento />
+        </div>
+        <div className="w-full max-w-52 md:order-1 md:w-40">
           <p className="text-texto-2 valor text-[12px]">{tamanhoLegivel(usado)} de 500 MB</p>
           <div className="bg-superficie-3 mt-1 h-1.5 overflow-hidden rounded-full" aria-hidden>
             <div className={`h-full rounded-full ${parte > 90 ? "bg-perigo" : "bg-marca"}`} style={{ width: `${usado ? Math.max(2, parte) : 0}%` }} />
@@ -155,7 +157,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                       </button>
                     ) : (
                       <p className="text-texto-3 text-[12.5px]">
-                        {d.registro ? `${ROTULO_REGISTRO[d.registro.tipo]}: ${d.registro.nome}` : "Documento da empresa, sem registro ligado"}
+                        {d.registro ? `${ROTULO_REGISTRO[d.registro.tipo]}: ${d.registro.nome}` : "Sem registro ligado"}
                       </p>
                     )
                   }

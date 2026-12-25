@@ -65,8 +65,8 @@ export interface Pedido<P> {
 /** Embrulha uma rota: confere a chave, trata os erros e responde sem cache. */
 export function rota<P = Record<string, never>>(f: (p: Pedido<P>) => Promise<{ corpo: unknown; status?: number }>) {
   return async (req: NextRequest, { params }: { params: Promise<P> }) => {
+    await io(); // sempre na hora: depende da chave e do relógio. Fora do try, porque no build ele recusa de propósito
     try {
-      await io(); // sempre na hora: depende da chave e do relógio
       const chave = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
       if (!chave) throw new Recusa(401, "Envie a chave no cabeçalho: Authorization: Bearer saldo_…");
       if (!chaveBemEscrita(chave)) throw new Recusa(401, "Chave inválida, vencida ou desligada.");

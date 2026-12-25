@@ -115,13 +115,21 @@ function Tabela({
               l.entrou.realizado ? `${entrou} ${formatarBRL(l.entrou.realizado)}` : "",
               l.saiu.realizado ? `${saiu} ${formatarBRL(l.saiu.realizado)}` : "",
             ].filter(Boolean);
+            // Um dia com um movimento só cabe numa linha: data, movimento e saldo.
+            const curta = l.nome.length <= 8 && feito.length + previsto.length === 1 && feito.length === 1;
             return (
-              <li key={i} className={`py-3 ${i === linhas.length ? "border-t-[1.5px] border-[var(--texto)]" : "border-borda border-t"}`}>
+              <li
+                key={i}
+                className={`${curta ? "py-2.5" : "py-3"} ${i === linhas.length ? "border-t-[1.5px] border-[var(--texto)]" : "border-borda border-t"}`}
+              >
                 <p className={`flex items-baseline justify-between gap-4 text-[15px] ${i === linhas.length ? "font-semibold" : "font-medium"}`}>
-                  <span className="min-w-0 break-words">{l.nome}</span>
+                  <span className="min-w-0 break-words">
+                    {l.nome}
+                    {curta && <span className="text-texto-2 valor ml-3 text-[13px] font-normal">{feito[0]}</span>}
+                  </span>
                   {final && <span className="valor shrink-0">{formatarBRL(ultimo(l) ?? 0)}</span>}
                 </p>
-                {feito.length > 0 && <p className="text-texto-2 valor mt-0.5 text-[13px]">{feito.join(" · ")}</p>}
+                {!curta && feito.length > 0 && <p className="text-texto-2 valor mt-0.5 text-[13px]">{feito.join(" · ")}</p>}
                 {previsto.length > 0 && <p className="text-texto-3 valor mt-0.5 text-[13px]">Previsto: {previsto.join(" · ")}</p>}
               </li>
             );

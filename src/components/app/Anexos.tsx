@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Download, FileSpreadsheet, FileText, Image as IconeImagem, Paperclip, Trash2, Upload, X } from "lucide-react";
+import { ChevronDown, Download, FileSpreadsheet, FileText, Image as IconeImagem, Paperclip, Trash2, Upload, X } from "lucide-react";
 import { excluirAnexo, listarAnexos, mudarCategoriaAnexo } from "@/app/acoes-anexos";
 import { ACEITOS, CATEGORIAS_ANEXO, MAX_POR_VEZ, problemaDoArquivo, tamanhoLegivel, type Anexo, type CategoriaAnexo, type Vinculo } from "@/lib/anexos";
 import { enviarAnexo } from "@/lib/enviar-anexo";
@@ -130,7 +130,7 @@ export function LinhaAnexo({
 
   return (
     <li className="px-3 py-2.5">
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-3 md:items-center">
         <a
           href={endereco}
           target="_blank"
@@ -156,43 +156,41 @@ export function LinhaAnexo({
             {quem && ` · ${quem}`}
           </p>
           {detalhe}
+          {podeEditar && (
+            <span className="relative -ml-1 inline-flex items-center">
+              <select
+                className="text-texto-2 hover:text-texto [&>option]:bg-superficie [&>option]:text-texto [field-sizing:content] min-h-9 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-1 text-[13px] md:min-h-7"
+                aria-label={`Tipo de documento de ${a.nome}`}
+                value={a.categoria}
+                onChange={(e) => void trocar(e.target.value as CategoriaAnexo)}
+              >
+                {Object.entries(CATEGORIAS_ANEXO).map(([id, rotulo]) => (
+                  <option key={id} value={id}>
+                    {rotulo}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="text-texto-3 pointer-events-none absolute right-1 size-3.5" aria-hidden />
+            </span>
+          )}
         </div>
-      </div>
-      <div className="mt-1 flex items-center gap-1 pl-[52px]">
-        {podeEditar && (
-          <select
-            className="chip [&>option]:bg-superficie [&>option]:text-texto cursor-pointer bg-transparent"
-            aria-label={`Tipo de documento de ${a.nome}`}
-            value={a.categoria}
-            onChange={(e) => void trocar(e.target.value as CategoriaAnexo)}
-          >
-            {Object.entries(CATEGORIAS_ANEXO).map(([id, rotulo]) => (
-              <option key={id} value={id}>
-                {rotulo}
-              </option>
-            ))}
-          </select>
-        )}
-        <a
-          href={`${endereco}?baixar=1`}
-          className="btn btn-fantasma btn-icone ml-auto size-11 shrink-0 md:size-8"
-          aria-label={`Baixar ${a.nome}`}
-          data-dica="Baixar"
-        >
-          <Download className="size-4" />
-        </a>
-        {podeEditar && (
-          <button
-            type="button"
-            className="btn btn-fantasma btn-icone hover:text-perigo size-11 shrink-0 md:size-8"
-            aria-label={`Excluir ${a.nome}`}
-            aria-expanded={confirmando}
-            data-dica="Excluir"
-            onClick={() => setConfirmando(!confirmando)}
-          >
-            <Trash2 className="size-4" />
-          </button>
-        )}
+        <div className="-mr-2 flex shrink-0 self-start md:mr-0 md:self-center">
+          <a href={`${endereco}?baixar=1`} className="btn btn-fantasma btn-icone size-11 md:size-8" aria-label={`Baixar ${a.nome}`} data-dica="Baixar">
+            <Download className="size-4" />
+          </a>
+          {podeEditar && (
+            <button
+              type="button"
+              className="btn btn-fantasma btn-icone hover:text-perigo size-11 md:size-8"
+              aria-label={`Excluir ${a.nome}`}
+              aria-expanded={confirmando}
+              data-dica="Excluir"
+              onClick={() => setConfirmando(!confirmando)}
+            >
+              <Trash2 className="size-4" />
+            </button>
+          )}
+        </div>
       </div>
       {confirmando && (
         <div role="alert" className="bg-perigo-suave mt-2 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[13px]">
