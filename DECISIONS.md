@@ -194,4 +194,8 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Regras fora das telas:** `src/lib/lancamentos` (montar um lançamento), `src/lib/financas/lista.ts` (filtrar, somar, agrupar). O site e a API usam as mesmas.
 - **API v1** (`docs/API.md`): a chave só existe no banco como resumo sha256, e toda leitura ou gravação passa por funções `api_*` que filtram
   pela empresa dela. Não há chave de administrador no site. O autor é quem criou a chave; se a pessoa sai da empresa, a chave para.
+- **Mês em andamento contra o mesmo ponto do anterior.** 5 dias de dezembro se comparam com 5 de novembro (`intervaloAnterior` com `hoje`).
+  A tela diz uma vez só com o que está comparando.
+- **Juntar categorias ou pessoas** é uma função só no banco (tudo ou nada) e leva também regras, metas e documentos.
+- **Acessibilidade conferida com o axe** (WCAG 2.2 AA) nas telas de dentro, no claro e no escuro, sem pendências em 25/12/2026.
 - **Janelas fora do primeiro carregamento** (`Janelas.tsx`): são baixadas quando o aparelho fica livre, ou na hora, se a pessoa pedir antes.

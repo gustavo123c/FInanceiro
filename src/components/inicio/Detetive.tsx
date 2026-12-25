@@ -38,9 +38,32 @@ export function AvisosDetetive({ d, limite = 3 }: { d: Detetive; limite?: number
   );
 }
 
+/** Quantas aparecem antes de "Ver mais": as maiores vêm primeiro. */
+const A_VISTA = 5;
+
 /** Relatórios: tudo o que se repete todo mês, com o custo por mês e por ano. */
 export function CartaoAssinaturas({ d }: { d: Detetive }) {
   if (!d.assinaturas.length) return null;
+  const linha = (a: Detetive["assinaturas"][number]) => {
+    const aumento = d.aumentos.find((x) => x.descricao === a.descricao);
+    return (
+      <li key={a.descricao} className="flex items-center gap-3 py-2.5 text-[14px]">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{a.descricao}</span>
+          <span className="text-texto-3 block text-[12px]">
+            {a.cadastrada ? "Cadastrada em Ajustes" : a.meses >= 2 ? `Em ${a.meses} meses seguidos` : "Serviço de assinatura"}
+            {a.grupo ? ` · ${a.grupo}` : ""}
+          </span>
+        </span>
+        {aumento && (
+          <span className="text-alerta flex items-center gap-1 text-[12px]">
+            <AlertTriangle className="size-3.5" aria-hidden /> subiu
+          </span>
+        )}
+        <span className="valor shrink-0">{formatarBRL(a.valorMensal)}</span>
+      </li>
+    );
+  };
   return (
     <section aria-labelledby="titulo-assinaturas" className="painel">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -56,28 +79,15 @@ export function CartaoAssinaturas({ d }: { d: Detetive }) {
       <div className="mt-3">
         <AvisosDetetive d={d} limite={6} />
       </div>
-      <ul className="divide-borda mt-2 divide-y">
-        {d.assinaturas.map((a) => {
-          const aumento = d.aumentos.find((x) => x.descricao === a.descricao);
-          return (
-            <li key={a.descricao} className="flex items-center gap-3 py-2.5 text-[14px]">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{a.descricao}</span>
-                <span className="text-texto-3 block text-[12px]">
-                  {a.cadastrada ? "Cadastrada em Ajustes" : a.meses >= 2 ? `Em ${a.meses} meses seguidos` : "Serviço de assinatura"}
-                  {a.grupo ? ` · ${a.grupo}` : ""}
-                </span>
-              </span>
-              {aumento && (
-                <span className="text-alerta flex items-center gap-1 text-[12px]">
-                  <AlertTriangle className="size-3.5" aria-hidden /> subiu
-                </span>
-              )}
-              <span className="valor shrink-0">{formatarBRL(a.valorMensal)}</span>
-            </li>
-          );
-        })}
-      </ul>
+      <ul className="divide-borda mt-2 divide-y">{d.assinaturas.slice(0, A_VISTA).map(linha)}</ul>
+      {d.assinaturas.length > A_VISTA && (
+        <details className="group">
+          <summary className="text-marca flex min-h-11 cursor-pointer list-none items-center text-[14px] font-medium group-open:hidden hover:underline">
+            Ver mais {d.assinaturas.length - A_VISTA}
+          </summary>
+          <ul className="divide-borda border-borda divide-y border-t">{d.assinaturas.slice(A_VISTA).map(linha)}</ul>
+        </details>
+      )}
     </section>
   );
 }

@@ -172,7 +172,7 @@ export function gerarInsights(movs: Movimento[], anteriores: Movimento[], modo: 
     .sort((a, b) => Math.abs(b.total - b.anterior) - Math.abs(a.total - a.anterior))[0];
   if (comp) {
     out.push(
-      `${comp.categoria} ${comp.variacao! > 0 ? "subiu" : "caiu"} ${pct(comp.variacao!)} vs. ${rotuloAnterior} (${formatarBRL(comp.anterior)} → ${formatarBRL(comp.total)}).`,
+      `${comp.categoria} ${comp.variacao! > 0 ? "subiu" : "caiu"} ${pct(comp.variacao!)} em relação a ${rotuloAnterior} (${formatarBRL(comp.anterior)} → ${formatarBRL(comp.total)}).`,
     );
   }
 

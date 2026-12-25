@@ -39,13 +39,14 @@ const ehPeriodo = (v: unknown): v is Periodo => PERIODOS.some((p) => p.valor ===
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 
-function Variacao({ atual, anterior, rotulo, bomSubir }: { atual: number; anterior: number; rotulo: string; bomSubir?: boolean }) {
+/** Quanto mudou. Com o que se compara está dito uma vez só, no alto da página. */
+function Variacao({ atual, anterior, bomSubir }: { atual: number; anterior: number; bomSubir?: boolean }) {
   const v = variacaoPercentual(atual, anterior);
-  if (v === null) return <p className="text-texto-3 mt-1 text-[12px]">Sem dados {rotulo.startsWith("o ") ? `d${rotulo}` : `de ${rotulo}`}</p>;
+  if (v === null) return <p className="text-texto-3 mt-1 text-[13px]">sem comparação</p>;
   const cor = v === 0 ? "text-texto-3" : bomSubir && v > 0 ? "text-entrada" : "text-texto-2";
   return (
-    <p className={`mt-1 text-[12px] ${cor}`}>
-      <span aria-hidden>{v > 0 ? "▲" : v < 0 ? "▼" : "="}</span> <span className="tabular">{Math.abs(v)}%</span> vs. {rotulo}
+    <p className={`tabular mt-1 text-[13px] ${cor}`}>
+      <span aria-hidden>{v > 0 ? "▲" : v < 0 ? "▼" : "="}</span> <span className="sr-only">{v > 0 ? "subiu" : v < 0 ? "caiu" : "igual,"}</span> {Math.abs(v)}%
     </p>
   );
 }
@@ -144,16 +145,17 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
 
   return (
     <div className="space-y-5 md:space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:items-end md:gap-4">
         <div>
           <h1 className="titulo-pagina">Resumo do mês</h1>
           <p className="text-texto-2 text-[13px]">
             {empresa.nome} · {tituloPeriodo}
             {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
           </p>
+          <p className="text-texto-3 text-[13px]">Comparado com {rotuloAnt}</p>
         </div>
         <div className="nao-imprimir flex gap-2">
-          <BotaoPerguntar />
+          <BotaoPerguntar className="btn btn-secundario btn-sm max-lg:hidden" />
           <BotaoImprimir />
         </div>
         <nav aria-label="Período" className="nao-imprimir trilho -mx-4 flex w-full gap-1.5 overflow-x-auto px-4 md:mx-0 md:gap-1 md:px-0">
@@ -205,14 +207,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           <div key={rotulo} className="painel min-w-0">
             <p className="text-texto-3 text-[12px]">{rotulo}</p>
             <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{formatarBRL(v)}</p>
-            <Variacao atual={v} anterior={a} rotulo={rotuloAnt} bomSubir={bom} />
+            <Variacao atual={v} anterior={a} bomSubir={bom} />
           </div>
         ))}
         <div className="painel col-span-2 lg:col-span-1">
           <p className="text-texto-3 text-[12px]">Taxa de economia</p>
           <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{taxa === null ? "—" : pct(taxa)}</p>
           <p className="text-texto-3 mt-1 text-[12px]">
-            {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `${pct(taxaAnt)} em ${rotuloAnt}`}
+            {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `antes, ${pct(taxaAnt)}`}
           </p>
         </div>
       </section>
@@ -255,14 +257,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         {!recorte.centro && <ResultadoPorGrupo por="centro" movs={doAtual} modo={modo} link={(id) => link(periodo, { centro: id })} />}
       </div>
 
-      {detetive && <CartaoAssinaturas d={detetive} />}
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section aria-labelledby="titulo-cats" className="painel min-w-0 lg:col-span-7">
           <h2 id="titulo-cats" className="titulo-secao">
             Em que categorias gastei?
           </h2>
-          <p className="text-texto-2 mt-0.5 mb-4 text-[13px]">Comparado com {rotuloAnt}.</p>
+          <p className="text-texto-2 mt-0.5 mb-4 text-[13px]">A parte de cada uma e quanto mudou.</p>
           {categorias.length === 0 ? (
             <p className="text-texto-2 text-[14px]">Nenhum gasto no período.</p>
           ) : (
@@ -353,6 +353,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           ).
         </p>
       )}
+
+      {detetive && <CartaoAssinaturas d={detetive} />}
     </div>
   );
 }

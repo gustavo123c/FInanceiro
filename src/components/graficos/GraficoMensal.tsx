@@ -27,12 +27,13 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
       : [];
   const topo = pos[pos.length - 1];
   const fundo = neg.length ? neg[neg.length - 1] : 0;
-  const marcas = [...neg.reverse(), ...pos];
   const y = (v: number) => m.t + ((topo - v) / (topo - fundo)) * h;
   const banda = meses.length ? w / meses.length : 0;
   const barra = Math.max(4, Math.min(22, banda * 0.28));
   const cx = (i: number) => m.l + banda * i + banda / 2;
   const zero = y(0);
+  // Abaixo do zero o espaço costuma ser pouco: só entra o rótulo que não encosta no vizinho.
+  const marcas = [...pos, ...neg.filter((v, i) => y(v) - zero > 18 && (i === neg.length - 1 || y(fundo) - y(v) > 18))];
 
   const linhaSaldo = meses.map((x, i) => `${i ? "L" : "M"}${cx(i).toFixed(1)},${y(x.saldo).toFixed(1)}`).join("");
   const retangulo = (x: number, v: number, cor: string) => {
