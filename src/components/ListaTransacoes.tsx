@@ -247,7 +247,7 @@ function Linha({
             className={`text-[15px] md:text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`}
           />
         </button>
-        {podeEditar && t.data === null && <BotaoBaixa t={t} />}
+        {podeEditar && (t.data === null || (emAberto && !!t.vencimento)) && <BotaoBaixa t={t} />}
         {podeEditar && (
           <div className={`linha-acoes hidden shrink-0 items-center md:flex ${t.data === null ? "" : "linha-acoes-sobre"}`}>
             <button type="button" className="btn btn-fantasma btn-icone size-8" aria-label="Editar" data-dica="Editar" onClick={() => abrirEdicao(t)}>

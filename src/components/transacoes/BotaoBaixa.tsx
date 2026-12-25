@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { desfazerRecebimento, receberDaEspera } from "@/app/acoes-baixa";
+import { darBaixa, desfazerBaixa, desfazerRecebimento, receberDaEspera } from "@/app/acoes-baixa";
 import { Folha } from "@/components/ui/Folha";
 import { CampoValor } from "@/components/app/CamposLancamento";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -15,6 +15,7 @@ import { semQueda } from "@/lib/acao-cliente";
  * "Na espera": ao tocar em Recebi (ou Paguei), uma janela pergunta quando e quanto.
  * Valor inteiro: o lançamento ganha a data e passa a contar nos totais.
  * Parte do valor: o recebido entra com a data escolhida e o resto continua na espera.
+ * Conta em aberto com vencimento na data: muda só o dia e a situação, sempre no valor inteiro.
  * O aviso traz "Desfazer", que devolve tudo como estava.
  */
 export function BotaoBaixa({ t }: { t: TransacaoVista }) {
@@ -28,6 +29,7 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
   const verbo = entrada ? "recebeu" : t.tipo === "investimento" ? "investiu" : t.tipo === "transferencia" ? "transferiu" : "pagou";
   const hoje = hojeISO();
   const ontem = somarDias(hoje, -1);
+  const naEspera = t.data === null;
   const parcial = valor > 0 && valor < t.valorCentavos;
 
   function abrir() {
@@ -39,11 +41,26 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
   async function confirmar() {
     if (!data || valor <= 0 || valor > t.valorCentavos) return;
     setSalvando(true);
+    const quando = data === hoje ? "hoje" : data === ontem ? "ontem" : `em ${formatarData(data)}`;
+    if (!naEspera) {
+      const b = await semQueda(() => darBaixa(t.id, data));
+      setSalvando(false);
+      if (!b.ok) return toast({ mensagem: "erro" in b ? b.erro : "Não foi possível salvar agora.", tipo: "erro" });
+      setAberta(false);
+      return toast({
+        mensagem: `${t.descricao}: ${entrada ? "recebido" : "pago"} ${quando}`,
+        acao: {
+          rotulo: "Desfazer",
+          executar: async () => {
+            if (!(await semQueda(() => desfazerBaixa(t.id, b.antes))).ok) toast({ mensagem: "Não foi possível desfazer.", tipo: "erro" });
+          },
+        },
+      });
+    }
     const r = await semQueda(() => receberDaEspera(t.id, data, valor, t.valorCentavos));
     setSalvando(false);
     if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível salvar agora.", tipo: "erro" });
     setAberta(false);
-    const quando = data === hoje ? "hoje" : data === ontem ? "ontem" : `em ${formatarData(data)}`;
     toast({
       mensagem: r.parcial
         ? `${formatarBRL(valor)} ${quando}. Faltam ${formatarBRL(t.valorCentavos - valor)} na espera.`
@@ -109,13 +126,14 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
                   type="date"
                   aria-label="Outra data"
                   value={data}
+                  max={naEspera ? undefined : hoje}
                   onChange={(e) => setData(e.target.value)}
                   className="chip tabular cursor-pointer"
                   data-ativo={data !== hoje && data !== ontem}
                 />
               </div>
             </div>
-            <div>
+            <div hidden={!naEspera}>
               <CampoValor valor={valor} onValor={setValor} />
               <p className={`mt-2 text-[13px] ${valor > t.valorCentavos ? "text-perigo" : "text-texto-2"}`}>
                 {valor > t.valorCentavos
