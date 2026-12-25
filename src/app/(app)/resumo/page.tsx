@@ -7,7 +7,7 @@ import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/fina
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { ResultadoPorGrupo } from "@/components/ResultadoPorGrupo";
 import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
-import { BotaoPerguntar } from "@/components/app/Assistente";
+import { BotaoPerguntar } from "@/components/app/BotaoPerguntar";
 import { CartaoAssinaturas } from "@/components/inicio/Detetive";
 import { calcularResumo, filtrarPeriodo, totaisPorPessoa } from "@/lib/financas/calculos";
 import { compararCategorias, fraseRitmo, gastoPorDia, gerarInsights, resumoPorMes, ritmoDoMes, taxaDeEconomia } from "@/lib/financas/analise";

@@ -5,14 +5,16 @@ import { CheckCheck } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { bancosDisponiveis } from "@/lib/bancos/indice";
 import { PendenciasDaConta } from "@/components/contas/Pendencias";
-import { conciliacaoDaConta, exigirUsuario, saldosDasContas, type DadosConciliacao } from "@/lib/dados";
+import { conciliacaoDaConta, exigirComDados, saldosDasContas, type DadosConciliacao } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Conciliação" };
 
 async function Conteudo() {
-  const { supabase } = await exigirUsuario();
-  const contas = (await saldosDasContas(supabase, undefined, { arquivadas: true })).filter((c) => c.aConferir > 0);
-  const pendencias = (await Promise.all(contas.map((c) => conciliacaoDaConta(supabase, c.id)))).filter((d): d is DadosConciliacao => !!d);
+  const { dados: pendencias } = await exigirComDados(async ({ supabase }) => {
+    const contas = (await saldosDasContas(supabase, undefined, { arquivadas: true })).filter((c) => c.aConferir > 0);
+    const telas = await Promise.all(contas.map((c) => conciliacaoDaConta(supabase, c.id)));
+    return telas.filter((d): d is DadosConciliacao => !!d);
+  });
   return (
     <div className="mx-auto max-w-[900px] space-y-5">
       <div>

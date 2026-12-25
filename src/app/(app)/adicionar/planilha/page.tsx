@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { exigirUsuario, listarCategorias, listarRegras } from "@/lib/dados";
+import { exigirComDados, listarCategorias, listarRegras } from "@/lib/dados";
 import { hojeISO } from "@/lib/financas/datas";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { ImportarPlanilha } from "./ImportarPlanilha";
@@ -10,8 +10,9 @@ import { ImportarPlanilha } from "./ImportarPlanilha";
 export const metadata: Metadata = { title: "Importar" };
 
 async function Conteudo() {
-  const { supabase } = await exigirUsuario();
-  const [categorias, regras] = await Promise.all([listarCategorias(supabase), listarRegras(supabase)]);
+  const {
+    dados: [categorias, regras],
+  } = await exigirComDados((u) => Promise.all([listarCategorias(u.supabase), listarRegras(u.supabase)]));
   return <ImportarPlanilha hoje={hojeISO()} categorias={categorias.map((c) => c.nome)} regras={regras} />;
 }
 

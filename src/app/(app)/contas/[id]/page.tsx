@@ -5,15 +5,14 @@ import { Landmark } from "lucide-react";
 import { z } from "zod";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { Conciliacao } from "@/components/contas/Conciliacao";
-import { conciliacaoDaConta, exigirUsuario } from "@/lib/dados";
+import { conciliacaoDaConta, exigirComDados } from "@/lib/dados";
 import { hojeISO } from "@/lib/financas/datas";
 
 export const metadata: Metadata = { title: "Conferir conta" };
 
 async function Conteudo({ params }: { params: PageProps<"/contas/[id]">["params"] }) {
-  const { supabase } = await exigirUsuario();
   const { id } = await params;
-  const dados = z.uuid().safeParse(id).success ? await conciliacaoDaConta(supabase, id) : null;
+  const { dados } = await exigirComDados(async (u) => (z.uuid().safeParse(id).success ? conciliacaoDaConta(u.supabase, id) : null));
   if (!dados) {
     return (
       <div className="solta vazio mx-auto max-w-[900px]">

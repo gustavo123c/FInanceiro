@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import QRCode from "qrcode";
 import { Check, Copy, MessageCircle, QrCode } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -21,9 +20,11 @@ export function CobrarPix({ devedor, onFechar }: { devedor: Devedor | null; onFe
   useEffect(() => {
     if (!codigo) return;
     let vivo = true;
-    QRCode.toString(codigo, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }).then((s) => {
-      if (vivo) setSvg({ para: codigo, svg: s });
-    });
+    // O desenho do QR só é baixado aqui. Sem internet, fica o "copia e cola".
+    import("qrcode")
+      .then((m) => m.default.toString(codigo, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }))
+      .then((s) => vivo && setSvg({ para: codigo, svg: s }))
+      .catch(() => {});
     return () => {
       vivo = false;
     };

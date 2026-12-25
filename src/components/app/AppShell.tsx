@@ -9,15 +9,11 @@ import { alternarPrivado } from "@/lib/preferencias";
 import { Contexto, type AvisoToast, type ContextoApp } from "./contexto";
 import { Toasts, type ToastAtivo } from "./Toasts";
 import { BarraInferior, Header } from "./Header";
-import { ModalAdicionar, type Preenchido } from "./ModalAdicionar";
-import { PainelEdicao } from "./PainelEdicao";
-import { AjudaAtalhos, Paleta } from "./Paleta";
+import { AjudaAtalhos, Assistente, ModalAdicionar, ModalCompartilhar, Paleta, PainelEdicao, Racha, useAparelhoLivre } from "./Janelas";
+import type { Preenchido } from "./ModalAdicionar";
 import { useMes } from "./navegacao";
 import { BarraTopo, Lateral } from "./Lateral";
-import { ModalCompartilhar } from "./ModalCompartilhar";
 import { NavegacaoFluida } from "./NavegacaoFluida";
-import { Assistente } from "./Assistente";
-import { Racha } from "./Racha";
 import { Conexao } from "./Conexao";
 import { TransicaoMes } from "./TransicaoMes";
 import { PuxarAtualizar } from "./PuxarAtualizar";
@@ -41,6 +37,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   const [assistente, setAssistente] = useState(false);
   const [racha, setRacha] = useState<TransacaoVista | null>(null);
   const [destacado, setDestacado] = useState<string | null>(null);
+  const livre = useAparelhoLivre();
   const seq = useRef(0);
 
   const toast = useCallback((t: AvisoToast) => {
@@ -192,19 +189,21 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         <BarraInferior />
         <TransicaoMes />
         <PuxarAtualizar />
-        <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />
-        <Assistente aberta={assistente} onFechar={() => setAssistente(false)} />
-        <Racha transacao={racha} onFechar={() => setRacha(null)} />
-        <ModalAdicionar
-          aberta={adicionar.aberta}
-          tipoInicial={adicionar.tipo}
-          voz={adicionar.voz}
-          preenchido={adicionar.preenchido}
-          onFechar={() => setAdicionar((a) => ({ ...a, aberta: false, voz: false, preenchido: undefined }))}
-        />
-        <PainelEdicao transacao={edicao} onFechar={() => setEdicao(null)} />
-        <Paleta aberta={paleta} onFechar={() => setPaleta(false)} />
-        <AjudaAtalhos aberta={ajuda} onFechar={() => setAjuda(false)} />
+        {(livre || compartilhar) && <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />}
+        {(livre || assistente) && <Assistente aberta={assistente} onFechar={() => setAssistente(false)} />}
+        {(livre || racha) && <Racha transacao={racha} onFechar={() => setRacha(null)} />}
+        {(livre || adicionar.aberta) && (
+          <ModalAdicionar
+            aberta={adicionar.aberta}
+            tipoInicial={adicionar.tipo}
+            voz={adicionar.voz}
+            preenchido={adicionar.preenchido}
+            onFechar={() => setAdicionar((a) => ({ ...a, aberta: false, voz: false, preenchido: undefined }))}
+          />
+        )}
+        {(livre || edicao) && <PainelEdicao transacao={edicao} onFechar={() => setEdicao(null)} />}
+        {(livre || paleta) && <Paleta aberta={paleta} onFechar={() => setPaleta(false)} />}
+        {(livre || ajuda) && <AjudaAtalhos aberta={ajuda} onFechar={() => setAjuda(false)} />}
         <Toasts lista={toasts} remover={removerToast} />
       </NavegacaoFluida>
     </Contexto.Provider>

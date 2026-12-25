@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Building, Landmark, Shapes, Tags } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoClientesFornecedores, SecaoTitulares, type PessoaCadastro, type TitularCadastro } from "@/components/Cadastros";
-import { exigirUsuario, lerPaginado } from "@/lib/dados";
+import { exigirComDados, lerPaginado } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Cadastros" };
 
@@ -16,20 +16,23 @@ const OUTROS = [
 ];
 
 async function Conteudo() {
-  const { supabase } = await exigirUsuario();
-  const [titulares, contas, pessoas] = await Promise.all([
-    supabase.from("titulares").select("id, nome, tipo, documento, arquivado").order("arquivado").order("nome"),
-    supabase.from("contas").select("nome, titular_id").eq("arquivada", false).order("nome"),
-    lerPaginado<PessoaCadastro>((de, ate) =>
-      supabase
-        .from("pessoas")
-        .select("id, nome, tipo, documento, email, telefone, arquivado:arquivada")
-        .order("nome")
-        .order("id")
-        .range(de, ate)
-        .returns<PessoaCadastro[]>(),
-    ),
-  ]);
+  const {
+    dados: [titulares, contas, pessoas],
+  } = await exigirComDados(({ supabase }) =>
+    Promise.all([
+      supabase.from("titulares").select("id, nome, tipo, documento, arquivado").order("arquivado").order("nome"),
+      supabase.from("contas").select("nome, titular_id").eq("arquivada", false).order("nome"),
+      lerPaginado<PessoaCadastro>((de, ate) =>
+        supabase
+          .from("pessoas")
+          .select("id, nome, tipo, documento, email, telefone, arquivado:arquivada")
+          .order("nome")
+          .order("id")
+          .range(de, ate)
+          .returns<PessoaCadastro[]>(),
+      ),
+    ]),
+  );
   if (titulares.error || contas.error) throw new Error("Não foi possível carregar os cadastros.");
   const lista: TitularCadastro[] = titulares.data.map((t) => ({ ...t, contas: contas.data.filter((c) => c.titular_id === t.id).map((c) => c.nome) }));
   return (

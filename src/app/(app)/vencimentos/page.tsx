@@ -1,10 +1,11 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { BotaoNovaConta, ListaContas } from "@/components/vencimentos/ListaContas";
-import { exigirUsuario, lerTransacoes, saldosDasContas } from "@/lib/dados";
+import { exigirComDados, lerTransacoes, saldosDasContas } from "@/lib/dados";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { contasDoFiltro, dataReferencia, ehContaAPagarOuReceber, passaNoFiltro, situacaoDe, STATUS_ABERTOS } from "@/lib/financas/gerencial";
@@ -17,8 +18,8 @@ const SITUACOES = ["abertas", "vencidas", "pagas", "canceladas", "todas"] as con
 type Filtro = (typeof SITUACOES)[number];
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimentos">["searchParams"] }) {
-  const { supabase } = await exigirUsuario();
   const sp = await searchParams;
+  await io(); // o relógio só depois daqui
   const hoje = hojeISO();
   const tipo = sp.tipo === "receber" ? "entrada" : "saida";
   const situacao: Filtro = SITUACOES.find((s) => s === sp.situacao) ?? "abertas";
@@ -26,13 +27,17 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
   const { inicio, fim } = limitesDoMes(mes);
   const recorte = lerRecorte(sp, CAMPOS_GERENCIAIS);
 
-  const [contas, abertas, doMes] = await Promise.all([
-    saldosDasContas(supabase, undefined, { arquivadas: true }),
-    lerTransacoes(supabase, (q) => q.eq("tipo", tipo).in("status", STATUS_ABERTOS)),
-    situacao === "abertas" || situacao === "vencidas"
-      ? []
-      : lerTransacoes(supabase, (q) => q.eq("tipo", tipo).or(`and(data.gte.${inicio},data.lte.${fim}),and(vencimento.gte.${inicio},vencimento.lte.${fim})`)),
-  ]);
+  const {
+    dados: [contas, abertas, doMes],
+  } = await exigirComDados(({ supabase }) =>
+    Promise.all([
+      saldosDasContas(supabase, undefined, { arquivadas: true }),
+      lerTransacoes(supabase, (q) => q.eq("tipo", tipo).in("status", STATUS_ABERTOS)),
+      situacao === "abertas" || situacao === "vencidas"
+        ? []
+        : lerTransacoes(supabase, (q) => q.eq("tipo", tipo).or(`and(data.gte.${inicio},data.lte.${fim}),and(vencimento.gte.${inicio},vencimento.lte.${fim})`)),
+    ]),
+  );
   const daConta = contasDoFiltro(contas, recorte);
   const ref = (t: (typeof abertas)[number]) => dataReferencia(t) ?? "9999";
   const emAberto = abertas.filter((t) => passaNoFiltro(t, recorte, daConta)).sort((a, b) => ref(a).localeCompare(ref(b)));

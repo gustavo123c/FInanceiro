@@ -1375,9 +1375,9 @@ describe("API para outros programas", () => {
     expect(await q(`select empresa_id, usuario_id, origem from public.transacoes where id = $1`, [r.lancamentos[0].id])).toEqual([
       { empresa_id: empresa, usuario_id: K, origem: "api" },
     ]);
-    expect(await q(`select usuario_id from public.auditoria where empresa_id = $1 and tabela = 'transacoes' order by criado_em desc limit 1`, [empresa])).toEqual([
-      { usuario_id: K },
-    ]);
+    expect(
+      await q(`select usuario_id from public.auditoria where empresa_id = $1 and tabela = 'transacoes' order by criado_em desc limit 1`, [empresa]),
+    ).toEqual([{ usuario_id: K }]);
     const deA = (await q<{ id: string }>(`select id from public.transacoes where empresa_id = $1 limit 1`, [empresaA]))[0].id;
     expect(await api(`public.api_lancamento($1, $2)`, [chave, deA])).toBeNull();
     expect(await api(`public.api_cancelar($1, $2)`, [chave, deA])).toBeNull();
@@ -1426,7 +1426,8 @@ describe("API para outros programas", () => {
     );
     expect(contexto.empresa.id).toBe(empresa);
     expect(contexto.categorias).toHaveLength(12);
-    const site = (await como(J, () => db.query<{ conta_id: string; saldo: number }>(`select conta_id, saldo::int from public.saldos_das_contas('2026-12-25')`))).rows;
+    const site = (await como(J, () => db.query<{ conta_id: string; saldo: number }>(`select conta_id, saldo::int from public.saldos_das_contas('2026-12-25')`)))
+      .rows;
     expect(contexto.contas.map((c) => [c.id, c.saldo_centavos])).toEqual(site.map((c) => [c.conta_id, c.saldo]));
   });
 

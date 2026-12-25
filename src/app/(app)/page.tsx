@@ -7,7 +7,7 @@ import { rotuloComparacao } from "@/lib/financas/comparativo";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { nomeMes, rotuloMes } from "@/lib/financas/periodo";
 import { paramsDoRecorte } from "@/lib/financas/recorte";
-import { BotaoPerguntar } from "@/components/app/Assistente";
+import { BotaoPerguntar } from "@/components/app/BotaoPerguntar";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
