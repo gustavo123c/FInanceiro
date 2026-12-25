@@ -9,8 +9,18 @@ import { normalizar } from "./texto";
 import { detetiveDeAssinaturas, type RecorrenciaSimples } from "./assinaturas";
 import { agruparPorPessoa } from "./cobranca";
 import { ocorrenciasNoPeriodo, type Projecao, type RecorrenciaBase } from "./projecao";
-import { assunto, limpar, quantia, termoPedido, type Assunto } from "./assistente-assunto";
-import { mesesCitados, mesesPedidos, periodoDaPergunta, removerPeriodo, rotuloDoMes, temPeriodo, trechoPeriodo, type Periodo } from "./assistente-periodo";
+import { assunto, assuntosJuntos, limpar, quantia, semContar, termoPedido, type Assunto } from "./assistente-assunto";
+import {
+  datarMeses,
+  mesesCitados,
+  mesesPedidos,
+  periodoDaPergunta,
+  removerPeriodo,
+  rotuloDoMes,
+  temPeriodo,
+  trechoPeriodo,
+  type Periodo,
+} from "./assistente-periodo";
 
 export { periodoDaPergunta } from "./assistente-periodo";
 
@@ -81,9 +91,9 @@ const RE_HERDA =
  * volta para ser a `anterior` da próxima pergunta.
  */
 export function responderLocal(pergunta: string, d: DadosAssistente, anterior?: string): (Resposta & { entendida: string }) | null {
-  const p = limpar(pergunta);
+  const p = datarMeses(limpar(pergunta), d.hoje);
   if (!p) return null;
-  const ant = anterior ? limpar(anterior) : "";
+  const ant = anterior ? datarMeses(limpar(anterior), d.hoje) : "";
   const continua = /^(e|mas|agora|entao)\b/.test(p);
 
   // "e a média por mês?" depois de "quanto gastei com uber": leva junto o assunto e o período.
@@ -109,7 +119,8 @@ export function responderLocal(pergunta: string, d: DadosAssistente, anterior?: 
   if (ant && continua && desconhecido) return { texto: `Não encontrei lançamentos com "${desconhecido}".`, entendida: ant };
   // Só continua a pergunta anterior se esta trouxer algo novo (um período ou um assunto).
   if (ant && (novo || temPeriodo(p))) {
-    const combinada = `${temPeriodo(p) ? removerPeriodo(ant) : ant} ${p}`.slice(-400);
+    // Sem o "e" do começo: "e com uber?" troca o assunto, não soma com o de antes.
+    const combinada = `${temPeriodo(p) ? removerPeriodo(ant) : ant} ${p.replace(/^(e|mas|agora|entao) /, "")}`.slice(-400);
     const r = responder(combinada, d);
     if (r) return { ...r, entendida: combinada };
   }
@@ -141,7 +152,22 @@ const citar = (l: Movimento[]): LancamentoCitado[] =>
 
 const maisNovos = (l: Movimento[]) => [...l].sort((a, b) => b.data!.localeCompare(a.data!));
 
+const lista = (nomes: string[], liga = "e") => (nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} ${liga} ${nomes.at(-1)}` : (nomes[0] ?? ""));
+
+/** Tira da conta o que a pessoa pediu para não contar e responde o resto da pergunta. */
 function responder(p: string, d: DadosAssistente): Resposta | null {
+  const saidas = d.movs.filter((m) => m.tipo === "saida");
+  // "Posso gastar" e contas a pagar não saem dos lançamentos: ali a exceção não valeria.
+  const corte = /\b(posso|da pra|da para|devo|pagar)\b/.test(p) ? null : semContar(p, saidas);
+  if (!corte) return responderInteira(p, d);
+  const movs = d.movs.filter((m) => m.tipo !== "saida" || !corte.fora.some((a) => a.filtro(m)));
+  const r = responderInteira(corte.pergunta, { ...d, movs, projecao: null });
+  if (!r) return null;
+  // O link abriria a lista com tudo, e as próximas perguntas perderiam a exceção.
+  return { ...r, texto: `Sem contar ${lista(corte.fora.map((a) => a.nome))}: ${r.texto.charAt(0).toLowerCase()}${r.texto.slice(1)}`, link: undefined };
+}
+
+function responderInteira(p: string, d: DadosAssistente): Resposta | null {
   const hoje = d.hoje;
   const mesAtual = hoje.slice(0, 7);
   const nomeAtual = nomeMes(mesAtual).toLowerCase();
@@ -315,12 +341,65 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
     };
   }
 
+  // "Gastei mais em novembro ou dezembro?"
+  if (/\b(mais|menos)\b/.test(p) && /\bou\b/.test(p) && new Set(mesesCitados(p, hoje)).size === 2) {
+    const c = comparar(p, d, per, alvoGasto());
+    const [a, b] = c.barras ?? [];
+    if (!a || a.valor === b.valor) return c;
+    const maior = a.valor > b.valor === /\bmais\b/.test(p) ? a : b;
+    return { ...c, texto: `Foi em ${maior.nome.toLowerCase()}. ${c.texto}` };
+  }
+
+  // Dois ou mais assuntos: "uber ou ifood" compara, "lazer e transporte" soma.
+  if (/gast|pagu|quanto (foi|deu|saiu)/.test(p) && !/\bmedia\b|por cento|compar|quando|ultima/.test(p) && quantia(p) === null) {
+    const juntos = assuntosJuntos(
+      p,
+      d.movs.filter((m) => m.tipo === "saida"),
+    );
+    if (juntos.length) {
+      const doAlvo = saidasDe(doPer).filter((m) => juntos.some((a) => a.filtro(m)));
+      const barras = juntos.map((a) => ({ nome: a.nome, valor: soma(doAlvo.filter(a.filtro)) })).sort((a, b) => b.valor - a.valor);
+      const nomes = juntos.map((a) => a.nome);
+      if (!doAlvo.length) return { texto: `Não encontrei gastos com ${lista(nomes, "nem")} ${per.rotulo}.`, periodo: datas };
+      if (/\bou\b/.test(p)) {
+        const [primeiro, segundo] = /\bmenos\b/.test(p) ? [...barras].reverse() : barras;
+        return {
+          texto:
+            primeiro.valor === segundo.valor
+              ? `Deu no mesmo ${per.rotulo}: ${brl(primeiro.valor)} com cada um.`
+              : `Foi com ${primeiro.nome}: ${brl(primeiro.valor)} ${per.rotulo}, contra ${brl(segundo.valor)} com ${segundo.nome}.`,
+          barras,
+          periodo: datas,
+        };
+      }
+      return { texto: `Você gastou ${brl(soma(doAlvo))} com ${lista(nomes)} ${per.rotulo}, em ${vezes(doAlvo.length)}.`, barras, periodo: datas };
+    }
+  }
+
+  // "Já paguei o aluguel?" pede sim ou não.
+  if (/^(eu )?(ja )?paguei\b|^ja (foi|esta) pag/.test(p) && !/quanto/.test(p)) {
+    const alvo = alvoGasto();
+    if (alvo) {
+      const feitos = maisNovos(saidasDe(d.movs).filter((m) => m.data! <= hoje && alvo.filtro(m)));
+      const no = feitos.find((m) => m.data! >= per.inicio && m.data! <= per.fim);
+      if (no) return { texto: `Sim, ${alvo.nome} foi pago em ${diaMes(no.data!)}: ${brl(no.valorCentavos)}.`, periodo: datas };
+      const antes = feitos[0];
+      return {
+        texto: `Não achei pagamento de ${alvo.nome} ${per.rotulo}.${antes ? ` O último foi em ${formatarData(antes.data!)}: ${brl(antes.valorCentavos)}.` : ""}`,
+        periodo: datas,
+        sugestoes: ["O que tenho para pagar?"],
+      };
+    }
+  }
+
   // Comparar períodos
   const ganhoContraGasto = /(mais|menos) (do )?que (eu )?(ganh|receb|entr)/.test(p);
   if (
     !ganhoContraGasto &&
     quantia(p) === null &&
-    /compar|(mais|menos) (do )?que\b|diferenca|em relacao|\baument|\bdiminu|\bsubi(u|ram)\b|\bcai(u|ram)\b|\bversus\b|\bvs\b/.test(p)
+    /compar|(?<!onde .*|que .*)gast(ando|ei) (muito|demais|pouco|bem)\b|(mais|menos) (do )?que\b|diferenca|em relacao|\baument|\bdiminu|\bsubi(u|ram)\b|\bcai(u|ram)\b|\bversus\b|\bvs\b/.test(
+      p,
+    )
   )
     return comparar(p, d, per, alvoGasto());
 
@@ -381,8 +460,8 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
   }
 
   // Quantas vezes
-  if (/quant[ao]s (vezes|gastos|compras|lancamentos|corridas|pedidos|viagens)/.test(p)) {
-    const alvo = assunto(p.replace(/quant[ao]s \w+/, " "), d.movs);
+  if (/quant[ao]s (vezes|gastos|compras|lancamentos|corridas|pedidos|viagens)/.test(p) || (/^quant[ao]s (?!reais|dias|meses|semanas)/.test(p) && alvoGasto())) {
+    const alvo = assunto(p.replace(/quant[ao]s (vezes|gastos|compras|lancamentos|corridas|pedidos|viagens)?/, " "), d.movs);
     const l = doPer.filter((m) => (alvo ? alvo.filtro(m) && m.tipo !== "transferencia" : contaComoSaida(m, d.modo)));
     if (!l.length) return { texto: `Nenhuma vez ${per.rotulo}.`, periodo: datas };
     return {
@@ -404,6 +483,21 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
       lancamentos: top.length > 1 ? citar(top) : undefined,
       periodo: datas,
       sugestoes: ["Onde gasto mais?", "E no mês passado?"],
+    };
+  }
+
+  // Menor gasto
+  if (/menor(es)? (gasto|compra|despesa)s?|mais barat[oa]/.test(p) && quantia(p) === null) {
+    const alvo = alvoGasto();
+    const l = saidasDe(doPer)
+      .filter((m) => !alvo || alvo.filtro(m))
+      .sort((a, b) => a.valorCentavos - b.valorCentavos);
+    const com = alvo ? ` com ${alvo.nome}` : "";
+    if (!l.length) return { texto: `Não há gastos${com} ${per.rotulo}.`, periodo: datas };
+    return {
+      texto: `Seu menor gasto${com} ${per.rotulo} foi ${l[0].descricao}: ${brl(l[0].valorCentavos)} (dia ${diaMes(l[0].data!)}).`,
+      lancamentos: l.length > 1 ? citar(l.slice(0, 5)) : undefined,
+      periodo: datas,
     };
   }
 
@@ -430,8 +524,10 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
   // Lista de lançamentos
   const NOMES_LISTA = "(?:gastos|compras|lancamentos|entradas|recebimentos)";
   const recentes = new RegExp(`ultim[oa]s (\\d+ )?${NOMES_LISTA}`).test(p) && !temPeriodo(p);
+  const comLimite = quantia(p) !== null && /\b(gasto|compra|lancamento|entrada)s?\b.*\b(maior|menor|acima|abaixo|mais de|menos de)/.test(p);
   if (
     recentes ||
+    comLimite ||
     new RegExp(
       `\\b(quais|liste|listar|lista|mostr\\w*|extrato|detalh\\w*)\\b|ultim[oa]s (\\d+ )?${NOMES_LISTA}|\\bo que (eu )?(comprei|gastei|paguei|recebi)|\\b${NOMES_LISTA} (acima|maiores|abaixo|menores|mais|menos)\\b`,
     ).test(p)
@@ -440,7 +536,7 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
     const entradas = /entrada|receb/.test(p);
     const gastos = !entradas && /gast|compr|pag/.test(p);
     const lim = quantia(p);
-    const abaixo = /abaixo|menos (de|que)|menores/.test(p);
+    const abaixo = /abaixo|menos (de|que)|\bmenor(es)?\b/.test(p);
     const l = maisNovos(
       (recentes ? d.movs : doPer).filter(
         (m) =>
@@ -512,7 +608,7 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
   }
 
   // Sobrou / saldo
-  if (ganhoContraGasto || /(sobrou|sobraram|saldo|economizei|guardei|fechei)/.test(p)) {
+  if (ganhoContraGasto || /(sobrou|sobraram|saldo|economizei|guardei|fechei)|^quanto (eu )?(ainda )?tenho$/.test(p)) {
     return {
       texto: r.saldo >= 0 ? `Sobraram ${brl(r.saldo)} ${per.rotulo}.` : `${maiuscula(per.rotulo)} saiu ${brl(-r.saldo)} a mais do que entrou.`,
       itens: [`Entradas: ${brl(r.entradas)}`, `Gastos: ${brl(r.saidas)}`, ...(r.investido ? [`Investido: ${brl(r.investido)}`] : [])],

@@ -2,7 +2,7 @@
 import type { Movimento } from "./tipos";
 import { sugerirCategoria } from "./categorias";
 import { normalizar } from "./texto";
-import { removerPeriodo } from "./assistente-periodo";
+import { removerPeriodo, trechoPeriodo } from "./assistente-periodo";
 
 export interface Assunto {
   termo: string;
@@ -123,6 +123,30 @@ export function assunto(p: string, movs: Movimento[]): Assunto | null {
   return perto ? { termo: perto.c, ...candidatos.get(perto.c)! } : null;
 }
 
+/** "lazer e transporte", "uber ou ifood": todos os assuntos, na ordem. Vazio quando há um só. */
+export function assuntosJuntos(p: string, movs: Movimento[]): Assunto[] {
+  // "Saúde e beleza" é uma categoria só.
+  if (/ (e|ou) /.test(assunto(p, movs)?.termo ?? "")) return [];
+  const partes = p.split(/\s+(?:e|ou)\s+(?:com\s+|de\s+|no\s+|na\s+)?(?:o\s+|a\s+|os\s+|as\s+)?/);
+  const achados = partes.map((parte, i) => assunto(i ? `com ${parte}` : parte, movs)).filter((a) => a !== null);
+  const unicos = achados.filter((a, i) => achados.findIndex((b) => b.termo === a.termo) === i);
+  return unicos.length > 1 ? unicos : [];
+}
+
+const RE_EXCETO =
+  /\b(?:sem contar(?: com)?|nao contando(?: com)?|sem considerar|desconsiderando|descontando|tirando|exceto|fora|menos(?= (?:o|a|os|as) )|sem(?= (?:o|a|os|as|meu|minha) ))\s+(?:o\s+|a\s+|os\s+|as\s+|meu\s+|minha\s+)?(.+)$/;
+
+/** "quanto gastei sem contar o aluguel": o que fica de fora e a pergunta sem esse pedaço. */
+export function semContar(p: string, movs: Movimento[]): { pergunta: string; fora: Assunto[] } | null {
+  const m = p.match(RE_EXCETO);
+  if (!m) return null;
+  const resto = m[1];
+  const juntos = assuntosJuntos(`com ${resto}`, movs);
+  const um = juntos.length ? null : assunto(`com ${resto}`, movs);
+  const fora = um ? [um] : juntos;
+  return fora.length ? { pergunta: `${p.slice(0, m.index)} ${trechoPeriodo(resto)}`.replace(/\s+/g, " ").trim(), fora } : null;
+}
+
 /**
  * Pergunta limpa: sem acento nem pontuação. Valores em dinheiro viram "valor<centavos>"
  * ("R$ 1.500,50" → "valor150050"), porque a pontuação some e o número se perderia.
@@ -144,7 +168,7 @@ export function quantia(p: string): number | null {
   const v = p.match(/\bvalor(\d+)\b/);
   if (v) return Number(v[1]);
   const solto = p.match(
-    /\b(?:gastar|comprar|pagar|custa|acima de|mais de|mais que|maiores que|maior que|abaixo de|menos de|menores que|de|por)\s+(?:mais\s+)?(\d+)\b(?!\s+(?:dias?|semanas?|mes|meses|anos?|vezes|de|a|ate)\b)/,
+    /\b(?:gastar|comprar|pagar|custa|acima de|mais de|mais que|maiores que|maior que|abaixo de|menos de|menores que|menor que|de|por)\s+(?:mais\s+)?(\d+)\b(?!\s+(?:dias?|semanas?|mes|meses|anos?|vezes|de|a|ate)\b)/,
   );
   return solto && !/^20\d\d$/.test(solto[1]) ? Number(solto[1]) * 100 : null;
 }

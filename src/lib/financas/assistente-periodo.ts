@@ -99,6 +99,14 @@ export function rotuloDoMes(mes: string, hoje: string): string {
   return mes.slice(0, 4) === hoje.slice(0, 4) ? nome : `${nome} de ${mes.slice(0, 4)}`;
 }
 
+/** "dezembro do ano passado" → "dezembro de 2025"; "dezembro passado", dito em dezembro, também. */
+export function datarMeses(p: string, hoje: string): string {
+  const ano = Number(hoje.slice(0, 4));
+  return p
+    .replace(new RegExp(`\\b${MES} (?:do|de|no) ano (?:passado|anterior)\\b`, "g"), `$1 de ${ano - 1}`)
+    .replace(new RegExp(`\\b${MES} passado\\b`, "g"), (_, nome: string) => (indiceMes(nome) + 1 === Number(hoje.slice(5, 7)) ? `${nome} de ${ano - 1}` : nome));
+}
+
 /** Todos os meses citados pelo nome, na ordem em que aparecem. */
 export function mesesCitados(p: string, hoje: string): string[] {
   return [...p.matchAll(new RegExp(RE_MES.source, "g"))].map((m) => mesCitado(m[1], m[2], hoje));

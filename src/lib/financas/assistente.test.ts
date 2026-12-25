@@ -239,3 +239,31 @@ describe("assistente: perguntas novas", () => {
     }
   });
 });
+
+describe("assistente: perguntas do jeito que se fala", () => {
+  const dados: DadosAssistente = { ...d, movs: [...movs, mv("2025-12-10", "saida", "Mercado", 15000, { categoria: "Alimentação" })] };
+  const texto = (p: string, anterior?: string) => responderLocal(p, dados, anterior)?.texto;
+  it.each([
+    ["quanto gastei sem contar o mercado", "Sem contar Mercado: você gastou R$ 65,00 este mês."],
+    ["quanto gastei tirando transporte e mercado", "Sem contar Transporte e Mercado: você gastou R$ 40,00 este mês."],
+    ["quanto gastei sem contar o mercado mês passado", "Sem contar Mercado: você gastou R$ 30,00 em novembro."],
+    ["quanto gastei com transporte e alimentação", "Você gastou R$ 265,00 com Transporte e Alimentação este mês, em 3 vezes."],
+    ["gastei mais com transporte ou mercado", "Foi com Mercado: R$ 200,00 este mês, contra R$ 25,00 com Transporte."],
+    ["gastei menos com transporte ou mercado", "Foi com Transporte: R$ 25,00 este mês, contra R$ 200,00 com Mercado."],
+    ["quanto gastei em dezembro do ano passado", "Você gastou R$ 150,00 em dezembro de 2025."],
+    ["já paguei o mercado?", "Sim, Mercado foi pago em 08/12: R$ 200,00."],
+    ["qual foi o menor gasto", "Seu menor gasto este mês foi Uber: R$ 25,00 (dia 03/12)."],
+    ["teve algum gasto maior que 100?", "Gastos a partir de R$ 100,00 este mês: 1, somando R$ 200,00."],
+    ["quanto tenho", "Sobraram R$ 2.735,00 este mês."],
+  ])("%s", (pergunta, resposta) => {
+    expect(texto(pergunta)).toBe(resposta);
+  });
+  it('compara meses citados com "ou" e responde se está gastando muito', () => {
+    expect(texto("gastei mais em novembro ou dezembro")).toMatch(/^Foi em dezembro/);
+    expect(texto("estou gastando muito?")).toMatch(/^Você gastou .* a mais/);
+  });
+  it("conta que não foi paga: diz quando foi a última", () => {
+    const so = { ...d, movs: movs.filter((m) => !(m.descricao === "Mercado" && m.data!.startsWith("2026-12"))) };
+    expect(responderLocal("já paguei o mercado?", so)?.texto).toBe("Não achei pagamento de Mercado este mês. O último foi em 15/11/2026: R$ 100,00.");
+  });
+});
