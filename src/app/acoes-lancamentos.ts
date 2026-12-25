@@ -2,88 +2,15 @@
 
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
-import { chaveDuplicata, capitalizar, normalizar } from "@/lib/financas/texto";
+import { chaveDuplicata, normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { MAX_PARCELAS, parcelar } from "@/lib/financas/parcelas";
 import { foraDoNormal } from "@/lib/financas/comparativo";
-import { ErroVisivel, erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
+import { erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
-import type { TipoPessoa } from "@/lib/tipos-app";
+import { linhasDoEnvio, numeroDeParcelas } from "@/lib/lancamentos/regras";
+import { aprenderCategorias, montarLinha, nomeDaCategoria } from "@/lib/lancamentos/servico";
 import { type Cliente, type DadosLancamento, type Resultado, esquemaLancamento, uuid, horaAgora, revalidar } from "@/lib/acoes-comum";
-
-async function resolverPessoa(supabase: Cliente, nome: string | null, tipo: TipoPessoa = "outro"): Promise<string | null> {
-  if (!nome) return null;
-  const norm = normalizar(nome);
-  if (!norm) return null;
-  const { data: existe } = await supabase.from("pessoas").select("id").eq("nome_normalizado", norm).maybeSingle();
-  if (existe) return existe.id;
-  const { data, error } = await supabase
-    .from("pessoas")
-    .insert({ nome: capitalizar(nome), nome_normalizado: norm, tipo })
-    .select("id")
-    .single();
-  if (error) throw new ErroVisivel("Não foi possível salvar a pessoa.");
-  return data.id;
-}
-
-async function contaPadrao(supabase: Cliente): Promise<string | null> {
-  const { data } = await supabase.from("contas").select("id").eq("arquivada", false).order("criado_em").limit(1).maybeSingle();
-  return data?.id ?? null;
-}
-
-async function nomeCategoria(supabase: Cliente, id: string | null) {
-  if (!id) return null;
-  const { data } = await supabase.from("categorias").select("nome").eq("id", id).maybeSingle();
-  return data?.nome ?? null;
-}
-
-/** Descrição padrão quando o usuário não escreve nenhuma. */
-function descricaoFinal(t: DadosLancamento, categoria: string | null): string {
-  if (t.descricao) return t.descricao;
-  if (t.pessoa) return capitalizar(t.pessoa);
-  if (t.tipo === "investimento") return "Investimento";
-  if (t.tipo === "transferencia") return "Transferência entre contas";
-  return categoria ?? (t.tipo === "entrada" ? "Entrada" : "Gasto");
-}
-
-export async function montarLinha(supabase: Cliente, t: DadosLancamento) {
-  const comCategoria = t.tipo === "saida" || t.tipo === "entrada";
-  const categoria = comCategoria ? await nomeCategoria(supabase, t.categoriaId) : null;
-  const descricao = descricaoFinal(t, categoria);
-  const contaId = t.contaId ?? (await contaPadrao(supabase));
-  const pessoaId = await resolverPessoa(
-    supabase,
-    t.tipo === "transferencia" ? null : t.pessoa,
-    // Quem aparece numa conta com vencimento é fornecedor ou cliente; nos outros lançamentos, não dá para saber.
-    t.vencimento && t.tipo === "saida" ? "fornecedor" : t.vencimento && t.tipo === "entrada" ? "cliente" : "outro",
-  );
-  return {
-    linha: {
-      tipo: t.tipo,
-      valor_centavos: t.valorCentavos,
-      data: t.data,
-      descricao,
-      descricao_normalizada: normalizar(descricao),
-      conta_id: contaId,
-      conta_destino_id: t.tipo === "transferencia" ? t.contaDestinoId : null,
-      categoria_id: comCategoria ? t.categoriaId : null,
-      pessoa_id: pessoaId,
-      observacao: t.observacao || null,
-      eh_pagamento_fatura: t.tipo === "saida" && t.ehPagamentoFatura,
-      chave_dedup: chaveDuplicata({ data: t.data, valorCentavos: t.valorCentavos, descricao, contaId }),
-      ...(t.status !== undefined && { status: t.status }),
-      ...(t.prioridade !== undefined && { prioridade: t.prioridade }),
-      ...(t.responsavelId !== undefined && { responsavel_id: t.responsavelId }),
-      ...(t.vencimento !== undefined && { vencimento: t.vencimento }),
-      ...(t.centroCustoId !== undefined && { centro_custo_id: t.centroCustoId }),
-      ...(t.empreendimentoId !== undefined && { empreendimento_id: t.empreendimentoId }),
-      ...(t.conferido !== undefined && { conferido: t.conferido }),
-      ...(t.formaPagamento !== undefined && { forma_pagamento: t.tipo === "transferencia" ? null : t.formaPagamento }),
-    },
-    descricao,
-  };
-}
 
 // ---------------------------------------------------------------- criar
 /** O que este código de envio já gravou (o pedido chegou, mas a resposta se perdeu). */
@@ -124,14 +51,15 @@ export async function criarLancamento(
       const salvo = await jaSalvo(supabase, envioId);
       if (salvo) return salvo;
     }
-    const { linha, descricao } = await montarLinha(supabase, t);
-    const n = t.tipo === "saida" && t.data && Number.isInteger(entrada.parcelas) && entrada.parcelas! > 1 ? Math.min(MAX_PARCELAS, entrada.parcelas!) : 1;
-    const chaveParcela = (i: number) => `${linha.chave_dedup}|parcela|${i}/${n}`;
+    const linha = await montarLinha(supabase, t);
+    const { descricao } = linha;
+    const n = numeroDeParcelas(t, entrada.parcelas);
+    const linhas = linhasDoEnvio(linha, n, { envioId: envioId ?? null, hora: t.data === hojeISO() ? horaAgora() : null });
     if (!entrada.confirmarDuplicata) {
       const { data: igual, error } = await supabase
         .from("transacoes")
         .select("id")
-        .eq("chave_dedup", n > 1 ? chaveParcela(1) : linha.chave_dedup)
+        .eq("chave_dedup", linhas[0].chave_dedup)
         .neq("status", "cancelado")
         .limit(1);
       if (error) throw error; // sem conferir, não dá para dizer que não é repetido
@@ -139,58 +67,31 @@ export async function criarLancamento(
         return { ok: false, duplicata: `Já existe "${descricao}" de ${formatarBRL(t.valorCentavos)} em ${formatarData(t.data)}.` };
       }
     }
-    const hora = t.data === hojeISO() ? horaAgora() : null;
+    const { data: criadas, error } = await supabase
+      .from("transacoes")
+      .insert(linhas.map((l) => ({ ...l, origem: "manual" })))
+      .select("id, data")
+      .order("data")
+      .returns<{ id: string; data: string | null }[]>();
+    if (envioId && error?.code === "23505") return (await jaSalvo(supabase, envioId)) ?? { ok: false, erro: "Não foi possível salvar. Tente de novo." };
+    if (error || !criadas?.length) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar. Tente de novo.") };
+    const id = criadas[0].id;
     if (n > 1) {
-      // Uma linha por mês: "Celular (1/10)", "Celular (2/10)"… A observação guarda o total da compra.
-      const partes = parcelar(t.valorCentavos, n, t.data!);
-      const nota = `Compra parcelada: ${formatarBRL(t.valorCentavos)} em ${n}×`;
-      const { data: criadas, error } = await supabase
-        .from("transacoes")
-        .insert(
-          partes.map((p) => ({
-            ...linha,
-            valor_centavos: p.valorCentavos,
-            data: p.data,
-            // Cada parcela vence no seu mês.
-            vencimento: linha.vencimento ? p.data : null,
-            descricao: `${descricao} (${p.numero}/${n})`,
-            observacao: linha.observacao ? `${linha.observacao} · ${nota}` : nota,
-            chave_dedup: chaveParcela(p.numero),
-            hora: p.numero === 1 ? hora : null,
-            origem: "manual",
-            envio_id: p.numero === 1 ? (envioId ?? null) : null,
-          })),
-        )
-        .select("id, data")
-        .order("data");
-      if (envioId && error?.code === "23505") return (await jaSalvo(supabase, envioId)) ?? { ok: false, erro: "Não foi possível salvar. Tente de novo." };
-      if (error || !criadas?.length) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar as parcelas. Tente de novo.") };
       revalidar();
-      const ids = criadas.map((c) => c.id as string);
-      const iguais = partes.every((p) => p.valorCentavos === partes[0].valorCentavos);
+      const [primeira, ultima] = [linhas[0], linhas.at(-1)!];
+      const iguais = primeira.valor_centavos === ultima.valor_centavos;
+      const mes = (d: string | null) => `${mesCurto(d!.slice(0, 7))} ${d!.slice(0, 4)}`;
       return {
         ok: true,
-        id: ids[0],
-        ids,
-        mensagem: `${descricao}: ${n}× de ${formatarBRL(partes.at(-1)!.valorCentavos)}${iguais ? "" : " (a 1ª com os centavos)"}, de ${mesCurto(partes[0].data.slice(0, 7))} ${partes[0].data.slice(0, 4)} a ${mesCurto(partes.at(-1)!.data.slice(0, 7))} ${partes.at(-1)!.data.slice(0, 4)}`,
+        id,
+        ids: criadas.map((c) => c.id),
+        mensagem: `${descricao}: ${n}× de ${formatarBRL(ultima.valor_centavos)}${iguais ? "" : " (a 1ª com os centavos)"}, de ${mes(primeira.data)} a ${mes(ultima.data)}`,
       };
     }
-    const { data, error } = await supabase
-      .from("transacoes")
-      .insert({ ...linha, hora, origem: "manual", envio_id: envioId ?? null })
-      .select("id")
-      .single();
-    if (envioId && error?.code === "23505") return (await jaSalvo(supabase, envioId)) ?? { ok: false, erro: "Não foi possível salvar. Tente de novo." };
-    if (error) return { ok: false, erro: erroDoBanco(error, "Não foi possível salvar. Tente de novo.") };
 
     // Aprende: usuário trocou a categoria sugerida → próximas iguais já vêm certas.
-    if (t.tipo === "saida" && t.categoriaId && entrada.categoriaSugeridaId !== t.categoriaId && linha.descricao_normalizada) {
-      await supabase
-        .from("regras_categorizacao")
-        .upsert(
-          { usuario_id: u.id, padrao: linha.descricao_normalizada, categoria_id: t.categoriaId, atualizado_em: new Date().toISOString() },
-          { onConflict: "empresa_id,padrao" },
-        );
+    if (t.tipo === "saida" && t.categoriaId && entrada.categoriaSugeridaId !== t.categoriaId) {
+      await aprenderCategorias(supabase, u.id, [[linha.descricao_normalizada, t.categoriaId]]);
     }
     revalidar();
     const sinal = t.tipo === "entrada" ? "+" : t.tipo === "saida" ? "−" : "";
@@ -204,7 +105,7 @@ export async function criarLancamento(
         .eq("categoria_id", t.categoriaId)
         .eq("tipo", "saida")
         .neq("status", "cancelado")
-        .neq("id", data.id)
+        .neq("id", id)
         .gte("data", desde)
         .limit(300);
       const mediana = foraDoNormal(
@@ -212,11 +113,11 @@ export async function criarLancamento(
         (hist ?? []).map((h) => Number(h.valor_centavos)),
       );
       if (mediana) {
-        const cat = await nomeCategoria(supabase, t.categoriaId);
+        const cat = await nomeDaCategoria(supabase, t.categoriaId);
         mensagem += `. Bem acima do normal em ${cat ?? "esta categoria"}: costuma ser ${formatarBRL(mediana)}`;
       }
     }
-    return { ok: true, id: data.id, mensagem };
+    return { ok: true, id, mensagem };
   } catch (e) {
     return { ok: false, erro: mensagemSegura(e, "Não foi possível salvar. Tente de novo.") };
   }
@@ -257,7 +158,7 @@ export async function atualizarLancamento(id: string, entrada: DadosLancamento):
     }>();
   if (!antes) return { ok: false, erro: "Lançamento não encontrado." };
   try {
-    const { linha } = await montarLinha(supabase, p.data);
+    const linha = await montarLinha(supabase, p.data);
     const { data: mudou, error } = await supabase.from("transacoes").update(linha).eq("id", id).select("id");
     if (error) return { ok: false, erro: "Não foi possível salvar a edição." };
     if (!mudou.length) return { ok: false, erro: "Nada foi salvo. Seu acesso pode ser só de consulta." };
@@ -327,15 +228,9 @@ export async function aplicarCategoriaSemelhantes(id: string, categoriaId: strin
     if (error) registrarErro("categoria nas semelhantes", error);
     return falha;
   }
-  const { error: semRegra } = await u.supabase
-    .from("regras_categorizacao")
-    .upsert(
-      { usuario_id: u.id, padrao: t.descricao_normalizada, categoria_id: categoriaId, atualizado_em: new Date().toISOString() },
-      { onConflict: "empresa_id,padrao" },
-    );
-  if (semRegra) registrarErro("regra de categoria", semRegra);
+  const regra = await aprenderCategorias(u.supabase, u.id, [[t.descricao_normalizada, categoriaId]]);
   revalidar();
-  return { ok: true, alteradas: data.length, regra: !semRegra };
+  return { ok: true, alteradas: data.length, regra };
 }
 
 // ---------------------------------------------------------------- cancelar / desfazer

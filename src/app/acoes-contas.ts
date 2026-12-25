@@ -11,6 +11,7 @@ import { importarNaConta, type ResultadoImportacao } from "@/lib/bancos/importar
 import { MAX_ITENS_EXTRATO } from "@/lib/financas/extrato";
 import { ehPagamentoDeFatura } from "@/lib/financas/categorias";
 import { chaveDuplicata, normalizar } from "@/lib/financas/texto";
+import { aprenderCategorias } from "@/lib/lancamentos/servico";
 import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
@@ -218,12 +219,7 @@ export async function lancarDoExtrato(entrada: z.infer<typeof esquemaLancar>): P
           : [],
       ),
     );
-    if (regras.size) {
-      await u.supabase.from("regras_categorizacao").upsert(
-        [...regras].map(([padrao, categoria_id]) => ({ usuario_id: u.id, padrao, categoria_id, atualizado_em: new Date().toISOString() })),
-        { onConflict: "empresa_id,padrao" },
-      );
-    }
+    await aprenderCategorias(u.supabase, u.id, regras);
     return { ok: true, ids: linhas.map((l) => l.id) };
   });
 }

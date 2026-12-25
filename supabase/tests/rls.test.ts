@@ -1320,3 +1320,151 @@ describe("furos da auditoria de 25/12", () => {
     await q(`select set_config('saldo.excluindo_empresas', '', false)`);
   });
 });
+
+describe("API para outros programas", () => {
+  const J = "00000000-0000-0000-0000-0000000000b1"; // dono
+  const K = "00000000-0000-0000-0000-0000000000b2"; // editor
+  let empresa: string;
+  let conta: string;
+  let n = 0;
+  const q = async <T extends object = Record<string, unknown>>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows;
+  type Lancamento = { id: string; data: string | null; valor_centavos: number; situacao: string; pessoa: { nome: string } | null };
+  type Resposta = { repetido: boolean; lancamentos: Lancamento[] };
+  /** Como o servidor do site chama: sem login, com a chave no pedido. */
+  const api = async <T>(sql: string, p: unknown[]) => (await comoAnon(() => db.query<{ r: T }>(`select ${sql} r`, p))).rows[0].r;
+  const criar = async (quem = J, lancar = true, dias = 30) => {
+    const chave = `saldo_teste${++n}`;
+    const [{ id }] = (
+      await como(quem, () =>
+        db.query<{ id: string }>(`select public.criar_chave_api('Atalho', 'saldo_test', encode(sha256(convert_to($1, 'UTF8')), 'hex'), $2, $3) id`, [
+          chave,
+          lancar,
+          dias,
+        ]),
+      )
+    ).rows;
+    return { chave, id };
+  };
+  const linha = (valor: number, data: string | null = "2026-12-20", extra = {}) => ({
+    tipo: "saida",
+    valor_centavos: valor,
+    data,
+    descricao: "Café",
+    descricao_normalizada: "cafe",
+    conta_id: conta,
+    chave_dedup: `${data ?? "sem-data"}|${valor}|cafe|${conta}`,
+    ...extra,
+  });
+  const lancar = (chave: string, linhas: object[], pessoa = "", permitir = false) =>
+    api<Resposta>(`public.api_lancar($1, $2::jsonb, $3, lower($3), $4)`, [chave, JSON.stringify(linhas), pessoa, permitir]);
+  const listar = (chave: string, filtro: object = {}) => api<Lancamento[]>(`public.api_lancamentos($1, $2::jsonb)`, [chave, JSON.stringify(filtro)]);
+
+  beforeAll(async () => {
+    await db.exec(`insert into privado.config values ('cadastro_aberto', 'sim') on conflict do nothing;
+      insert into auth.users (id, email) values ('${J}', 'j@x.test');
+      delete from privado.config where chave = 'cadastro_aberto';`);
+    empresa = (await q<{ e: string }>(`select empresa_atual_id e from public.usuarios where id = $1`, [J]))[0].e;
+    await db.exec(`insert into auth.users (id, email, raw_app_meta_data) values ('${K}', 'k@x.test', '{"empresa_id": "${empresa}", "papel": "editor"}')`);
+    conta = (await q<{ id: string }>(`select id from public.contas where empresa_id = $1 limit 1`, [empresa]))[0].id;
+  });
+
+  it("lança em nome do dono, só na empresa da chave, e o histórico mostra quem foi", async () => {
+    const { chave } = await criar(K);
+    const r = await lancar(chave, [linha(1200)], "Ana");
+    expect(r).toMatchObject({ repetido: false, lancamentos: [{ valor_centavos: 1200, situacao: "pago", pessoa: { nome: "Ana" } }] });
+    expect(await q(`select empresa_id, usuario_id, origem from public.transacoes where id = $1`, [r.lancamentos[0].id])).toEqual([
+      { empresa_id: empresa, usuario_id: K, origem: "api" },
+    ]);
+    expect(await q(`select usuario_id from public.auditoria where empresa_id = $1 and tabela = 'transacoes' order by criado_em desc limit 1`, [empresa])).toEqual([
+      { usuario_id: K },
+    ]);
+    const deA = (await q<{ id: string }>(`select id from public.transacoes where empresa_id = $1 limit 1`, [empresaA]))[0].id;
+    expect(await api(`public.api_lancamento($1, $2)`, [chave, deA])).toBeNull();
+    expect(await api(`public.api_cancelar($1, $2)`, [chave, deA])).toBeNull();
+    expect((await listar(chave)).map((l) => l.id)).toEqual([r.lancamentos[0].id]);
+    // Conta de outra empresa no pedido: a chave estrangeira por empresa recusa.
+    const contaA = (await q<{ id: string }>(`select id from public.contas where empresa_id = $1 limit 1`, [empresaA]))[0].id;
+    await expect(lancar(chave, [linha(1, "2026-12-01", { conta_id: contaA })])).rejects.toThrow(/transacoes_conta_fk/);
+  });
+
+  it("repetir o mesmo envio devolve o primeiro; um igual sem querer é recusado", async () => {
+    const { chave } = await criar();
+    const envio_id = "00000000-0000-4000-8000-0000000000d1";
+    const um = await lancar(chave, [linha(3300, "2026-12-20", { envio_id })]);
+    const dois = await lancar(chave, [linha(3300, "2026-12-20", { envio_id })]);
+    expect(dois).toEqual({ repetido: true, lancamentos: um.lancamentos });
+    await expect(lancar(chave, [linha(3300)])).rejects.toThrow(/Já existe um lançamento igual/);
+    expect((await lancar(chave, [linha(3300)], "", true)).repetido).toBe(false);
+  });
+
+  it("páginas pelo cursor: nenhum repetido, nenhum pulado, sem data primeiro", async () => {
+    const { chave } = await criar();
+    await lancar(chave, [linha(10, null)]);
+    await lancar(chave, [linha(11, null)]);
+    const inteira = await listar(chave, { limite: 1000 });
+    expect(inteira[0].data).toBeNull();
+    const vistos: string[] = [];
+    let cursor = {};
+    for (;;) {
+      const pagina = await listar(chave, { limite: 2, ...cursor });
+      vistos.push(...pagina.map((l) => l.id));
+      if (pagina.length < 2) break;
+      cursor = { cursor_data: pagina.at(-1)!.data, cursor_id: pagina.at(-1)!.id };
+    }
+    expect(vistos).toEqual(inteira.map((l) => l.id));
+    expect((await listar(chave, { de: "2026-12-20", ate: "2026-12-20" })).every((l) => l.data === "2026-12-20")).toBe(true);
+  });
+
+  it("cancelar tira dos totais e guarda; o saldo das contas é o mesmo do site", async () => {
+    const { chave } = await criar();
+    const { lancamentos } = await lancar(chave, [linha(7700)]);
+    expect(await api<Lancamento>(`public.api_cancelar($1, $2)`, [chave, lancamentos[0].id])).toMatchObject({ situacao: "cancelado" });
+    expect((await listar(chave)).map((l) => l.id)).not.toContain(lancamentos[0].id);
+    const contexto = await api<{ contas: { id: string; saldo_centavos: number }[]; categorias: unknown[]; empresa: { id: string } }>(
+      `public.api_contexto($1, '2026-12-25')`,
+      [chave],
+    );
+    expect(contexto.empresa.id).toBe(empresa);
+    expect(contexto.categorias).toHaveLength(12);
+    const site = (await como(J, () => db.query<{ conta_id: string; saldo: number }>(`select conta_id, saldo::int from public.saldos_das_contas('2026-12-25')`))).rows;
+    expect(contexto.contas.map((c) => [c.id, c.saldo_centavos])).toEqual(site.map((c) => [c.conta_id, c.saldo]));
+  });
+
+  it("chave de leitura não grava; desligada, vencida, inventada ou de quem saiu não entra", async () => {
+    const leitura = await criar(J, false);
+    await expect(lancar(leitura.chave, [linha(1)])).rejects.toMatchObject({ code: "PT403" });
+    expect((await como(K, () => db.query<{ d: boolean }>(`select public.desligar_chave_api($1) d`, [leitura.id]))).rows[0].d).toBe(false); // não é dele
+    expect((await como(J, () => db.query<{ d: boolean }>(`select public.desligar_chave_api($1) d`, [leitura.id]))).rows[0].d).toBe(true);
+    await expect(listar(leitura.chave)).rejects.toMatchObject({ code: "PT401" });
+    await expect(listar("saldo_inventada")).rejects.toMatchObject({ code: "PT401" });
+    const vencida = await criar();
+    await q(`update public.chaves_api set expira_em = now() where id = $1`, [vencida.id]);
+    await expect(listar(vencida.chave)).rejects.toMatchObject({ code: "PT401" });
+    const deK = await criar(K);
+    await q(`update public.membros set papel = 'visualizador' where usuario_id = $1`, [K]);
+    await expect(lancar(deK.chave, [linha(2)])).rejects.toMatchObject({ code: "PT403" });
+    await expect(criar(K)).rejects.toThrow(/só de consulta/);
+    await como(J, () => db.query(`delete from public.membros where usuario_id = $1`, [K]));
+    await expect(listar(deK.chave)).rejects.toMatchObject({ code: "PT401" });
+  });
+
+  it("no máximo 120 pedidos por minuto por chave, e 10 chaves por empresa", async () => {
+    const { chave, id } = await criar();
+    await q(`insert into privado.uso_api values ($1, date_trunc('minute', now()), 120) on conflict (chave_id, minuto) do update set quantidade = 120`, [id]);
+    await expect(listar(chave)).rejects.toMatchObject({ code: "PT429" });
+    await expect(
+      (async () => {
+        for (let i = 0; i < 11; i++) await criar();
+      })(),
+    ).rejects.toThrow(/10 chaves/);
+  });
+
+  it("ninguém lê o resumo da chave nem chama as funções pelo lado errado", async () => {
+    await expect(como(J, () => db.query(`select resumo from public.chaves_api`))).rejects.toThrow(/permission denied/);
+    await expect(como(J, () => db.query(`select public.api_lancamentos('x', '{}')`))).rejects.toThrow(/permission denied/);
+    await expect(comoAnon(() => db.query(`select 1 from public.chaves_api`))).rejects.toThrow(/permission denied/);
+    await expect(comoAnon(() => db.query(`select privado.entrar_com_chave('x', false)`))).rejects.toThrow(/permission denied/);
+    expect((await como(B, () => db.query(`select id from public.chaves_api`))).rows).toEqual([]);
+    expect((await como(J, () => db.query(`select id, nome, inicio from public.chaves_api`))).rows.length).toBeGreaterThan(0);
+  });
+});

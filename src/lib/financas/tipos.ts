@@ -9,7 +9,7 @@ export const FORMAS_PAGAMENTO: Record<FormaPagamento, string> = {
   outro: "Outra",
 };
 export type ModoCartao = "por_compra" | "so_fatura";
-export type Origem = "manual" | "print" | "extrato" | "planilha" | "recorrencia";
+export type Origem = "manual" | "print" | "extrato" | "planilha" | "recorrencia" | "api";
 
 /** Forma mínima de uma transação usada pelos cálculos (independente do banco). */
 export interface Movimento {

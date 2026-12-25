@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { exigirUsuario, listarCategorias, listarRecorrencias, semErro, transacoesDoPeriodo } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo } from "@/lib/financas/calculos";
 import { detectarRecorrencias } from "@/lib/financas/analise";
-import { hojeISO } from "@/lib/financas/datas";
+import { formatarData, hojeISO } from "@/lib/financas/datas";
+import { ENDERECO } from "@/lib/endereco";
 import { deslocarMes, limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo";
 import { comoTrocarSenha } from "@/lib/senha";
 import { AbasAjustes, type Aba } from "@/components/ajustes/Abas";
@@ -13,19 +14,20 @@ import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes
 import { SecaoAgrupador, SecaoEmpresa, SecaoEquipe } from "@/components/ajustes/Empresa";
 import { SecaoPix } from "@/components/ajustes/Pix";
 import { SecaoNotificacoes } from "@/components/ajustes/Notificacoes";
+import { SecaoIntegracoes, type ChaveVista } from "@/components/ajustes/Integracoes";
 import { SecaoSeguranca } from "@/components/ajustes/Seguranca";
 import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/ajustes/Planejamento";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">["searchParams"] }) {
-  const { supabase, perfil } = await exigirUsuario();
+  const { supabase, perfil, id: eu } = await exigirUsuario();
   const hoje = hojeISO();
   const sp = await searchParams;
   const mes = mesSelecionado(sp.mes, hoje);
   const { inicio, fim } = limitesDoMes(mes);
 
-  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, cadastros, fatores, codigos, sessao] = await Promise.all([
+  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, cadastros, fatores, codigos, sessao, chaves] = await Promise.all([
     listarCategorias(supabase, true),
     supabase.from("contas").select("id, nome, tipo, dia_vencimento, titular_id, final_conta").eq("arquivada", false).order("criado_em"),
     supabase.from("pessoas").select("id, nome").order("nome"),
@@ -37,8 +39,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     supabase.auth.mfa.listFactors(),
     supabase.rpc("tem_codigos_recuperacao"),
     supabase.auth.getClaims(),
+    supabase
+      .from("chaves_api")
+      .select("id, nome, inicio, pode_lancar, expira_em, usada_em, criada_por")
+      .is("revogada_em", null)
+      .order("criada_em", { ascending: false }),
   ]);
-  for (const x of [contas, pessoas, metas, usos, cadastros]) semErro(x, "ajustes");
+  for (const x of [contas, pessoas, metas, usos, cadastros, chaves]) semErro(x, "ajustes");
   semErro(fatores, "duas etapas"); // dizer "Desligada" sem saber seria pior do que avisar
   const duasEtapas = (fatores.data?.all ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
 
@@ -84,6 +91,21 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
   ).filter((d) => d.tipo !== "entrada" || d.valorCentavos > 0);
 
   const pedirSenha = comoTrocarSenha(sessao.data?.claims?.amr) === "pedir-atual";
+  const dia = (iso: string) => formatarData(hojeISO(new Date(iso)));
+  const chavesV: ChaveVista[] = (chaves.data ?? []).map((c) => {
+    const vencida = hojeISO(new Date(c.expira_em)) < hoje;
+    const usada = c.usada_em && dia(c.usada_em);
+    return {
+      id: c.id,
+      nome: c.nome,
+      inicio: c.inicio,
+      podeLancar: c.pode_lancar,
+      vencida,
+      validade: `${vencida ? "venceu em" : "vale até"} ${dia(c.expira_em)}`,
+      uso: !usada ? "nunca usada" : usada === formatarData(hoje) ? "usada hoje" : `usada em ${usada}`,
+      dono: c.criada_por === eu ? null : "outra pessoa da equipe",
+    };
+  });
   const abas: Aba[] = [
     {
       id: "aba-empresa",
@@ -142,6 +164,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
           <SecaoNotificacoes />
         </>
       ),
+    },
+    {
+      id: "aba-integracoes",
+      rotulo: "Integrações",
+      secoes: [
+        ["chaves", "Chaves de acesso"],
+        ["como-usar", "Como usar"],
+      ],
+      conteudo: <SecaoIntegracoes chaves={chavesV} pedirSenha={pedirSenha} site={ENDERECO} />,
     },
     {
       id: "aba-dados",

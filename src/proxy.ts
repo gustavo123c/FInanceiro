@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookieSeguro } from "@/lib/seguranca";
 import { REDE, SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
 
-const PUBLICAS = ["/entrar", "/auth", "/api/avisos", "/api/saude", "/inicio", "/privacidade", "/robots.txt", "/sitemap.xml"];
+const PUBLICAS = ["/entrar", "/auth", "/api/avisos", "/api/saude", "/api/v1", "/inicio", "/privacidade", "/robots.txt", "/sitemap.xml"];
 
 // Renova a sessão do Supabase e manda quem não está logado para /entrar.
 export async function proxy(request: NextRequest) {

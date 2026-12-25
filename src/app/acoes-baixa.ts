@@ -8,7 +8,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import { erroDoBanco, mensagemSegura } from "@/lib/seguranca";
 import type { StatusLancamento } from "@/lib/tipos-app";
 import { uuid, dataISO, revalidar, type Resultado } from "@/lib/acoes-comum";
-import { montarLinha } from "@/app/acoes-lancamentos";
+import { montarLinha } from "@/lib/lancamentos/servico";
 
 // ---------------------------------------------------------------- recorrências
 /** Lança a conta fixa e avança a data, tudo numa operação do banco. `data` é a que a pessoa viu: o segundo clique é recusado. */
@@ -128,7 +128,7 @@ export async function racharLancamento(entrada: z.infer<typeof esquemaRacha>): P
   try {
     const linhas = [];
     for (const parte of p.data.partes) {
-      const { linha } = await montarLinha(supabase, {
+      const linha = await montarLinha(supabase, {
         tipo: "entrada",
         valorCentavos: parte.valorCentavos,
         data: null,

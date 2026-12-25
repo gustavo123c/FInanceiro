@@ -6,6 +6,7 @@ import { erroDoBanco, registrarErro } from "@/lib/seguranca";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { padronizarCategoria } from "@/lib/financas/categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "@/lib/financas/texto";
+import { contaPadrao } from "@/lib/lancamentos/servico";
 import { MAX_LINHAS, porTamanho, TAMANHO_LOTE } from "@/lib/importar-lotes";
 
 const item = z.object({
@@ -25,16 +26,11 @@ export type ItemParaSalvar = z.infer<typeof item>;
 
 type Cliente = NonNullable<Awaited<ReturnType<typeof usuarioAtual>>>["supabase"];
 
-async function contaPrincipal(supabase: Cliente) {
-  const { data } = await supabase.from("contas").select("id").eq("arquivada", false).order("criado_em").limit(1).maybeSingle();
-  return data?.id ?? null;
-}
-
 /** Devolve os índices dos itens que já existem no banco (mesma data, valor, descrição e conta). null: não deu para conferir. */
 export async function verificarDuplicatas(itens: { data: string | null; valorCentavos: number; descricao: string }[]): Promise<number[] | null> {
   const u = await usuarioAtual();
   if (!u) return null;
-  const contaId = await contaPrincipal(u.supabase);
+  const contaId = await contaPadrao(u.supabase);
   const chaves = itens.map((i) => chaveDuplicata({ ...i, contaId }));
   const existentes = new Set<string>();
   const grupos = porTamanho([...new Set(chaves)]);
@@ -171,7 +167,7 @@ async function gravarLote(
     criadas.forEach((p) => pessoaPorNorm.set(p.nome_normalizado, p.id));
   }
 
-  const contaId = await contaPrincipal(supabase);
+  const contaId = await contaPadrao(supabase);
   if (primeiro) {
     const { error } = await supabase
       .from("importacoes")

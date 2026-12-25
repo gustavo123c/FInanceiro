@@ -20,6 +20,7 @@ const ORIGEM: Record<string, string> = {
   extrato: "Importado de extrato",
   print: "Lido de um print",
   recorrencia: "Lançado de uma recorrência",
+  api: "Lançado por outro programa",
 };
 
 export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVista | null; onFechar: () => void }) {

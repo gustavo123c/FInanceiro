@@ -1,0 +1,65 @@
+// Do pedido da API para as linhas do banco, com as mesmas regras da tela de lançar. Sem banco: o contexto vem pronto.
+import type { z } from "zod";
+import { type RegraCategorizacao, sugerirCategoria } from "../financas/categorias";
+import { lerFrase } from "../financas/frase";
+import { capitalizar, normalizar } from "../financas/texto";
+import { esquemaLancamento, linhaDoLancamento, linhasDoEnvio, numeroDeParcelas, temCategoria } from "../lancamentos/regras";
+import type { NovoLancamento } from "./contrato";
+
+export interface Contexto {
+  empresa: { id: string; nome: string };
+  chave: { nome: string; pode_lancar: boolean; expira_em: string };
+  modo_cartao: "por_compra" | "so_fatura";
+  categorias: { id: string; nome: string }[];
+  contas: { id: string; nome: string; tipo: string; saldo_centavos: number }[];
+  regras: RegraCategorizacao[];
+}
+
+export class PedidoRecusado extends Error {}
+
+/** Procura pelo id ou pelo nome, sem ligar para acento e maiúscula. */
+function achar<T extends { id: string; nome: string }>(lista: T[], pedido: string, oque: string): T {
+  const norm = normalizar(pedido);
+  const achado = lista.find((x) => x.id === pedido) ?? lista.find((x) => normalizar(x.nome) === norm);
+  if (!achado) throw new PedidoRecusado(`Não existe ${oque} “${pedido}”. Opções: ${lista.map((x) => x.nome).join(", ")}.`);
+  return achado;
+}
+
+export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, agora: { hoje: string; hora: string }, envioId: string | null) {
+  const lida = p.texto ? lerFrase(p.texto, p.tipo ?? "saida", agora.hoje, c.regras) : null;
+  const valorCentavos = p.valor_centavos ?? lida?.valorCentavos;
+  if (!valorCentavos) throw new PedidoRecusado("Não achei o valor no texto. Escreva, por exemplo, “uber 24,50”.");
+  const tipo = p.tipo ?? lida?.tipo ?? "saida";
+  const descricao = p.descricao ?? lida?.descricao ?? p.texto ?? "";
+  const pessoa = p.pessoa !== undefined ? p.pessoa : (lida?.pessoa ?? null);
+
+  const sugerida = tipo === "saida" && p.categoria === undefined ? (lida?.categoria ?? sugerirCategoria(descricao, c.regras)) : null;
+  const categoria =
+    p.categoria && temCategoria(tipo) ? achar(c.categorias, p.categoria, "a categoria") : (c.categorias.find((x) => x.nome === sugerida) ?? null);
+  if (tipo === "transferencia" && !p.conta_destino) throw new PedidoRecusado("Transferência precisa de conta_destino.");
+  const conta = p.conta ? achar(c.contas, p.conta, "a conta") : (c.contas[0] ?? null);
+  const destino = tipo === "transferencia" ? achar(c.contas, p.conta_destino!, "a conta") : null;
+  if (destino && destino.id === conta?.id) throw new PedidoRecusado("A transferência precisa de duas contas diferentes.");
+
+  const lido = esquemaLancamento.safeParse({
+    tipo,
+    valorCentavos,
+    data: p.data !== undefined ? p.data : (lida?.data ?? agora.hoje),
+    descricao: descricao.slice(0, 120),
+    categoriaId: categoria?.id ?? null,
+    pessoa,
+    contaId: conta?.id ?? null,
+    contaDestinoId: destino?.id ?? null,
+    observacao: p.observacao ?? null,
+    ehPagamentoFatura: lida?.ehPagamentoFatura ?? false,
+    ...(p.situacao && { status: p.situacao }),
+    ...(p.vencimento !== undefined && { vencimento: p.vencimento }),
+    formaPagamento: p.forma_pagamento !== undefined ? p.forma_pagamento : (lida?.formaPagamento ?? null),
+  });
+  if (!lido.success) throw new PedidoRecusado(lido.error.issues[0]?.message ?? "Dados inválidos.");
+  const t = lido.data;
+  const linha = linhaDoLancamento(t, { contaId: t.contaId, pessoaId: null, categoria: categoria?.nome ?? null });
+  const linhas = linhasDoEnvio(linha, numeroDeParcelas(t, p.parcelas ?? lida?.parcelas), { envioId, hora: t.data === agora.hoje ? agora.hora : null });
+  const nome = tipo === "transferencia" ? "" : (t.pessoa ?? "");
+  return { linhas, pessoa: nome ? capitalizar(nome) : "", pessoaNormalizada: normalizar(nome) };
+}
