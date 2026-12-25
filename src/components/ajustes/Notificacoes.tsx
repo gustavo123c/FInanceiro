@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Bell, BellOff, CalendarClock, Gauge, Send, Sparkles } from "lucide-react";
+import { Bell, BellOff, CalendarClock, Gauge, HandCoins, Send, Sparkles } from "lucide-react";
 import { cancelarPush, enviarTestePush, inscreverPush } from "@/app/acoes-push";
 import { useApp } from "@/components/app/contexto";
 import { Secao } from "./comum";
@@ -59,6 +59,7 @@ async function lerEstado(): Promise<Estado> {
 
 const AVISOS = [
   { Icone: CalendarClock, texto: "Na véspera do vencimento de contas fixas e contas a pagar." },
+  { Icone: HandCoins, texto: "No dia seguinte, o que era para ter entrado e ainda está em aberto." },
   { Icone: Gauge, texto: "Quando uma categoria passa de 80% do limite, e quando estoura." },
   { Icone: Sparkles, texto: "Domingo: quanto você gastou na semana, comparado com a anterior." },
 ];

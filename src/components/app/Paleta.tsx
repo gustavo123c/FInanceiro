@@ -9,6 +9,7 @@ import { normalizar } from "@/lib/financas/texto";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { dizerData, intencaoDaBusca, type FraseLida } from "@/lib/financas/frase";
+import { lerVarias } from "@/lib/financas/varias";
 import { alternarPrivado } from "@/lib/preferencias";
 import { ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "./contexto";
@@ -115,8 +116,14 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
   };
   const agora: Comando[] = [];
   if (intencao && "pergunta" in intencao) agora.push(perguntarTexto);
-  else if (intencao && podeEditar) agora.push(lancarTexto(VERBO[intencao.lancar.tipo], resumoDaFrase(intencao.lancar, hoje)));
-  else if (termo.length > 2 && !achou.length && !resultados.length) agora.push(perguntarTexto);
+  else if (intencao && podeEditar) {
+    const varias = lerVarias(q, "saida", hoje, dados.regras);
+    agora.push(
+      varias
+        ? lancarTexto(`Lançar os ${varias.length}`, varias.map((f) => `${f.descricao} ${formatarBRL(f.valorCentavos)}`).join(" · "))
+        : lancarTexto(VERBO[intencao.lancar.tipo], resumoDaFrase(intencao.lancar, hoje)),
+    );
+  } else if (termo.length > 2 && !achou.length && !resultados.length) agora.push(perguntarTexto);
   const filtrados = [...agora, ...achou];
   const itens: { chave: string; executar: () => void }[] = [
     ...filtrados.map((c) => ({ chave: c.id, executar: c.executar })),

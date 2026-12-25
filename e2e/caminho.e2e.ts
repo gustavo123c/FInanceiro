@@ -65,6 +65,15 @@ test("um campo só: busca, lança e pergunta", async ({ page }) => {
   await janela(page).getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(janela(page)).toHaveCount(0);
 
+  // Duas compras na mesma frase viram dois lançamentos.
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await campo.fill("gás 110 e água 20 ontem");
+  await expect(janela(page).getByRole("option").first()).toContainText("Lançar os 2");
+  await campo.press("Enter");
+  await expect(janela(page).getByRole("region", { name: "Lançamentos lidos do texto" }).getByRole("listitem")).toHaveCount(2);
+  await janela(page).getByRole("button", { name: "Salvar os 2" }).click();
+  await expect(aviso(page, "2 lançamentos salvos")).toBeVisible();
+
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   await campo.fill("quanto gastei com padaria?");
   await expect(janela(page).getByRole("option").first()).toContainText("Perguntar");

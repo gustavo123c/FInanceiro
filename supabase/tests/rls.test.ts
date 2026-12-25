@@ -1229,6 +1229,29 @@ describe("furos da auditoria de 25/12", () => {
     await q(`update public.usuarios set empresa_atual_id = $1 where id = $2`, [depois.e, I]);
   });
 
+  it("avisa o que era para ter entrado ontem e continua em aberto, só na empresa da pessoa", async () => {
+    const receber = async (u: string) => {
+      const r = await comoAnon(() =>
+        db.query<{ d: { usuario_id: string; receber: { descricao: string; valor: number }[] }[] | null }>(`select public.dados_avisos('segredo-teste') d`),
+      );
+      return r.rows[0].d?.find((x) => x.usuario_id === u)?.receber;
+    };
+    await q(`insert into public.inscricoes_push (usuario_id, endpoint, p256dh, auth) values ($1, 'https://fcm.googleapis.com/receber', 'p', 'a')`, [H]);
+    expect(await receber(H)).toEqual([]);
+    const novo = (tipo: string, descricao: string, dias: number, status: string) =>
+      eu(
+        `insert into public.transacoes (tipo, valor_centavos, data, vencimento, descricao, descricao_normalizada, chave_dedup, status)
+         values ($1, 900, null, (now() at time zone 'America/Sao_Paulo')::date - $2::int, $3, lower($3), $3, $4::public.status_lancamento) returning id`,
+        [tipo, dias, descricao, status],
+      );
+    await novo("entrada", "Atrasou", 1, "aprovado");
+    await novo("entrada", "Vence hoje", 0, "aprovado");
+    await novo("entrada", "Antigo", 2, "aprovado");
+    await novo("entrada", "Cancelado", 1, "cancelado");
+    await novo("saida", "Conta", 1, "aprovado");
+    expect((await receber(H))?.map((r) => [r.descricao, r.valor])).toEqual([["Atrasou", 900]]);
+  });
+
   it("aviso que não chegou pode ser enviado de novo, só com o segredo", async () => {
     const registrar = async () =>
       (await comoAnon(() => db.query<{ r: string[] }>(`select public.registrar_avisos('segredo-teste', '${H}', array['a:1']) r`))).rows[0].r;

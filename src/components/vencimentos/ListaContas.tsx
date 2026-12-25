@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Ban, CalendarClock, Check, Download, Plus, RotateCcw } from "lucide-react";
+import { Ban, CalendarClock, Check, Download, MessageCircle, Plus, RotateCcw } from "lucide-react";
 import { darBaixa, desfazerBaixa } from "@/app/acoes-baixa";
 import { reabrirLancamentos } from "@/app/acoes-lancamentos";
 import { baixar } from "@/lib/exportar";
@@ -12,7 +12,9 @@ import { csvContas } from "@/lib/relatorios-csv";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { Folha } from "@/components/ui/Folha";
 import { Dia } from "@/components/ui/Dia";
+import { CobrarPix } from "@/components/app/CobrarPix";
 import { useApp } from "@/components/app/contexto";
+import { agruparPorPessoa, type Devedor } from "@/lib/financas/cobranca";
 import { NovaConta } from "./NovaConta";
 import { semQueda } from "@/lib/acao-cliente";
 
@@ -58,6 +60,7 @@ export function ListaContas({
 }) {
   const { podeEditar, abrirEdicao, cancelar, toast, destacado } = useApp();
   const [pagando, setPagando] = useState<TransacaoVista | null>(null);
+  const [cobrando, setCobrando] = useState<Devedor | null>(null);
   const [data, setData] = useState(hoje);
   const [pendente, iniciar] = useTransition();
   const verbo = tipo === "saida" ? "paga" : "recebida";
@@ -119,32 +122,46 @@ export function ListaContas({
         {contas.map((t) => {
           const situacao = situacaoDe(t, hoje);
           const ref = t.vencimento ?? dataReferencia(t);
+          // Cobrar fala com alguém: sem o nome da pessoa, não há a quem escrever.
+          const cobrar = situacao === "vencida" && t.tipo === "entrada" && t.pessoa ? () => setCobrando(agruparPorPessoa([t])[0]) : null;
           return (
             <li key={t.id} className={`flex items-center gap-x-3 py-2 md:gap-x-4 md:py-3 ${destacado === t.id ? "bg-marca-suave" : ""}`}>
               <span className="w-[26px] shrink-0 md:w-10">
                 <Dia dia={ref} hoje={hoje} comMes tom={situacao === "vencida" ? "text-perigo" : ""} />
               </span>
-              <button type="button" className="min-w-0 flex-1 py-1 text-left" onClick={() => abrirEdicao(t)}>
-                <span className="flex items-center gap-2">
-                  <span className="truncate text-[15px] font-medium hover:underline">{t.descricao}</span>
-                  {/* Aberta e vencida já se leem na data e no prazo. */}
-                  {situacao !== "aberta" && situacao !== "vencida" && <SeloSituacao situacao={situacao} tipo={t.tipo} />}
-                </span>
-                <span className="text-texto-3 mt-0.5 block text-[13px]">
-                  {[
-                    ref
-                      ? `${ref < hoje ? "Venceu" : "Vence"} ${situacao === "aberta" || situacao === "vencida" ? prazo(ref, hoje) : `em ${formatarData(ref)}`}`
-                      : "Sem data",
-                    situacao === "paga" && t.data ? `${verbo} em ${formatarData(t.data)}` : null,
-                    t.pessoa,
-                    t.categoria,
-                    t.centroCusto,
-                    t.empreendimento,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </button>
+              <div className="min-w-0 flex-1">
+                <button type="button" className="block w-full py-1 text-left" onClick={() => abrirEdicao(t)}>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-[15px] font-medium hover:underline">{t.descricao}</span>
+                    {/* Aberta e vencida já se leem na data e no prazo. */}
+                    {situacao !== "aberta" && situacao !== "vencida" && <SeloSituacao situacao={situacao} tipo={t.tipo} />}
+                  </span>
+                  <span className="text-texto-3 mt-0.5 block text-[13px]">
+                    {[
+                      ref
+                        ? `${ref < hoje ? "Venceu" : "Vence"} ${situacao === "aberta" || situacao === "vencida" ? prazo(ref, hoje) : `em ${formatarData(ref)}`}`
+                        : "Sem data",
+                      situacao === "paga" && t.data ? `${verbo} em ${formatarData(t.data)}` : null,
+                      t.pessoa,
+                      t.categoria,
+                      t.centroCusto,
+                      t.empreendimento,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </button>
+                {cobrar && (
+                  <button type="button" className="text-marca -mb-1 flex min-h-11 items-center gap-1.5 text-[14px] font-medium md:hidden" onClick={cobrar}>
+                    <MessageCircle className="size-4" aria-hidden /> Cobrar {t.pessoa!.split(" ")[0]}
+                  </button>
+                )}
+              </div>
+              {cobrar && (
+                <button type="button" className="btn btn-fantasma btn-sm shrink-0 max-md:hidden" aria-label={`Cobrar ${t.pessoa}`} onClick={cobrar}>
+                  <MessageCircle className="size-4" aria-hidden /> Cobrar
+                </button>
+              )}
               <span className="flex shrink-0 items-center gap-3 md:gap-4">
                 <span className="valor text-[15px] font-medium">{formatarBRL(t.valorCentavos)}</span>
                 {podeEditar && (
@@ -192,6 +209,7 @@ export function ListaContas({
           );
         })}
       </ul>
+      <CobrarPix devedor={cobrando} onFechar={() => setCobrando(null)} />
       <Folha aberta={!!pagando} onFechar={() => setPagando(null)} titulo={tipo === "saida" ? "Marcar como paga" : "Marcar como recebida"}>
         {pagando && (
           <form

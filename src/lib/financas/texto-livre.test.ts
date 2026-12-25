@@ -106,7 +106,7 @@ describe("texto livre", () => {
     ["minha mãe me deu 100", { pessoa: "Mãe" }],
     ["me pagaram 300", { descricao: "Entrada", pessoa: null }],
     ["vendi a bike por 700", { descricao: "Venda bike", pessoa: null }],
-    ["venda do sofá 300", { descricao: "Venda sofá", pessoa: null }],
+    ["venda do sofá 300", { descricao: "Venda do sofá", pessoa: null }],
     ["reembolso 45,90", { descricao: "Reembolso" }],
     ["estorno netflix 55,90", { descricao: "Estorno netflix" }],
     ["peguei 50 emprestado do leo", { descricao: "Empréstimo", pessoa: "Leo" }],

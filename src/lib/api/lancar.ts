@@ -1,7 +1,8 @@
 // Do pedido da API para as linhas do banco, com as mesmas regras da tela de lançar. Sem banco: o contexto vem pronto.
 import type { z } from "zod";
-import { type RegraCategorizacao, sugerirCategoria } from "../financas/categorias";
+import { type RegraCategorizacao, categoriaDaLista, sugerirCategoria } from "../financas/categorias";
 import { dizerData, lerFraseFalada } from "../financas/frase";
+import { lerVarias } from "../financas/varias";
 import { formatarBRL } from "../financas/dinheiro";
 import { capitalizar, normalizar } from "../financas/texto";
 import { esquemaLancamento, linhaDoLancamento, linhasDoEnvio, numeroDeParcelas, temCategoria } from "../lancamentos/regras";
@@ -27,6 +28,8 @@ function achar<T extends { id: string; nome: string }>(lista: T[], pedido: strin
 }
 
 export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, agora: { hoje: string; hora: string }, envioId: string | null) {
+  const varias = p.texto && !p.valor_centavos ? lerVarias(p.texto, p.tipo ?? "saida", agora.hoje, c.regras) : null;
+  if (varias) throw new PedidoRecusado(`O texto tem ${varias.length} lançamentos: ${varias.map((v) => v.descricao).join(", ")}. Mande um de cada vez.`);
   const lida = p.texto ? lerFraseFalada(p.texto, p.tipo ?? "saida", agora.hoje, c.regras) : null;
   const valorCentavos = p.valor_centavos ?? lida?.valorCentavos;
   if (!valorCentavos) throw new PedidoRecusado("Não achei o valor no texto. Escreva, por exemplo, “uber 24,50”.");
@@ -35,8 +38,12 @@ export function montarPedido(p: z.infer<typeof NovoLancamento>, c: Contexto, ago
   const pessoa = p.pessoa !== undefined ? p.pessoa : (lida?.pessoa ?? null);
 
   const sugerida = tipo === "saida" && p.categoria === undefined ? (lida?.categoria ?? sugerirCategoria(descricao, c.regras)) : null;
+  const nomeSugerido = categoriaDaLista(
+    sugerida,
+    c.categorias.map((x) => x.nome),
+  );
   const categoria =
-    p.categoria && temCategoria(tipo) ? achar(c.categorias, p.categoria, "a categoria") : (c.categorias.find((x) => x.nome === sugerida) ?? null);
+    p.categoria && temCategoria(tipo) ? achar(c.categorias, p.categoria, "a categoria") : (c.categorias.find((x) => x.nome === nomeSugerido) ?? null);
   if (tipo === "transferencia" && !p.conta_destino) throw new PedidoRecusado("Transferência precisa de conta_destino.");
   const conta = p.conta ? achar(c.contas, p.conta, "a conta") : (c.contas[0] ?? null);
   const destino = tipo === "transferencia" ? achar(c.contas, p.conta_destino!, "a conta") : null;

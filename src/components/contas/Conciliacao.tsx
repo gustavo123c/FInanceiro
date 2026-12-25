@@ -17,7 +17,7 @@ import { BotaoDocumentos } from "@/components/app/Anexos";
 import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
-import { sugerirCategoria } from "@/lib/financas/categorias";
+import { sugerirCategoria, categoriaDaLista } from "@/lib/financas/categorias";
 import { efeitoNaConta, sugerirPares, tipoProvavel } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -126,7 +126,7 @@ export function Conciliacao({
 
   const catPorNome = new Map(dados.categorias.map((c) => [c.nome, c.id]));
   const outras = dados.contas.filter((c) => c.id !== conta.id);
-  const sugerida = (descricao: string) => catPorNome.get(sugerirCategoria(descricao, dados.regras) ?? "") ?? null;
+  const sugerida = (descricao: string) => catPorNome.get(categoriaDaLista(sugerirCategoria(descricao, dados.regras), [...catPorNome.keys()]) ?? "") ?? null;
   const edicao = (i: ItemExtrato): Edicao => ({
     marcado: true,
     tipo: tipoProvavel(i.valorCentavos, i.descricao),

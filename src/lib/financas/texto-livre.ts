@@ -99,6 +99,9 @@ const LIGACOES = new Set([
   "minha",
 ]);
 
+/** Ligações que podem fazer parte de um nome; artigo e moeda soltos, não. */
+const NO_MEIO = /^(?:e|de|do|da|dos|das|no|na|em|com|por|pel[oa]s?)$/;
+
 /** Remove acentos mas mantém maiúsculas/minúsculas e posições (mesmo comprimento não garantido). */
 function semAcento(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -278,7 +281,9 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
 
   // 6) Descrição = o que sobrou, sem verbos e conectivos
   const todasVerbos = new Set([...VERBOS_ENTRADA, ...ME_PAGARAM, ...VERBOS_INVEST, ...VERBOS_SAIDA]);
-  const resto = tokens.filter((t) => !todasVerbos.has(t.n) && !LIGACOES.has(t.n)).map((t) => VIRAM_NOME[t.n] ?? t.orig);
+  const nomes = tokens.map((t) => !todasVerbos.has(t.n) && !LIGACOES.has(t.n));
+  // A ligação entre duas palavras do nome faz parte dele: "arroz e feijão", "pão de queijo".
+  const resto = tokens.filter((t, i) => nomes[i] || (NO_MEIO.test(t.n) && nomes[i - 1] && nomes[i + 1])).map((t) => VIRAM_NOME[t.n] ?? t.orig);
   let descricao = resto.join(" ").trim();
   if (descricao) descricao = descricao.charAt(0).toUpperCase() + descricao.slice(1);
   if (!descricao) {

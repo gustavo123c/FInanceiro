@@ -31,7 +31,8 @@ vem com `"repetido": true`. Sem esse código, um lançamento igual (mesmo dia, v
 ser que você mande `"permitir_igual": true`.
 
 A resposta traz `mensagem`, uma frase pronta para mostrar ou falar: `"Uber, R$ 24,50, em Transporte, ontem."`. No erro ela vem no
-mesmo lugar. O `texto` também pode ser ditado: "uber vinte e quatro e cinquenta", "padaria 12 reais e 90 centavos", "Caio me deve 50".
+mesmo lugar. O `texto` também pode ser ditado: "uber vinte e quatro e cinquenta", "padaria 12 reais e 90 centavos", "Caio me deve 50". Um texto com duas compras ("gás 110 e água 20")
+é recusado: mande uma de cada vez.
 
 ## Consultar
 

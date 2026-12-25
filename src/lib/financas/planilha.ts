@@ -4,7 +4,15 @@ import type { FormaPagamento, TipoMovimento } from "./tipos";
 import { parseValorBR } from "./dinheiro";
 import { dataReal, somarDias } from "./datas";
 import { ehLinhaDeSaldo, ehLinhaDeTotal } from "./rodape";
-import { ehPagamentoDeFatura, padronizarCategoria, sugerirCategoria, CATEGORIA_CARTAO, CATEGORIA_PESSOAS, type RegraCategorizacao } from "./categorias";
+import {
+  categoriaDaLista,
+  ehPagamentoDeFatura,
+  padronizarCategoria,
+  sugerirCategoria,
+  CATEGORIA_CARTAO,
+  CATEGORIA_PESSOAS,
+  type RegraCategorizacao,
+} from "./categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "./texto";
 
 export type Celula = string | number | boolean | Date | null | undefined;
@@ -379,11 +387,13 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
     const fatura = tipo === "saida" && ehPagamentoDeFatura(descricao);
     let categoria: string | null = null;
     if (tipo === "saida") {
+      const lida = sugerirCategoria(descricao, o.regras);
+      const sugestao = categoriaDaLista(lida, o.categorias) ?? lida;
       const daPlanilha = mapa.categoria !== undefined ? titulo(l[mapa.categoria]) : "";
       categoria =
         (fatura ? CATEGORIA_CARTAO : null) ??
         (daPlanilha ? (padronizarCategoria(daPlanilha, o.categorias) ?? capitalizar(daPlanilha.toLowerCase())) : null) ??
-        sugerirCategoria(descricao, o.regras) ??
+        sugestao ??
         (pessoa ? CATEGORIA_PESSOAS : null);
     }
 

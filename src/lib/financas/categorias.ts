@@ -366,6 +366,17 @@ export function padronizarCategoria(nome: string | null | undefined, existentes:
   return null;
 }
 
+/**
+ * A sugestão ("Moradia") entre as categorias que a pessoa tem. Quem trocou o nome para "Casa" continua recebendo a sugestão.
+ * Com duas possíveis ("Comida" e "Mercado"), não escolhe.
+ */
+export function categoriaDaLista(sugerida: string | null, existentes: string[]): string | null {
+  const direta = padronizarCategoria(sugerida, existentes);
+  if (direta || !sugerida) return direta;
+  const parecidas = existentes.filter((c) => SINONIMOS[normalizar(c)] === sugerida);
+  return parecidas.length === 1 ? parecidas[0] : null;
+}
+
 export interface RegraCategorizacao {
   padrao: string; // descrição normalizada
   categoria: string;

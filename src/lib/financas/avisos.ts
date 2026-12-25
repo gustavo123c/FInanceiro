@@ -1,4 +1,4 @@
-// Notificações do dia: contas que vencem amanhã, limites de categoria e o resumo de domingo.
+// Notificações do dia: contas que vencem amanhã, o que não entrou no prazo, limites de categoria e o resumo de domingo.
 import { formatarBRL } from "./dinheiro";
 import { diaDaSemana } from "./datas";
 
@@ -7,6 +7,8 @@ export interface DadosAvisoUsuario {
   hoje: string; // AAAA-MM-DD (horário de Brasília)
   inscricoes: { endpoint: string; p256dh: string; auth: string }[] | null;
   vencendo: { id: string; descricao: string; valor: number; data: string }[];
+  /** Era para ter entrado ontem e continua em aberto. */
+  receber?: { id: string; descricao: string; pessoa: string | null; valor: number; data: string }[];
   limites: { id: string; categoria: string; limite: number; gasto: number }[];
   semana: number;
   semana_anterior: number;
@@ -44,6 +46,23 @@ export function montarAvisos(u: DadosAvisoUsuario): Aviso[] {
           : `${lista(u.vencendo.slice(0, 4).map((v) => `${v.descricao} (${brl(Number(v.valor))})`))}${u.vencendo.length > 4 ? " e mais" : ""}. Total: ${brl(total)}.`,
       url: "/",
       tag: "vencimentos",
+    });
+  }
+
+  // O que era para ter entrado ontem: no dia seguinte ainda dá para cobrar sem constrangimento.
+  if (u.receber?.length) {
+    const nome = (r: { descricao: string; pessoa: string | null }) => (r.pessoa && r.pessoa !== r.descricao ? `${r.descricao}, de ${r.pessoa}` : r.descricao);
+    const total = u.receber.reduce((s, r) => s + Number(r.valor), 0);
+    const [primeiro] = u.receber;
+    const um = u.receber.length === 1;
+    avisos.push({
+      chaves: u.receber.map((r) => `receber:${r.id}:${r.data}`),
+      titulo: um ? `Não entrou ontem: ${primeiro.descricao}` : `${u.receber.length} valores não entraram ontem`,
+      corpo: um
+        ? `${brl(total)}${primeiro.pessoa && primeiro.pessoa !== primeiro.descricao ? ` de ${primeiro.pessoa}` : ""}. Toque para marcar como recebido ou cobrar.`
+        : `${lista(u.receber.slice(0, 4).map(nome))}${u.receber.length > 4 ? " e mais" : ""}. Total: ${brl(total)}.`,
+      url: "/vencimentos?tipo=receber",
+      tag: "receber",
     });
   }
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight, FileSpreadsheet } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Atalho } from "@/lib/financas/atalhos";
-import { interpretarFala } from "@/lib/financas/fala";
+import { interpretarFala, numerosPorExtenso } from "@/lib/financas/fala";
 import { BotaoMicrofone, useVoz } from "./Voz";
 import { lerComprovante, type ComprovanteLido } from "@/lib/financas/comprovante";
 
@@ -17,8 +17,9 @@ export interface Preenchido {
 import { Folha } from "@/components/ui/Folha";
 import { cancelarLancamentos, criarLancamento } from "@/app/acoes-lancamentos";
 import { hojeISO } from "@/lib/financas/datas";
-import { lerFrase } from "@/lib/financas/frase";
-import { sugerirCategoria } from "@/lib/financas/categorias";
+import { lerFrase, type FraseLida } from "@/lib/financas/frase";
+import { lerVarias } from "@/lib/financas/varias";
+import { categoriaDaLista, sugerirCategoria } from "@/lib/financas/categorias";
 import { normalizar } from "@/lib/financas/texto";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import { AbasTipo, aoTrocarTipo, CampoValor, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
@@ -26,6 +27,7 @@ import { ArquivosEscolhidos, EscolherArquivos } from "./Anexos";
 import { useApp } from "./contexto";
 import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
 import { FraseLancamento } from "./FraseLancamento";
+import { useSalvarVarias, VariasCompras, type Compra } from "./VariasCompras";
 import { MAX_POR_VEZ } from "@/lib/anexos";
 import { enviarAnexo } from "@/lib/enviar-anexo";
 import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
@@ -68,6 +70,8 @@ export function ModalAdicionar({
   const [parcelasEscolhidas, setParcelasEscolhidas] = useState<number | null>(null);
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [chave, setChave] = useState(0); // remonta o campo de texto para focar de novo
+  const [umaSo, setUmaSo] = useState(false);
+  const salvarVarias = useSalvarVarias();
   const outroRef = useRef(false);
   const [ouvido, setOuvido] = useState<string | null>(null);
   const [avisoFora, setAvisoFora] = useState<string | null>(null);
@@ -104,7 +108,13 @@ export function ModalAdicionar({
     if (!aberta) pararVoz();
   }, [aberta, vozAoAbrir, vozSuportada, iniciarVoz, pararVoz]);
 
-  const idCategoria = (nome: string | null) => (nome ? (dados.categorias.find((c) => normalizar(c.nome) === normalizar(nome))?.id ?? null) : null);
+  const idCategoria = (nome: string | null) => {
+    const achada = categoriaDaLista(
+      nome,
+      dados.categorias.filter((c) => !c.arquivada).map((c) => c.nome),
+    );
+    return dados.categorias.find((c) => !c.arquivada && c.nome === achada)?.id ?? null;
+  };
 
   // Com o valor digitado no campo dele, o texto é só a descrição ("Parcela 2 de 5" não vira R$ 5).
   const lida = tocados.has("valorCentavos") ? null : lerFrase(texto, base.tipo, hoje, dados.regras);
@@ -124,6 +134,23 @@ export function ModalAdicionar({
     pessoa: ler("pessoa", lida?.pessoa),
     formaPagamento: ler("formaPagamento", lida?.formaPagamento),
   };
+  // "gás 110 e água 20": cada compra vira um lançamento. Se a pessoa já mexeu em algum campo, ela fala de um só.
+  const compras: Compra[] | null =
+    umaSo || tocados.size || arquivos.length
+      ? null
+      : (lerVarias(texto, base.tipo, hoje, dados.regras)?.map((l: FraseLida) => ({
+          estado: {
+            ...base,
+            tipo: l.tipo,
+            valorCentavos: l.valorCentavos,
+            descricao: l.descricao,
+            data: l.data,
+            categoriaId: l.tipo === "saida" ? idCategoria(l.categoria) : null,
+            pessoa: l.pessoa ?? "",
+            formaPagamento: l.formaPagamento,
+          },
+          parcelas: l.data ? l.parcelas : 1,
+        })) ?? null);
   const podeParcelar = estado.tipo === "saida" && !!estado.data;
   const parcelas = podeParcelar ? (parcelasEscolhidas ?? lida?.parcelas ?? 1) : 1;
 
@@ -134,6 +161,7 @@ export function ModalAdicionar({
     setParcelasEscolhidas(null);
     setOuvido(null);
     setAvisoFora(null);
+    setUmaSo(false);
     setChave((k) => k + 1);
   }
 
@@ -146,6 +174,15 @@ export function ModalAdicionar({
 
   function aplicarFala(frase: string) {
     setOuvido(frase);
+    const escrita = numerosPorExtenso(frase);
+    if (lerVarias(escrita, base.tipo, hoje, dados.regras)) {
+      setErro(null);
+      setDuplicata(null);
+      setTocados(new Set());
+      setTexto(escrita);
+      navigator.vibrate?.([8, 40, 8]);
+      return;
+    }
     const r = interpretarFala(frase, hoje, dados.regras);
     if (!r) return;
     setErro(null);
@@ -165,6 +202,7 @@ export function ModalAdicionar({
     setErro(null);
     setDuplicata(null);
     setTexto(novo);
+    if (!novo) setUmaSo(false);
     // Apagou tudo: a leitura recomeça, sem o valor que tinha ficado de antes.
     if (!novo && !tocados.has("valorCentavos")) setBase((b) => ({ ...b, valorCentavos: 0 }));
   }
@@ -232,7 +270,22 @@ export function ModalAdicionar({
     else toast({ mensagem: lista.length === 1 ? "Arquivo anexado" : `${lista.length} arquivos anexados` });
   }
 
+  function salvarTodas(lista: Compra[], confirmarDuplicata: boolean) {
+    const outro = outroRef.current;
+    iniciar(async () => {
+      const r = await salvarVarias(lista, confirmarDuplicata);
+      if (r.fim === "duplicata") return setDuplicata(r.aviso);
+      if (r.fim === "erro") return setErro(r.erro);
+      if (r.fim === "guardado" && r.recarregar) setTimeout(() => window.location.reload(), 1800);
+      if (outro) recomecar({ ...estadoVazio(dados, base.tipo, hoje), contaId: base.contaId });
+      else onFechar();
+    });
+  }
+
   function salvar(confirmarDuplicata = false) {
+    setErro(null);
+    setDuplicata(null);
+    if (compras) return salvarTodas(compras, confirmarDuplicata);
     if (estado.valorCentavos <= 0) {
       setErro("Digite o valor.");
       return;
@@ -345,7 +398,7 @@ export function ModalAdicionar({
               Salvar e lançar outro
             </button>
             <button type="submit" form="form-adicionar" disabled={salvando} className="btn btn-primario min-w-24">
-              {salvando ? "Salvando…" : "Salvar"}
+              {salvando ? "Salvando…" : compras ? `Salvar os ${compras.length}` : "Salvar"}
             </button>
           </div>
         </>
@@ -360,7 +413,7 @@ export function ModalAdicionar({
           salvar();
         }}
       >
-        <AbasTipo tipo={estado.tipo} onTipo={(tipo) => mudar(aoTrocarTipo(estado.tipo, tipo))} />
+        <AbasTipo tipo={compras ? base.tipo : estado.tipo} onTipo={(tipo) => mudar(aoTrocarTipo(estado.tipo, tipo))} />
         {avisoFora && (
           <p role="status" className="bg-marca-suave rounded-lg px-3 py-2 text-[13px]">
             {avisoFora}
@@ -409,40 +462,54 @@ export function ModalAdicionar({
                     : "Ouvindo…"
                   : ouvido
                     ? `Ouvi: “${ouvido}”. Confira e salve.`
-                    : lida && lida.descricao && lida.descricao !== texto.trim()
-                      ? `Fica como “${lida.descricao}”`
-                      : !texto && "Escreva junto o valor e o dia, ou cole o texto de um comprovante."}
+                    : compras
+                      ? "Separei uma compra em cada linha."
+                      : lida && lida.descricao && lida.descricao !== texto.trim()
+                        ? `Fica como “${lida.descricao}”`
+                        : !texto && "Escreva junto o valor e o dia, ou cole o texto de um comprovante."}
               </p>
             )}
           </div>
         </div>
-        <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} />
-        <FraseLancamento
-          key={`frase-${chave}`}
-          estado={estado}
-          mudar={mudar}
-          dados={dados}
-          hoje={hoje}
-          parcelas={{ n: parcelas, mudar: setParcelasEscolhidas }}
-        />
-        <div className="space-y-2">
-          <ArquivosEscolhidos arquivos={arquivos} onRemover={(i) => setArquivos((l) => l.filter((_, n) => n !== i))} />
-          {arquivos.length < MAX_POR_VEZ && <EscolherArquivos compacto onEscolher={(novos) => setArquivos((l) => [...l, ...novos].slice(0, MAX_POR_VEZ))} />}
-        </div>
-        <details className="group">
-          <summary className="text-texto-2 hover:text-texto flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[14px] font-medium select-none md:min-h-9">
-            <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
-            Mais detalhes
-            {extras > 0 && <span className="valor bg-superficie-3 rounded px-1.5 text-[12px]">{extras}</span>}
-          </summary>
-          <div className="space-y-4 pt-2">
-            <CamposAgrupadores estado={estado} mudar={mudar} dados={dados} semCategoria />
-            <CamposFluxo estado={estado} mudar={mudar} dados={dados} />
-            <Link href="/adicionar/planilha" onClick={onFechar} className="text-texto-2 hover:text-texto flex min-h-11 items-center gap-2 text-sm md:min-h-0">
-              <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
-            </Link>
-          </div>
-        </details>
+        {compras ? (
+          <VariasCompras compras={compras} hoje={hoje} onUmaSo={() => setUmaSo(true)} />
+        ) : (
+          <>
+            <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} />
+            <FraseLancamento
+              key={`frase-${chave}`}
+              estado={estado}
+              mudar={mudar}
+              dados={dados}
+              hoje={hoje}
+              parcelas={{ n: parcelas, mudar: setParcelasEscolhidas }}
+            />
+            <div className="space-y-2">
+              <ArquivosEscolhidos arquivos={arquivos} onRemover={(i) => setArquivos((l) => l.filter((_, n) => n !== i))} />
+              {arquivos.length < MAX_POR_VEZ && (
+                <EscolherArquivos compacto onEscolher={(novos) => setArquivos((l) => [...l, ...novos].slice(0, MAX_POR_VEZ))} />
+              )}
+            </div>
+            <details className="group">
+              <summary className="text-texto-2 hover:text-texto flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[14px] font-medium select-none md:min-h-9">
+                <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+                Mais detalhes
+                {extras > 0 && <span className="valor bg-superficie-3 rounded px-1.5 text-[12px]">{extras}</span>}
+              </summary>
+              <div className="space-y-4 pt-2">
+                <CamposAgrupadores estado={estado} mudar={mudar} dados={dados} semCategoria />
+                <CamposFluxo estado={estado} mudar={mudar} dados={dados} />
+                <Link
+                  href="/adicionar/planilha"
+                  onClick={onFechar}
+                  className="text-texto-2 hover:text-texto flex min-h-11 items-center gap-2 text-sm md:min-h-0"
+                >
+                  <FileSpreadsheet className="size-4" aria-hidden /> Importar planilha ou extrato (CSV, Excel, OFX)
+                </Link>
+              </div>
+            </details>
+          </>
+        )}
       </form>
     </Folha>
   );

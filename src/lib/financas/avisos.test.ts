@@ -24,6 +24,14 @@ describe("avisos", () => {
     expect(a.titulo).toBe("Amanhã vencem 2 contas");
     expect(a.corpo).toBe("Luz (R$ 180,00) e Internet (R$ 99,90). Total: R$ 279,90.");
   });
+  it("o que não entrou ontem", () => {
+    const ana = { id: "t1", descricao: "Cartaz", pessoa: "Loja Girassol", valor: 76000, data: "2026-12-11" };
+    const [a] = montarAvisos({ ...base, receber: [ana] });
+    expect(a).toMatchObject({ titulo: "Não entrou ontem: Cartaz", chaves: ["receber:t1:2026-12-11"], url: "/vencimentos?tipo=receber" });
+    expect(a.corpo).toContain("R$ 760,00 de Loja Girassol.");
+    const [b] = montarAvisos({ ...base, receber: [ana, { ...ana, id: "t2", descricao: "Caio", pessoa: "Caio", valor: 5000 }] });
+    expect([b.titulo, b.corpo]).toEqual(["2 valores não entraram ontem", "Cartaz, de Loja Girassol e Caio. Total: R$ 810,00."]);
+  });
   it("limites: 80% e estourado", () => {
     const avisos = montarAvisos({
       ...base,
