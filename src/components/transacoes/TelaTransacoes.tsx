@@ -3,22 +3,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import Link from "next/link";
-import { Building2, CheckCheck, CircleDot, Download, Inbox, Layers, Search, SearchX, Tag, Ban, UserRound, X } from "lucide-react";
+import { Building2, CheckCheck, CircleDot, Download, Inbox, Layers, Search, SearchX, SlidersHorizontal, Tag, Ban, UserRound, X } from "lucide-react";
 import type { Agrupador, Prioridade, StatusLancamento } from "@/lib/tipos-app";
 import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS, nomeAgrupador } from "@/lib/atividade";
 import { NENHUM, type Recorte } from "@/lib/financas/recorte";
 import { atualizarFluxo } from "@/app/acoes-equipe";
 import { useMes } from "@/components/app/navegacao";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import { FORMAS_PAGAMENTO, type ModoCartao, type TipoMovimento } from "@/lib/financas/tipos";
-import { contaComoSaida } from "@/lib/financas/calculos";
-import { normalizar } from "@/lib/financas/texto";
+import type { ModoCartao, TipoMovimento } from "@/lib/financas/tipos";
+import { NINGUEM, SEM_CATEGORIA, filtrarLista, totaisDaLista, type Grupo, type Marcas } from "@/lib/financas/lista";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { alterarCategoriaEmMassa } from "@/app/acoes-lancamentos";
 import { baixar, paraXLSX } from "@/lib/exportar";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { useApp } from "@/components/app/contexto";
-import { FiltroOpcoes, FiltroValor } from "./Filtro";
+import { FiltroOpcoes, FiltroValor, textoDoValor, type GrupoDeFiltro } from "./Filtro";
+import { FolhaFiltros } from "./FolhaFiltros";
 import { QuemDeve } from "./QuemDeve";
 import { semQueda } from "@/lib/acao-cliente";
 
@@ -68,23 +68,23 @@ export function TelaTransacoes({
   const { link } = useMes();
   const [toqueAba, setToqueAba] = useState(0);
   const { caixa: abas, indicador: sublinhado } = useIndicadorDeslizante(`${fila}-${toqueAba}`);
-  const [status, setStatus] = useState(new Set<string>());
-  const [responsaveis, setResponsaveis] = useState(new Set<string>());
-  const [prioridades, setPrioridades] = useState(new Set<string>());
-  const [conferidos, setConferidos] = useState(new Set<string>());
+  const [marcas, setMarcas] = useState<Marcas>(() => {
+    const um = (v: string | null | undefined) => (v ? new Set([v]) : undefined);
+    return {
+      categoria: um(inicial.categoria),
+      pessoa: um(inicial.pessoa),
+      conta: um(inicial.recorte.conta),
+      empreendimento: um(inicial.recorte.empreendimento),
+      centro: um(inicial.recorte.centro),
+    };
+  });
+  const [filtrando, setFiltrando] = useState(false);
   const infoFila = FILAS.find((f) => f.id === fila) ?? FILAS[0];
   const linkFila = (f: Fila | null) => {
     const base = link("/transacoes");
     return f ? `${base}${base.includes("?") ? "&" : "?"}fila=${f}` : base;
   };
   const [q, setQ] = useState(inicial.q ?? "");
-  const [tipos, setTipos] = useState(new Set<TipoMovimento>());
-  const [cats, setCats] = useState(new Set<string>(inicial.categoria ? [inicial.categoria] : []));
-  const [pessoas, setPessoas] = useState(new Set<string>(inicial.pessoa ? [inicial.pessoa] : []));
-  const conjunto = (v: string | null) => new Set<string>(v ? [v] : []);
-  const [contas, setContas] = useState(() => conjunto(inicial.recorte.conta));
-  const [empreendimentos, setEmpreendimentos] = useState(() => conjunto(inicial.recorte.empreendimento));
-  const [centros, setCentros] = useState(() => conjunto(inicial.recorte.centro));
   const [vmin, setVmin] = useState<number | null>(null);
   const [vmax, setVmax] = useState<number | null>(null);
   const [limite, setLimite] = useState(PAGINA);
@@ -111,7 +111,7 @@ export function TelaTransacoes({
 
   const opcoesCat = useMemo(() => {
     const m = new Map<string, string>();
-    transacoes.forEach((t) => t.tipo === "saida" && m.set(t.categoria ?? "Sem categoria", t.categoriaCor ?? "var(--texto-3)"));
+    transacoes.forEach((t) => t.tipo === "saida" && m.set(t.categoria ?? SEM_CATEGORIA, t.categoriaCor ?? "var(--texto-3)"));
     return [...m].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([valor, cor]) => ({ valor, rotulo: valor, cor }));
   }, [transacoes]);
   const opcoesPessoa = useMemo(
@@ -125,7 +125,7 @@ export function TelaTransacoes({
   const opcoesPrioridade = ORDEM_PRIORIDADE.map((v) => ({ valor: v, rotulo: PRIORIDADE[v].rotulo }));
   const opcoesResponsavel = [
     ...dados.equipe.map((m) => ({ valor: m.id, rotulo: m.eu ? `${m.nome} (você)` : m.nome })),
-    { valor: "ninguem", rotulo: "Sem responsável" },
+    { valor: NINGUEM, rotulo: "Sem responsável" },
   ];
   const opcoesConta = useMemo(() => dados.contas.map((c) => ({ valor: c.id, rotulo: c.nome })), [dados.contas]);
 
@@ -136,74 +136,40 @@ export function TelaTransacoes({
   // Nas ações em massa não dá para escolher um arquivado.
   const ativos = (l: Agrupador[]) => new Set([NENHUM, ...l.filter((x) => !x.arquivado).map((x) => x.id)]);
 
-  const termo = normalizar(q);
-  const filtradas = useMemo(
-    () =>
-      transacoes.filter((t) => {
-        if (termo) {
-          const alvo = normalizar(
-            `${t.descricao} ${t.categoria ?? ""} ${t.pessoa ?? ""} ${t.empreendimento ?? ""} ${t.centroCusto ?? ""} ${t.observacao ?? ""} ${t.formaPagamento ? FORMAS_PAGAMENTO[t.formaPagamento] : ""} ${(t.valorCentavos / 100).toFixed(2).replace(".", ",")}`,
-          );
-          if (!termo.split(" ").every((p) => alvo.includes(p))) return false;
-        }
-        if (tipos.size && !tipos.has(t.tipo)) return false;
-        if (cats.size && (t.tipo !== "saida" || !cats.has(t.categoria ?? "Sem categoria"))) return false;
-        if (pessoas.size && (!t.pessoa || !pessoas.has(t.pessoa))) return false;
-        if (contas.size && (!t.contaId || !contas.has(t.contaId))) return false;
-        if (empreendimentos.size && !empreendimentos.has(t.empreendimentoId ?? NENHUM)) return false;
-        if (centros.size && !centros.has(t.centroCustoId ?? NENHUM)) return false;
-        if (vmin !== null && t.valorCentavos < vmin) return false;
-        if (vmax !== null && t.valorCentavos > vmax) return false;
-        // Cancelado só aparece quando a pessoa pede pelo filtro de status.
-        if (status.size ? !status.has(t.status) : t.status === "cancelado") return false;
-        if (conferidos.size && !conferidos.has(t.conferido ? "sim" : "nao")) return false;
-        if (prioridades.size && !prioridades.has(t.prioridade)) return false;
-        if (responsaveis.size && !responsaveis.has(t.responsavelId ?? "ninguem")) return false;
-        return true;
-      }),
-    [transacoes, termo, tipos, cats, pessoas, contas, empreendimentos, centros, vmin, vmax, status, conferidos, prioridades, responsaveis],
-  );
+  const filtradas = useMemo(() => filtrarLista(transacoes, { busca: q, marcas, minimo: vmin, maximo: vmax }), [transacoes, q, marcas, vmin, vmax]);
+  const totais = useMemo(() => totaisDaLista(filtradas, modo), [filtradas, modo]);
 
-  const totais = useMemo(() => {
-    let entradas = 0;
-    let gastos = 0;
-    for (const t of filtradas) {
-      if (t.status === "cancelado") continue;
-      if (t.tipo === "entrada") entradas += t.valorCentavos;
-      else if (t.tipo === "saida" && contaComoSaida(t, modo)) gastos += t.valorCentavos;
-    }
-    return { entradas, gastos };
-  }, [filtradas, modo]);
-
-  const temFiltro =
-    !!termo ||
-    tipos.size +
-      cats.size +
-      pessoas.size +
-      contas.size +
-      empreendimentos.size +
-      centros.size +
-      status.size +
-      conferidos.size +
-      prioridades.size +
-      responsaveis.size >
-      0 ||
-    vmin !== null ||
-    vmax !== null;
+  // Na ordem em que se procura um lançamento. Grupo sem escolha a fazer não aparece.
+  const todosOsGrupos: Omit<GrupoDeFiltro, "marcados" | "onMudar">[] = [
+    { id: "tipo", rotulo: "Tipo", opcoes: TIPOS },
+    { id: "categoria", rotulo: "Categoria", opcoes: opcoesCat },
+    { id: "pessoa", rotulo: "Pessoa", opcoes: opcoesPessoa },
+    { id: "conta", rotulo: "Conta", opcoes: opcoesConta.length > 1 ? opcoesConta : [] },
+    { id: "status", rotulo: "Status", opcoes: opcoesStatus },
+    { id: "conferido", rotulo: "Conferido", opcoes: CONFERIDO },
+    { id: "prioridade", rotulo: "Prioridade", opcoes: opcoesPrioridade },
+    { id: "responsavel", rotulo: "Responsável", opcoes: dados.equipe.length > 1 ? opcoesResponsavel : [] },
+    { id: "empreendimento", rotulo: "Empreendimento", opcoes: opcoesEmpreendimento },
+    { id: "centro", rotulo: "Centro de custo", opcoes: opcoesCentro },
+  ];
+  const mudarMarcas = (g: Grupo, m: ReadonlySet<string>) => setMarcas((antes) => ({ ...antes, [g]: m }));
+  const grupos: GrupoDeFiltro[] = todosOsGrupos
+    .filter((g) => g.opcoes.length > 0 || marcas[g.id]?.size)
+    .map((g) => ({ ...g, marcados: marcas[g.id] ?? new Set<string>(), onMudar: (m) => mudarMarcas(g.id, m) }));
+  const temValor = vmin !== null || vmax !== null;
+  const quantosFiltros = grupos.reduce((n, g) => n + g.marcados.size, 0) + (temValor ? 1 : 0);
+  const temFiltro = !!q.trim() || quantosFiltros > 0;
+  const mudarValor = (a: number | null, b: number | null) => {
+    setVmin(a);
+    setVmax(b);
+  };
+  function limparFiltros() {
+    setMarcas({});
+    mudarValor(null, null);
+  }
   function limpar() {
-    setStatus(new Set());
-    setConferidos(new Set());
-    setPrioridades(new Set());
-    setResponsaveis(new Set());
     setQ("");
-    setTipos(new Set());
-    setCats(new Set());
-    setPessoas(new Set());
-    setContas(new Set());
-    setEmpreendimentos(new Set());
-    setCentros(new Set());
-    setVmin(null);
-    setVmax(null);
+    limparFiltros();
   }
 
   function alternar(id: string, intervalo: boolean) {
@@ -233,20 +199,21 @@ export function TelaTransacoes({
   const todasMarcadas = visiveis.length > 0 && visiveis.every((t) => sel.has(t.id));
 
   return (
-    <div className="mx-auto max-w-[1040px]">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    // Com filtros em uso, a barra do celular cresce uma linha, e os dias da lista param mais embaixo.
+    <div className={`mx-auto max-w-[1040px] ${quantosFiltros > 0 ? "max-md:[--topo-lista:11.75rem]" : ""}`}>
+      <div className="mb-2 flex items-end justify-between gap-3 md:mb-4">
         <div>
           <h1 className="titulo-pagina">{fila ? infoFila.rotulo : "Lançamentos"}</h1>
           <p className="text-texto-2 text-[13px]">{fila ? infoFila.descricao : rotuloMes}</p>
         </div>
         <button
           type="button"
-          className="btn btn-secundario btn-sm"
+          className="btn btn-secundario max-md:btn-icone md:btn-sm shrink-0 max-md:size-11"
           onClick={async () => baixar(`lancamentos-${fila ?? mes}.xlsx`, await paraXLSX(filtradas))}
           disabled={!filtradas.length}
           title="Baixa os lançamentos desta tela, com os filtros aplicados, para abrir no Excel"
         >
-          <Download className="size-4" aria-hidden /> Baixar planilha
+          <Download className="size-4" aria-hidden /> <span className="max-md:sr-only">Baixar planilha</span>
         </button>
       </div>
 
@@ -282,68 +249,92 @@ export function TelaTransacoes({
         })}
       </nav>
 
-      <div className="bg-fundo/95 sticky top-16 z-20 -mx-4 space-y-3 px-4 pt-1 pb-3 backdrop-blur-md md:-mx-6 md:px-6 lg:top-14">
-        <div className="relative">
-          <Search className="text-texto-3 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
-          <input
-            ref={busca}
-            type="search"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setLimite(PAGINA);
-            }}
-            placeholder="Buscar por descrição, categoria, pessoa ou valor"
-            aria-label="Buscar transações"
-            className="campo h-11 pr-12 pl-9"
-          />
-          <kbd className="absolute top-1/2 right-3 hidden -translate-y-1/2 md:inline-grid">/</kbd>
+      <div className="bg-fundo/95 sticky top-16 z-20 -mx-4 space-y-3 px-4 pt-1 pb-2 backdrop-blur-md md:-mx-6 md:px-6 md:pb-3 lg:top-14">
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="text-texto-3 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
+            <input
+              ref={busca}
+              type="search"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setLimite(PAGINA);
+              }}
+              placeholder="Nome ou valor"
+              aria-label="Buscar por descrição, categoria, pessoa ou valor"
+              className="campo h-11 pl-9 md:pr-12"
+            />
+            <kbd className="absolute top-1/2 right-3 hidden -translate-y-1/2 md:inline-grid">/</kbd>
+          </div>
+          <button type="button" className="btn btn-secundario h-11 shrink-0 md:hidden" aria-haspopup="dialog" onClick={() => setFiltrando(true)}>
+            <SlidersHorizontal className="size-4" aria-hidden /> Filtrar
+            {quantosFiltros > 0 && (
+              <span className="valor bg-marca text-marca-texto grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px]">
+                {quantosFiltros}
+                <span className="sr-only">{quantosFiltros === 1 ? " filtro em uso" : " filtros em uso"}</span>
+              </span>
+            )}
+          </button>
         </div>
-        <div className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-          <FiltroOpcoes rotulo="Status" opcoes={opcoesStatus} marcados={status} onMudar={setStatus} />
-          <FiltroOpcoes rotulo="Conferido" opcoes={CONFERIDO} marcados={conferidos} onMudar={setConferidos} />
-          {opcoesEmpreendimento.length > 0 && (
-            <FiltroOpcoes rotulo="Empreendimento" opcoes={opcoesEmpreendimento} marcados={empreendimentos} onMudar={setEmpreendimentos} />
-          )}
-          {opcoesCentro.length > 0 && <FiltroOpcoes rotulo="Centro de custo" opcoes={opcoesCentro} marcados={centros} onMudar={setCentros} />}
-          {dados.equipe.length > 1 && <FiltroOpcoes rotulo="Responsável" opcoes={opcoesResponsavel} marcados={responsaveis} onMudar={setResponsaveis} />}
-          <FiltroOpcoes rotulo="Prioridade" opcoes={opcoesPrioridade} marcados={prioridades} onMudar={setPrioridades} />
-          <FiltroOpcoes rotulo="Tipo" opcoes={TIPOS} marcados={tipos} onMudar={setTipos} />
-          <FiltroOpcoes rotulo="Categoria" opcoes={opcoesCat} marcados={cats} onMudar={setCats} />
-          <FiltroOpcoes rotulo="Pessoa" opcoes={opcoesPessoa} marcados={pessoas} onMudar={setPessoas} />
-          {opcoesConta.length > 1 && <FiltroOpcoes rotulo="Conta" opcoes={opcoesConta} marcados={contas} onMudar={setContas} />}
-          <FiltroValor
-            min={vmin}
-            max={vmax}
-            onMudar={(a, b) => {
-              setVmin(a);
-              setVmax(b);
-            }}
-          />
+        <div className="hidden flex-wrap gap-2 pb-0.5 md:flex">
+          {grupos.map((g) => (
+            <FiltroOpcoes key={g.id} rotulo={g.rotulo} opcoes={g.opcoes} marcados={g.marcados} onMudar={g.onMudar} />
+          ))}
+          <FiltroValor key={`${vmin}|${vmax}`} min={vmin} max={vmax} onMudar={mudarValor} />
         </div>
+        {quantosFiltros > 0 && (
+          <ul aria-label="Filtros em uso" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:hidden">
+            {grupos.flatMap((g) =>
+              [...g.marcados].map((v) => (
+                <li key={`${g.id}-${v}`}>
+                  <FiltroEmUso
+                    texto={g.opcoes.find((o) => o.valor === v)?.rotulo ?? v}
+                    onTirar={() => g.onMudar(new Set([...g.marcados].filter((x) => x !== v)))}
+                  />
+                </li>
+              )),
+            )}
+            {temValor && (
+              <li>
+                <FiltroEmUso texto={textoDoValor(vmin, vmax)} onTirar={() => mudarValor(null, null)} />
+              </li>
+            )}
+          </ul>
+        )}
       </div>
+      <FolhaFiltros
+        aberta={filtrando}
+        onFechar={() => setFiltrando(false)}
+        grupos={grupos}
+        valor={{ min: vmin, max: vmax, onMudar: mudarValor }}
+        quantos={filtradas.length}
+        onLimpar={quantosFiltros > 0 ? limparFiltros : null}
+      />
 
-      <div className="text-texto-2 mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-[13px] md:px-3">
-        <label className="flex min-h-11 items-center gap-2 md:min-h-0">
+      <div className="text-texto-2 mb-2 flex items-center gap-x-4 gap-y-1 text-[13px] md:mb-3 md:flex-wrap md:px-3">
+        <label className="flex items-center gap-2">
           <input
             type="checkbox"
-            className="size-5 accent-[var(--marca)] md:size-4"
+            className={`size-5 accent-[var(--marca)] md:size-4 ${sel.size ? "" : "max-md:hidden"}`}
             checked={todasMarcadas}
             onChange={() => setSel(todasMarcadas ? new Set() : new Set(visiveis.map((t) => t.id)))}
             aria-label="Selecionar todas"
           />
-          <span className="tabular">
-            {filtradas.length} {filtradas.length === 1 ? "transação" : "transações"}
+          <span className="tabular whitespace-nowrap" aria-live="polite">
+            {filtradas.length} {filtradas.length === 1 ? "lançamento" : "lançamentos"}
           </span>
         </label>
-        <span className="valor">
-          Entradas <span className="text-entrada">{formatarBRL(totais.entradas, { sinal: true })}</span>
+        <span className={`valor whitespace-nowrap max-md:ml-auto ${totais.entradas ? "" : "max-md:hidden"}`}>
+          <span className="max-md:sr-only">Entradas </span>
+          <span className="text-entrada">{formatarBRL(totais.entradas, { sinal: true })}</span>
         </span>
-        <span className="valor">
-          Gastos <span className="text-texto">{formatarBRL(-totais.gastos)}</span>
+        <span className={`valor whitespace-nowrap ${totais.entradas ? "" : "max-md:ml-auto"} ${totais.gastos ? "" : "max-md:hidden"}`}>
+          <span className="max-md:sr-only">Gastos </span>
+          <span className="text-texto">{formatarBRL(-totais.gastos)}</span>
         </span>
         {temFiltro && (
-          <button type="button" onClick={limpar} className="text-texto-2 hover:text-texto ml-auto flex items-center gap-1">
+          <button type="button" onClick={limpar} className="text-texto-2 hover:text-texto ml-auto hidden items-center gap-1 md:flex">
             <X className="size-3.5" aria-hidden /> Limpar filtros
           </button>
         )}
@@ -430,8 +421,8 @@ export function TelaTransacoes({
                   opcoes={opcoesResponsavel}
                   onEscolher={(v) =>
                     mudarFluxo(
-                      { responsavelId: v === "ninguem" ? null : v },
-                      v === "ninguem" ? "Responsável removido" : `Atribuído a ${dados.equipe.find((m) => m.id === v)?.nome}`,
+                      { responsavelId: v === NINGUEM ? null : v },
+                      v === NINGUEM ? "Responsável removido" : `Atribuído a ${dados.equipe.find((m) => m.id === v)?.nome}`,
                     )
                   }
                 />
@@ -542,6 +533,16 @@ export function TelaTransacoes({
         </div>
       )}
     </div>
+  );
+}
+
+/** Um filtro em uso, no celular: tocar tira. */
+function FiltroEmUso({ texto, onTirar }: { texto: string; onTirar: () => void }) {
+  return (
+    <button type="button" className="chip whitespace-nowrap" data-ativo aria-label={`Tirar o filtro ${texto}`} onClick={onTirar}>
+      <span className="max-w-44 truncate">{texto}</span>
+      <X className="size-3.5" aria-hidden />
+    </button>
   );
 }
 

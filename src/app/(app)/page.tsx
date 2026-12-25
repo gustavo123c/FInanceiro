@@ -6,6 +6,7 @@ import { carregarInicio } from "@/lib/inicio-dados";
 import { rotuloComparacao } from "@/lib/financas/comparativo";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { nomeMes, rotuloMes } from "@/lib/financas/periodo";
+import type { Projecao } from "@/lib/financas/projecao";
 import { paramsDoRecorte } from "@/lib/financas/recorte";
 import { BotaoPerguntar } from "@/components/app/BotaoPerguntar";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
@@ -41,6 +42,45 @@ function LinhaResumo({ rotulo, valor, contexto, href, tom = "" }: { rotulo: stri
       ) : (
         <div className="linha-resumo">{conteudo}</div>
       )}
+    </li>
+  );
+}
+
+/** Quanto dá para gastar por dia. Tocar abre a conta inteira: o número só vale se der para conferir. */
+function PodeGastar({ p }: { p: Projecao }) {
+  const linhas: [string, string][] = [
+    ["Sobrou no mês até hoje", formatarBRL(p.saldoHoje)],
+    ...(p.aReceber ? ([["A receber até o fim do mês", formatarBRL(p.aReceber, { sinal: true })]] as [string, string][]) : []),
+    ...(p.aPagar ? ([["Contas que faltam pagar", formatarBRL(-p.aPagar)]] as [string, string][]) : []),
+    ["Livre para gastar", formatarBRL(p.livre)],
+    ["Dias que faltam, contando hoje", String(p.diasRestantes)],
+  ];
+  return (
+    <li>
+      <details className="group">
+        <summary className="linha-resumo toque cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium">Pode gastar por dia</span>
+            <span className="text-texto-3 block text-[13px]">
+              {p.porDia === 0
+                ? "As contas já passam do que sobrou"
+                : p.diasRestantes === 1
+                  ? "Hoje é o último dia do mês"
+                  : `Nos ${p.diasRestantes} dias que faltam no mês`}
+            </span>
+          </span>
+          <span className={`valor text-[20px] font-medium ${p.porDia === 0 ? "text-alerta" : "text-entrada"}`}>{formatarBRL(p.porDia)}</span>
+          <ChevronRight className="text-texto-3 -mr-1 size-4 shrink-0 transition-transform duration-200 group-open:rotate-90" aria-hidden />
+        </summary>
+        <dl className="pb-4 text-[14px]">
+          {linhas.map(([rotulo, valor]) => (
+            <div key={rotulo} className="flex justify-between gap-4 py-1">
+              <dt className="text-texto-2">{rotulo}</dt>
+              <dd className="valor">{valor}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </li>
   );
 }
@@ -81,18 +121,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           <ul className="resumo-linhas">
             {projecao && (
               <>
-                <LinhaResumo
-                  rotulo="Pode gastar por dia"
-                  valor={formatarBRL(projecao.porDia)}
-                  tom={projecao.porDia === 0 ? "text-alerta" : "text-entrada"}
-                  contexto={
-                    projecao.porDia === 0
-                      ? "As contas fixas já passam do que sobrou"
-                      : projecao.diasRestantes === 1
-                        ? "Hoje é o último dia do mês"
-                        : `Nos ${projecao.diasRestantes} dias que faltam no mês`
-                  }
-                />
+                <PodeGastar p={projecao} />
                 <LinhaResumo
                   rotulo={`${mes[0].toUpperCase()}${mes.slice(1)} deve fechar com`}
                   valor={formatarBRL(projecao.saldoFinal)}

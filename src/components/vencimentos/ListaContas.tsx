@@ -5,12 +5,13 @@ import { Ban, CalendarClock, Check, Download, Plus, RotateCcw } from "lucide-rea
 import { darBaixa, desfazerBaixa } from "@/app/acoes-baixa";
 import { reabrirLancamentos } from "@/app/acoes-lancamentos";
 import { baixar } from "@/lib/exportar";
-import { formatarData } from "@/lib/financas/datas";
+import { formatarData, prazo } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { dataReferencia, rotuloSituacao, situacaoDe, type Situacao } from "@/lib/financas/gerencial";
 import { csvContas } from "@/lib/relatorios-csv";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { Folha } from "@/components/ui/Folha";
+import { Dia } from "@/components/ui/Dia";
 import { useApp } from "@/components/app/contexto";
 import { NovaConta } from "./NovaConta";
 import { semQueda } from "@/lib/acao-cliente";
@@ -98,14 +99,20 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
           const ref = t.vencimento ?? dataReferencia(t);
           return (
             <li key={t.id} className={`flex items-center gap-x-4 py-3 ${destacado === t.id ? "bg-marca-suave" : ""}`}>
+              <span className="w-[26px] shrink-0 self-start pt-1.5 md:w-10">
+                <Dia dia={ref} hoje={hoje} comMes tom={situacao === "vencida" ? "text-perigo" : ""} />
+              </span>
               <button type="button" className="min-w-0 flex-1 py-1 text-left" onClick={() => abrirEdicao(t)}>
                 <span className="flex items-center gap-2">
                   <span className="truncate text-[15px] font-medium hover:underline">{t.descricao}</span>
-                  <SeloSituacao situacao={situacao} tipo={t.tipo} />
+                  {/* Aberta e vencida já se leem na data e no prazo. */}
+                  {situacao !== "aberta" && situacao !== "vencida" && <SeloSituacao situacao={situacao} tipo={t.tipo} />}
                 </span>
                 <span className="text-texto-3 mt-0.5 block text-[13px]">
                   {[
-                    ref ? `${ref < hoje ? "Venceu" : "Vence"} em ${formatarData(ref)}` : "Sem data",
+                    ref
+                      ? `${ref < hoje ? "Venceu" : "Vence"} ${situacao === "aberta" || situacao === "vencida" ? prazo(ref, hoje) : `em ${formatarData(ref)}`}`
+                      : "Sem data",
                     situacao === "paga" && t.data ? `${verbo} em ${formatarData(t.data)}` : null,
                     t.pessoa,
                     t.categoria,

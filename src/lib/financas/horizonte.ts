@@ -1,7 +1,7 @@
 // Os próximos dias do dinheiro: contas em aberto, contas fixas e o gasto do dia a dia, a partir do saldo de hoje.
 import { somarDias } from "./datas";
 import { parcelar } from "./parcelas";
-import { ocorrenciasNoPeriodo, type EventoFixo, type RecorrenciaBase } from "./projecao";
+import { compromissos, ocorrenciasNoPeriodo, type ContaEmAberto, type EventoFixo, type RecorrenciaBase } from "./projecao";
 import { normalizar } from "./texto";
 
 export interface DiaHorizonte {
@@ -10,16 +10,9 @@ export interface DiaHorizonte {
   eventos: EventoFixo[];
 }
 
-export interface ContaEmAberto {
-  descricao: string;
-  valorCentavos: number;
-  tipo: string;
-  vencimento: string | null;
-}
-
 const sinal = (e: EventoFixo) => (e.tipo === "entrada" ? e.valorCentavos : -e.valorCentavos);
 
-/** O primeiro dia é hoje. Conta vencida entra hoje; conta sem vencimento fica de fora, porque não há dia para ela. */
+/** O primeiro dia é hoje. */
 export function montarHorizonte(p: {
   hoje: string;
   dias: number;
@@ -29,16 +22,7 @@ export function montarHorizonte(p: {
   gastoPorDia: number;
 }): DiaHorizonte[] {
   const fim = somarDias(p.hoje, p.dias);
-  const eventos = ocorrenciasNoPeriodo(p.recorrencias, p.hoje, fim);
-  for (const c of p.emAberto) {
-    if (!c.vencimento || c.vencimento > fim || c.tipo === "transferencia") continue;
-    eventos.push({
-      data: c.vencimento < p.hoje ? p.hoje : c.vencimento,
-      descricao: c.descricao,
-      valorCentavos: c.valorCentavos,
-      tipo: c.tipo as EventoFixo["tipo"],
-    });
-  }
+  const eventos = [...ocorrenciasNoPeriodo(p.recorrencias, p.hoje, fim), ...compromissos(p.emAberto, p.hoje, fim)];
   const out: DiaHorizonte[] = [];
   let saldo = p.saldo;
   for (let i = 0; i <= p.dias; i++) {

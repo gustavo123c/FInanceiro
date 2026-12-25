@@ -76,3 +76,18 @@ describe("projeção do mês", () => {
     expect(projetarMes({ mes: "2026-10", hoje: "2026-11-10", saldoAteDia, gastoAindaPrevisto: 0, recorrencias: [] })).toBeNull();
   });
 });
+
+describe("contas em aberto no quanto posso gastar", () => {
+  const conta = (valorCentavos: number, vencimento: string | null, tipo = "saida") => ({ descricao: "x", valorCentavos, tipo, vencimento });
+  const mes = (emAberto: ReturnType<typeof conta>[]) =>
+    projetarMes({ mes: "2026-12", hoje: "2026-12-30", saldoAteDia: Array(30).fill(100_000), gastoAindaPrevisto: 0, recorrencias: [], emAberto })!;
+
+  it("desconta o que vence até o fim do mês, até o que já venceu", () => {
+    const p = mes([conta(20_000, "2026-12-31"), conta(10_000, "2026-12-05"), conta(50_000, "2027-01-02"), conta(7_000, null)]);
+    expect(p).toMatchObject({ saldoHoje: 100_000, aPagar: 30_000, aReceber: 0, livre: 70_000, diasRestantes: 2, porDia: 35_000, saldoFinal: 70_000 });
+  });
+
+  it("soma o que ainda vai entrar, menos o que está atrasado", () => {
+    expect(mes([conta(5_000, "2026-12-31", "entrada"), conta(9_000, "2026-12-01", "entrada")])).toMatchObject({ aReceber: 5_000, livre: 105_000 });
+  });
+});

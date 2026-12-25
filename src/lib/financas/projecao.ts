@@ -48,6 +48,26 @@ export function ocorrenciasNoPeriodo(recs: RecorrenciaBase[], de: string, ate: s
   return out.sort((a, b) => a.data.localeCompare(b.data) || b.valorCentavos - a.valorCentavos);
 }
 
+export interface ContaEmAberto {
+  descricao: string;
+  valorCentavos: number;
+  tipo: string;
+  vencimento: string | null;
+}
+
+/**
+ * Contas em aberto que pesam até `ate`, cada uma no dia dela. A pagar vencida pesa hoje. A receber vencida fica de fora:
+ * quem atrasou pode atrasar mais, e não dá para contar com esse dinheiro. Sem vencimento também fica, por não ter dia.
+ */
+export function compromissos(emAberto: ContaEmAberto[], hoje: string, ate: string): EventoFixo[] {
+  return emAberto.flatMap((c) => {
+    if (!c.vencimento || c.vencimento > ate || c.tipo === "transferencia") return [];
+    const vencida = c.vencimento < hoje;
+    if (vencida && c.tipo === "entrada") return [];
+    return [{ data: vencida ? hoje : c.vencimento, descricao: c.descricao, valorCentavos: c.valorCentavos, tipo: c.tipo as EventoFixo["tipo"] }];
+  });
+}
+
 export interface DiaProjetado {
   dia: number;
   saldo: number;
@@ -57,12 +77,15 @@ export interface DiaProjetado {
 
 export interface Projecao {
   dias: DiaProjetado[];
-  /** Sobra para gastos do dia a dia, já tirando as contas fixas que faltam. */
+  /** O que sobrou no mês até hoje. */
+  saldoHoje: number;
+  /** Sobra para gastos do dia a dia, já tirando as contas que faltam no mês. */
   livre: number;
   porDia: number;
   diasRestantes: number; // contando hoje
-  fixasAPagar: number;
-  fixasAReceber: number;
+  /** Contas fixas e contas em aberto até o fim do mês. */
+  aPagar: number;
+  aReceber: number;
   saldoFinal: number;
   primeiroNegativo: { dia: number; causa: EventoFixo | null } | null;
 }
@@ -70,7 +93,7 @@ export interface Projecao {
 /**
  * `saldoAteDia[i]` = saldo do mês acumulado no fim do dia i+1 (real), até hoje.
  * `gastoVariavelPrevisto` = quanto ainda deve sair até o fim do mês no ritmo atual (inclui o que é fixo);
- * a parte que não é conta fixa é espalhada igualmente pelos dias que faltam.
+ * a parte que não é conta com dia certo é espalhada igualmente pelos dias que faltam.
  */
 export function projetarMes(p: {
   mes: string;
@@ -78,16 +101,19 @@ export function projetarMes(p: {
   saldoAteDia: number[];
   gastoAindaPrevisto: number;
   recorrencias: RecorrenciaBase[];
+  /** Em aberto e ainda fora de `saldoAteDia`. */
+  emAberto?: ContaEmAberto[];
 }): Projecao | null {
   const n = diasNoMes(p.mes);
   const dia = Number(p.hoje.slice(8));
   if (p.hoje.slice(0, 7) !== p.mes || p.saldoAteDia.length < dia) return null;
   const saldoHoje = p.saldoAteDia[dia - 1];
-  const eventos = ocorrenciasNoPeriodo(p.recorrencias, p.hoje, `${p.mes}-${String(n).padStart(2, "0")}`);
-  const fixasAPagar = eventos.filter((e) => e.tipo !== "entrada").reduce((s, e) => s + e.valorCentavos, 0);
-  const fixasAReceber = eventos.filter((e) => e.tipo === "entrada").reduce((s, e) => s + e.valorCentavos, 0);
+  const fim = `${p.mes}-${String(n).padStart(2, "0")}`;
+  const eventos = [...ocorrenciasNoPeriodo(p.recorrencias, p.hoje, fim), ...compromissos(p.emAberto ?? [], p.hoje, fim)];
+  const aPagar = eventos.filter((e) => e.tipo !== "entrada").reduce((s, e) => s + e.valorCentavos, 0);
+  const aReceber = eventos.filter((e) => e.tipo === "entrada").reduce((s, e) => s + e.valorCentavos, 0);
   const diasDepois = n - dia;
-  const variavel = Math.max(0, p.gastoAindaPrevisto - fixasAPagar);
+  const variavel = Math.max(0, p.gastoAindaPrevisto - aPagar);
   const porDiaVariavel = diasDepois > 0 ? variavel / diasDepois : 0;
 
   const dias: DiaProjetado[] = [];
@@ -108,22 +134,23 @@ export function projetarMes(p: {
       primeiroNegativo = { dia: d, causa };
     }
   }
-  const livre = saldoHoje + fixasAReceber - fixasAPagar;
+  const livre = saldoHoje + aReceber - aPagar;
   const diasRestantes = n - dia + 1;
   return {
     dias,
+    saldoHoje,
     livre,
     porDia: livre > 0 ? Math.floor(livre / diasRestantes) : 0,
     diasRestantes,
-    fixasAPagar,
-    fixasAReceber,
+    aPagar,
+    aReceber,
     saldoFinal: dias[n - 1].saldo,
     primeiroNegativo,
   };
 }
 
 /** Tudo junto para o mês corrente: ritmo → previsão → projeção dia a dia (usado na tela inicial e no assistente). */
-export function projecaoDoMesAtual(todas: Movimento[], recorrencias: RecorrenciaBase[], hoje: string, modo: ModoCartao) {
+export function projecaoDoMesAtual(todas: Movimento[], recorrencias: RecorrenciaBase[], hoje: string, modo: ModoCartao, emAberto: ContaEmAberto[] = []) {
   const mes = hoje.slice(0, 7);
   const { inicio, fim } = limitesDoMes(mes);
   const doMes = filtrarPeriodo(todas, inicio, fim);
@@ -140,6 +167,13 @@ export function projecaoDoMesAtual(todas: Movimento[], recorrencias: Recorrencia
     { length: dia },
     (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
   );
-  const projecao = projetarMes({ mes, hoje, saldoAteDia, gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0, recorrencias });
+  const projecao = projetarMes({
+    mes,
+    hoje,
+    saldoAteDia,
+    gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0,
+    recorrencias,
+    emAberto,
+  });
   return { ritmo, previsao, projecao };
 }

@@ -181,3 +181,17 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Forma de pagamento** é opcional. Escolher uma conta de cartão já marca Crédito.
 - **Planilha em lotes de 500, até 20 mil linhas.** O navegador cria o código da importação e o de cada lote; o do lote fica no `envio_id` da primeira linha, então repetir um envio depois de uma queda não duplica. O limite do plano continua valendo.
 - **Teste do caminho completo** (`e2e/`, Playwright): roda no GitHub contra um Supabase que só existe durante o teste. Nunca aponte para o banco publicado: ele cria contas.
+
+## Terceira passada (25/12/2026)
+
+- **A data mora na margem.** Em toda lista com data (lançamentos, o que fazer agora, contas), o dia fica na coluna da esquerda, como num
+  diário, e acompanha a rolagem. Sem títulos de dia, cabem quase duas vezes mais lançamentos na tela. O texto da linha diz o prazo ("Venceu há 4 dias").
+- **Lançar é uma frase** cujas palavras sublinhadas são as escolhas ("Gastei no Pix hoje, em Transporte").
+- **Filtros no celular são um botão só.** A janela aplica na hora e o botão conta quantos lançamentos restam; os filtros em uso ficam à
+  vista e saem com um toque. No computador continuam como chips.
+- **"Pode gastar por dia" abre a própria conta** e desconta as contas em aberto até o fim do mês, além das fixas. Dinheiro atrasado de quem
+  deve não conta como certo, nem aqui nem na previsão.
+- **Regras fora das telas:** `src/lib/lancamentos` (montar um lançamento), `src/lib/financas/lista.ts` (filtrar, somar, agrupar). O site e a API usam as mesmas.
+- **API v1** (`docs/API.md`): a chave só existe no banco como resumo sha256, e toda leitura ou gravação passa por funções `api_*` que filtram
+  pela empresa dela. Não há chave de administrador no site. O autor é quem criou a chave; se a pessoa sai da empresa, a chave para.
+- **Janelas fora do primeiro carregamento** (`Janelas.tsx`): são baixadas quando o aparelho fica livre, ou na hora, se a pessoa pedir antes.

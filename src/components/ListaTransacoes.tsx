@@ -9,31 +9,15 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import { contaComoSaida } from "@/lib/financas/calculos";
+import { agruparPorDia, efeitoNoSaldo } from "@/lib/financas/lista";
 import { rotuloDiaLongo } from "@/lib/financas/periodo";
 import { IconeCategoria } from "@/components/Icone";
 import { ValorLiquido, ValorTransacao } from "@/components/ui/Valor";
+import { Dia } from "@/components/ui/Dia";
 import { useApp } from "@/components/app/contexto";
 import { Avatar, IconePrioridade, SeloStatus } from "@/components/ui/Equipe";
-import { formatarData, hojeISO, somarDias } from "@/lib/financas/datas";
+import { formatarData, hojeISO, prazo, somarDias } from "@/lib/financas/datas";
 import { semQueda } from "@/lib/acao-cliente";
-
-/** Efeito no saldo do dia: entradas somam; gastos e investimentos subtraem; transferências não mexem. */
-export function efeitoNoSaldo(t: TransacaoVista, modo: ModoCartao): number {
-  if (t.tipo === "entrada") return t.valorCentavos;
-  if (t.tipo === "investimento") return -t.valorCentavos;
-  if (t.tipo === "saida" && contaComoSaida(t, modo)) return -t.valorCentavos;
-  return 0;
-}
-
-export function agruparPorDia(ts: TransacaoVista[]) {
-  const grupos: { dia: string | null; itens: TransacaoVista[] }[] = [];
-  for (const t of ts) {
-    const g = grupos[grupos.length - 1];
-    if (g && g.dia === t.data) g.itens.push(t);
-    else grupos.push({ dia: t.data, itens: [t] });
-  }
-  return grupos;
-}
 
 const COR_TIPO: Record<string, string> = {
   entrada: "var(--entrada)",
@@ -170,11 +154,13 @@ function Linha({
   modo,
   selecao,
   deslizar: deslizarPedido,
+  comConta,
 }: {
   t: TransacaoVista;
   modo: ModoCartao;
   selecao?: { marcada: boolean; ativa: boolean; alternar: (id: string, intervalo: boolean) => void };
   deslizar?: boolean;
+  comConta: boolean;
 }) {
   const { abrirEdicao, cancelar, duplicar, destacado, podeEditar, membro, dados } = useApp();
   const responsavel = membro(t.responsavelId);
@@ -207,7 +193,7 @@ function Linha({
     t.empreendimento,
     t.centroCusto,
     t.hora,
-    t.contaNome,
+    comConta && t.contaNome,
   ].filter(Boolean);
 
   const toque =
@@ -341,7 +327,7 @@ function Linha({
           style={{ paddingBlock: "var(--linha-py)" }}
         >
           <span
-            className="grid size-10 shrink-0 place-items-center rounded-xl md:size-8 md:rounded-lg"
+            className="grid size-9 shrink-0 place-items-center rounded-[10px] md:size-8 md:rounded-lg"
             style={{ background: `color-mix(in srgb, ${cor} 16%, transparent)`, color: cor }}
           >
             <IconeCategoria nome={t.categoriaIcone} tipo={t.tipo} className="size-5 md:size-[17px]" />
@@ -366,7 +352,7 @@ function Linha({
             {emAberto && t.vencimento && (
               <span className={`valor text-[12px] ${vencido ? "text-perigo" : "text-texto-3"}`} title={vencido ? "Vencido" : "Vencimento"}>
                 {vencido ? "venceu " : "vence "}
-                {formatarData(t.vencimento).replace(/ de d{4}$/, "")}
+                {prazo(t.vencimento, hojeISO())}
               </span>
             )}
             {t.status !== "pago" && <SeloStatus status={t.status} />}
@@ -410,6 +396,7 @@ function Linha({
   );
 }
 
+/** Lista por dia, com o dia na margem. Ele fica à vista enquanto os lançamentos daquele dia passam. */
 export function ListaTransacoes({
   transacoes,
   hoje,
@@ -425,27 +412,40 @@ export function ListaTransacoes({
   alternar?: (id: string, intervalo: boolean) => void;
   deslizar?: boolean;
 }) {
+  const grupos = agruparPorDia(transacoes);
+  // A mesma conta em todas as linhas não diz nada: só aparece quando há mais de uma na lista.
+  const comConta = new Set(transacoes.map((t) => t.contaNome)).size > 1;
+  const comMes = new Set(grupos.map((g) => g.dia?.slice(0, 7)).filter(Boolean)).size > 1;
   return (
-    <div className="space-y-5">
-      {agruparPorDia(transacoes).map((g) => {
+    <div className="border-borda-forte border-b">
+      {grupos.map((g) => {
         const liquido = g.itens.reduce((s, t) => s + efeitoNoSaldo(t, modo), 0);
+        const rotulo = rotuloDiaLongo(g.dia, hoje);
         return (
-          <section key={g.dia ?? "sem-data"} aria-label={rotuloDiaLongo(g.dia, hoje)}>
-            <header className="flex items-baseline justify-between px-1 pb-1.5 md:px-2">
-              <h3 className="text-texto-2 text-[13px] font-medium">{rotuloDiaLongo(g.dia, hoje)}</h3>
-              {!g.dia ? (
-                <span className="text-texto-3 text-[12px]">fora dos totais</span>
-              ) : (
-                g.itens.length > 1 && <ValorLiquido centavos={liquido} className="text-[13px]" />
-              )}
+          <section
+            key={g.dia ?? "sem-data"}
+            aria-label={rotulo}
+            className="border-borda-forte grid grid-cols-[38px_minmax(0,1fr)] border-t md:grid-cols-[116px_minmax(0,1fr)]"
+          >
+            <header>
+              <div className="sticky top-[var(--topo-lista,8.25rem)] pt-3 md:pl-2 lg:top-[var(--topo-lista,11rem)]">
+                <Dia dia={g.dia} hoje={hoje} comMes={comMes} />
+                <h3 className="sr-only">{rotulo}</h3>
+                {!g.dia ? (
+                  <span className="text-texto-3 mt-2 block text-[12px] max-md:sr-only">fora dos totais</span>
+                ) : (
+                  g.itens.length > 1 && <ValorLiquido centavos={liquido} className="mt-2 block text-[12px] max-md:hidden" />
+                )}
+              </div>
             </header>
-            <ul className="border-borda-forte border-t [&>li:first-child]:border-t-0">
+            <ul className="min-w-0 [&>li:first-child]:border-t-0">
               {g.itens.map((t) => (
                 <Linha
                   key={t.id}
                   t={t}
                   modo={modo}
                   deslizar={deslizar}
+                  comConta={comConta}
                   selecao={selecionadas && alternar ? { marcada: selecionadas.has(t.id), ativa: selecionadas.size > 0, alternar } : undefined}
                 />
               ))}

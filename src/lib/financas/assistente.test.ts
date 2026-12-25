@@ -135,7 +135,7 @@ describe("assistente: valores e assunto", () => {
 });
 
 describe("assistente: perguntas novas", () => {
-  const pj = { livre: 100000, porDia: 5000, diasRestantes: 20, fixasAPagar: 0, fixasAReceber: 0, saldoFinal: 80000, primeiroNegativo: null, dias: [] };
+  const pj = { saldoHoje: 100000, livre: 100000, porDia: 5000, diasRestantes: 20, aPagar: 0, aReceber: 0, saldoFinal: 80000, primeiroNegativo: null, dias: [] };
   const dp: DadosAssistente = { ...d, projecao: pj };
   const t = (q: string, ant?: string) => responderLocal(q, dp, ant);
 

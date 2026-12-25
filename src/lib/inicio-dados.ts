@@ -101,6 +101,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
       saldoAteDia,
       gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0,
       recorrencias,
+      emAberto: abertos.filter((t) => !(t.data && t.data <= hoje)), // com data até hoje, já está no saldo
     });
     const gastos = todas.filter((t) => t.status === "pago" && contaComoSaida(t, modo) && t.data! <= hoje && t.data! > somarDias(hoje, -90));
     const primeiro = gastos.reduce((m, t) => (t.data! < m ? t.data! : m), hoje);

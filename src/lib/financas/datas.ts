@@ -75,3 +75,12 @@ export function rotuloDia(iso: string | null, hoje: string): string {
   const [, m, d] = iso.split("-");
   return `${DIAS[diaDaSemana(iso)]}, ${d}/${m}`;
 }
+
+/** O prazo contado a partir de hoje: "hoje", "amanhã", "em 3 dias", "ontem", "há 4 dias". */
+export function prazo(iso: string, hoje: string): string {
+  const n = Math.round((Date.parse(iso) - Date.parse(hoje)) / 86_400_000);
+  if (n === 0) return "hoje";
+  if (n === 1) return "amanhã";
+  if (n === -1) return "ontem";
+  return n > 0 ? `em ${n} dias` : `há ${-n} dias`;
+}

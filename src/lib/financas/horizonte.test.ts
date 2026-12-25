@@ -23,6 +23,11 @@ describe("horizonte", () => {
     expect(d[30].saldo).toBe(100_000);
   });
 
+  it("a receber vencida não conta como dinheiro certo", () => {
+    const d = montarHorizonte({ ...base, emAberto: [{ descricao: "x", valorCentavos: 10_000, tipo: "entrada", vencimento: "2027-01-10" }] });
+    expect(d[30].saldo).toBe(100_000);
+  });
+
   it("acha o dia mais apertado e o primeiro negativo", () => {
     const d = montarHorizonte({ ...base, recorrencias: [aluguel], gastoPorDia: 2_000 });
     const { menor, negativo } = pontoMaisBaixo(d);

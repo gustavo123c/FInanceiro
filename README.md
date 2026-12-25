@@ -59,6 +59,10 @@ valores são inventados.
 
 Rodar `npm run seed` de novo apaga e recria só a empresa e os usuários da demonstração.
 
+### API para outros programas
+
+Lançar e consultar por fora do site, com uma chave criada em Ajustes, Integrações. Veja [docs/API.md](docs/API.md).
+
 ### Banco e migrations
 
 Toda mudança de banco é uma migration em `supabase/migrations`, aplicada **só no ambiente local**:

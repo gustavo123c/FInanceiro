@@ -183,22 +183,22 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
           texto:
             pj.livre > 0
               ? `Melhor não este mês: sobram ${brl(pj.livre)} livres até o fim do mês, e faltariam ${brl(-resta)}.`
-              : "Melhor não este mês: já não sobra dinheiro livre depois das contas fixas.",
+              : "Melhor não este mês: já não sobra dinheiro livre depois das contas.",
           sugestoes: ["Em que posso cortar?", "Como vou fechar o mês?"],
         };
       return {
         texto: `Dá, sim. Depois de gastar ${brl(valor)}, ainda sobram ${brl(resta)} para os ${dias} que faltam.`,
         itens: [
           `Por dia, você passa de ${brl(pj.porDia)} para ${brl(Math.floor(resta / pj.diasRestantes))}`,
-          ...(pj.fixasAPagar ? [`Já descontei ${brl(pj.fixasAPagar)} de contas fixas a pagar`] : []),
+          ...(pj.aPagar ? [`Já descontei ${brl(pj.aPagar)} de contas que faltam pagar`] : []),
         ],
         sugestoes: ["Quanto posso gastar por dia?", "Como vou fechar o mês?"],
       };
     }
     if (pj.porDia === 0)
       return {
-        texto: pj.fixasAPagar
-          ? `As contas fixas que faltam (${brl(pj.fixasAPagar)}) já passam do que sobrou no mês. Melhor segurar os gastos até entrar mais dinheiro.`
+        texto: pj.aPagar
+          ? `As contas que faltam (${brl(pj.aPagar)}) já passam do que sobrou no mês. Melhor segurar os gastos até entrar mais dinheiro.`
           : "O que entrou no mês já foi todo usado. Melhor segurar os gastos até entrar mais dinheiro.",
         sugestoes: ["Em que posso cortar?", "Quem me deve?"],
       };
@@ -206,7 +206,7 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
       texto: `Você pode gastar cerca de ${brl(pj.porDia)} por dia ${pj.diasRestantes === 1 ? "no dia que falta" : `nos ${dias} que faltam`}, sem ficar no vermelho.`,
       itens: [
         `Sobra para o dia a dia: ${brl(pj.livre)}`,
-        ...(pj.fixasAPagar ? [`Contas fixas ainda a pagar: ${brl(pj.fixasAPagar)}`] : []),
+        ...(pj.aPagar ? [`Contas ainda a pagar: ${brl(pj.aPagar)}`] : []),
         `No ritmo atual, o mês fecha com ${brl(pj.saldoFinal)}`,
       ],
       sugestoes: ["Posso gastar R$ 200?", "Em que posso cortar?", "O que tenho para pagar?"],
@@ -224,8 +224,8 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
           : `No ritmo atual, ${nomeAtual} fecha no vermelho em ${brl(-pj.saldoFinal)}.`,
       itens: [
         ...(neg ? [`O saldo fica negativo no dia ${neg.dia}${neg.causa ? `, com ${neg.causa.descricao}` : ""}`] : []),
-        ...(pj.fixasAPagar ? [`Contas fixas a pagar: ${brl(pj.fixasAPagar)}`] : []),
-        ...(pj.fixasAReceber ? [`Entradas fixas a receber: ${brl(pj.fixasAReceber)}`] : []),
+        ...(pj.aPagar ? [`Contas a pagar: ${brl(pj.aPagar)}`] : []),
+        ...(pj.aReceber ? [`A receber: ${brl(pj.aReceber)}`] : []),
         ...(pj.porDia ? [`Dá para gastar até ${brl(pj.porDia)} por dia sem ficar no vermelho`] : []),
       ],
       sugestoes: ["Posso gastar R$ 200?", "Em que posso cortar?", "O que tenho para pagar?"],

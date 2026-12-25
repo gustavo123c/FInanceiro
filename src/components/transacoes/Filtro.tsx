@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
+import type { Grupo } from "@/lib/financas/lista";
 
 function useMenu() {
   const [aberto, setAberto] = useState(false);
@@ -20,18 +21,17 @@ function useMenu() {
   return { aberto, setAberto, ref };
 }
 
-/** Chip de filtro com várias opções marcáveis. */
-export function FiltroOpcoes<T extends string>({
-  rotulo,
-  opcoes,
-  marcados,
-  onMudar,
-}: {
+/** Um filtro da lista: serve ao chip com menu do computador e à janela do celular. */
+export interface GrupoDeFiltro {
+  id: Grupo;
   rotulo: string;
-  opcoes: { valor: T; rotulo: string; cor?: string }[];
-  marcados: Set<T>;
-  onMudar: (s: Set<T>) => void;
-}) {
+  opcoes: { valor: string; rotulo: string; cor?: string }[];
+  marcados: ReadonlySet<string>;
+  onMudar: (m: ReadonlySet<string>) => void;
+}
+
+/** Chip de filtro com várias opções marcáveis. */
+export function FiltroOpcoes({ rotulo, opcoes, marcados, onMudar }: Omit<GrupoDeFiltro, "id">) {
   const { aberto, setAberto, ref } = useMenu();
   const ativos = opcoes.filter((o) => marcados.has(o.valor));
   const texto = ativos.length === 0 ? rotulo : ativos.length === 1 ? `${rotulo}: ${ativos[0].rotulo}` : `${rotulo} (${ativos.length})`;
@@ -83,24 +83,21 @@ export function FiltroOpcoes<T extends string>({
   );
 }
 
-const reais = (c: number | null) => (c === null ? "" : String(c / 100).replace(".", ","));
-const lerReais = (s: string) => {
+export const reais = (c: number | null) => (c === null ? "" : String(c / 100).replace(".", ","));
+export const lerReais = (s: string) => {
   const n = Number(s.replace(/\./g, "").replace(",", "."));
   return s.trim() && Number.isFinite(n) ? Math.round(n * 100) : null;
 };
+
+export const textoDoValor = (min: number | null, max: number | null) =>
+  min !== null && max !== null ? `R$ ${reais(min)} a ${reais(max)}` : min !== null ? `Acima de R$ ${reais(min)}` : `Até R$ ${reais(max)}`;
 
 export function FiltroValor({ min, max, onMudar }: { min: number | null; max: number | null; onMudar: (min: number | null, max: number | null) => void }) {
   const { aberto, setAberto, ref } = useMenu();
   const [a, setA] = useState(reais(min));
   const [b, setB] = useState(reais(max));
   const ativo = min !== null || max !== null;
-  const texto = !ativo
-    ? "Valor"
-    : min !== null && max !== null
-      ? `R$ ${reais(min)} a ${reais(max)}`
-      : min !== null
-        ? `Acima de R$ ${reais(min)}`
-        : `Até R$ ${reais(max)}`;
+  const texto = ativo ? textoDoValor(min, max) : "Valor";
   return (
     <div ref={ref} className="md:relative">
       <button type="button" className="chip" data-ativo={ativo} aria-expanded={aberto} onClick={() => setAberto(!aberto)}>

@@ -6,10 +6,11 @@ import { Check, ChevronRight } from "lucide-react";
 import { darBaixa, desfazerBaixa, lancarRecorrencia } from "@/app/acoes-baixa";
 import { semQueda } from "@/lib/acao-cliente";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { rotuloDiaLongo } from "@/lib/financas/periodo";
+import { prazo } from "@/lib/financas/datas";
 import type { Tarefa } from "@/lib/financas/tarefas";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { BotaoBaixa } from "@/components/ListaTransacoes";
+import { Dia } from "@/components/ui/Dia";
 import { useApp } from "@/components/app/contexto";
 
 const VISIVEIS = 6;
@@ -81,10 +82,13 @@ export function FazerAgora({
             const lancamento = t.acao && "t" in t.acao ? t.acao.t : null;
             const texto = (
               <>
+                <span className="w-[26px] shrink-0 md:w-9">
+                  <Dia dia={t.data} hoje={hoje} comMes tom={t.atrasada ? "text-perigo" : ""} />
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium">{t.descricao}</span>
                   <span className={`block text-[13px] ${t.atrasada ? "text-perigo" : "text-texto-3"}`}>
-                    {t.data === null ? "Sem data certa" : `${t.atrasada ? "Venceu" : "Vence"} ${rotuloDiaLongo(t.data, hoje).toLowerCase()}`}
+                    {t.data === null ? "Sem data certa" : `${t.atrasada ? "Venceu" : "Vence"} ${prazo(t.data, hoje)}`}
                   </span>
                 </span>
                 {t.valorCentavos !== null && (
