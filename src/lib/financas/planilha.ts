@@ -3,6 +3,7 @@
 import type { TipoMovimento } from "./tipos";
 import { parseValorBR } from "./dinheiro";
 import { dataReal, somarDias } from "./datas";
+import { ehLinhaDeSaldo, ehLinhaDeTotal } from "./rodape";
 import { ehPagamentoDeFatura, padronizarCategoria, sugerirCategoria, CATEGORIA_CARTAO, CATEGORIA_PESSOAS, type RegraCategorizacao } from "./categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "./texto";
 
@@ -269,6 +270,8 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
   const { mapa } = o;
   const itens: ItemImportado[] = [];
   const cabecalhoNorm = o.linhaCabecalho >= 0 ? linhas[o.linhaCabecalho].map((c) => normalizar(titulo(c))).join("|") : null;
+  // Arquivo exportado pelo próprio site: "Transferência" é entre contas (num banco, costuma ser um Pix para alguém).
+  const doSaldo = mapa.tipo !== undefined && !!cabecalhoNorm && /\|empreendimento\|centro de custo\|/.test(cabecalhoNorm);
   let tipoDaSecao: TipoMovimento | null = null;
   // Título de seção acima do cabeçalho ("Entradas" na linha 1, cabeçalho na 2)
   for (let i = 0; i < o.linhaCabecalho; i++) tipoDaSecao = secao(linhas[i] ?? []) ?? tipoDaSecao;
@@ -288,15 +291,18 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
       continue;
     }
 
-    const descricaoBruta = mapa.descricao !== undefined ? titulo(l[mapa.descricao]) : "";
+    const descricaoBruta = mapa.descricao !== undefined ? titulo(l[mapa.descricao]).replace(/^'(?=[=+\-@])/, "") : "";
     const descNorm = normalizar(descricaoBruta);
     // Rodapé e linhas de saldo: a palavra pode estar na coluna da data ("Total;;;2.500,00").
-    const RE_TOTAL = /^(total|saldo|subtotal|s a l d o)\b/;
-    if (RE_TOTAL.test(descNorm) || (!descNorm && RE_TOTAL.test(normalizar(titulo(preenchidas[0]))))) continue;
+    if (ehLinhaDeSaldo(descricaoBruta) || ehLinhaDeTotal(descricaoBruta)) continue;
+    const data = mapa.data !== undefined ? lerData(l[mapa.data], o.hoje) : null;
+    // Sem data, "Total alguma coisa" é soma; com data, é um gasto num lugar com esse nome.
+    if (!data && /^(total|saldo|subtotal)\b/.test(descNorm || normalizar(titulo(preenchidas[0])))) continue;
 
     // Valor e tipo
     let valor: number | null = null;
     let tipo: TipoMovimento | null = mapa.tipo !== undefined ? lerTipo(l[mapa.tipo]) : null;
+    if (doSaldo && normalizar(titulo(l[mapa.tipo!])) === "transferencia") tipo = "transferencia";
     const celulaValor = mapa.valor !== undefined ? l[mapa.valor] : null;
     const temAlgumValor =
       (celulaValor != null && celulaValor !== "") ||
@@ -331,7 +337,6 @@ export function lerPlanilha(linhas: Celula[][], o: OpcoesLeitura): ItemImportado
 
     const avisos: Aviso[] = [];
     if (valor === null) avisos.push("valor_ilegivel");
-    const data = mapa.data !== undefined ? lerData(l[mapa.data], o.hoje) : null;
     if (!data) avisos.push("data_nao_encontrada");
 
     const pessoaBruta = mapa.pessoa !== undefined ? titulo(l[mapa.pessoa]) : "";

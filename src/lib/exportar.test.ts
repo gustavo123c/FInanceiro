@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { paraCSV, textoSeguro } from "./exportar";
+import { detectarColunas, lerCSV, lerPlanilha, sentidoProvavel } from "./financas/planilha";
 import type { TransacaoVista } from "./tipos-app";
 
 const base: TransacaoVista = {
@@ -52,5 +53,35 @@ describe("exportação", () => {
     expect(linhas[1]).toBe("04/12/2026;;Uber;Gasto;Transporte;;Conta principal;;Marketing;Pix;-24,50;");
     expect(linhas[2]).toContain(";'=1+1;Entrada;");
     expect(linhas[2]).toContain(";100,00;");
+  });
+
+  it("o arquivo exportado volta igual na importação", () => {
+    const ts: TransacaoVista[] = [
+      { ...base, descricao: "Uber; centro" },
+      { ...base, descricao: "Ana", tipo: "entrada", valorCentavos: 500000, pessoa: "Ana", categoria: null },
+      { ...base, descricao: "CDB", tipo: "investimento", valorCentavos: 10001, categoria: null },
+      { ...base, descricao: "Reserva", tipo: "transferencia", valorCentavos: 9900, categoria: null },
+      { ...base, descricao: "+55 recarga", observacao: 'linha 1\nlinha "2"' },
+      { ...base, descricao: "Total Express frete" },
+      { ...base, descricao: "Saldo do sofá" },
+    ];
+    const linhas = lerCSV(paraCSV(ts));
+    const { linhaCabecalho, mapa } = detectarColunas(linhas)!;
+    const lidos = lerPlanilha(linhas, {
+      linhaCabecalho,
+      mapa,
+      hoje: "2026-12-10",
+      categorias: ["Transporte"],
+      regras: [],
+      sentidoPositivo: sentidoProvavel(linhas, mapa, linhaCabecalho),
+    });
+    const campos = (t: { data: string | null; descricao: string; tipo: string; valorCentavos: number | null; pessoa?: string | null }) => [
+      t.data,
+      t.descricao,
+      t.tipo,
+      t.valorCentavos,
+      t.pessoa,
+    ];
+    expect(lidos.map(campos)).toEqual(ts.map(campos));
   });
 });

@@ -1,5 +1,6 @@
 // Formato único das transações do banco. OFX, CSV e provedores bancários viram isto antes de qualquer regra.
 import { dataReal } from "./datas";
+import { ehLinhaDeSaldo } from "./rodape";
 import { adivinharColunas, lerData, lerValor, pareceFatura, type Celula } from "./planilha";
 import { normalizar } from "./texto";
 
@@ -45,11 +46,6 @@ export function normalizarTransacao(t: {
   if (Math.abs(t.valorCentavos) > LIMITE_VALOR) return "Valor alto demais";
   const descricao = (t.descricao ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || "Lançamento";
   return { data: t.data, valorCentavos: t.valorCentavos, descricao, ...(t.externoId && { externoId: t.externoId.slice(0, 200) }) };
-}
-
-/** Alguns bancos põem o saldo no meio dos lançamentos ("Saldo anterior", "S A L D O"): não é dinheiro que andou. */
-export function ehLinhaDeSaldo(descricao: string): boolean {
-  return /^(saldo( (do )?(anterior|dia|atual|final|inicial|total|disponivel|em conta|bloqueado).*)?|s a l d o.*)$/.test(normalizar(descricao));
 }
 
 /** data|valor|descrição: o banco numera os iguais, então duas tarifas iguais no mesmo dia continuam duas. */

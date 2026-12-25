@@ -1,7 +1,8 @@
 // Extratos OFX (padrão dos bancos brasileiros). Serve a dois fluxos:
 // - lerOFX: vira uma planilha simples [Data, Descrição, Valor] para a revisão da importação;
 // - lerExtratos: itens com sinal, período e saldo do banco, para a conciliação.
-import { ehLinhaDeSaldo, normalizarTransacao, type ErroLinha, type ExtratoLido, type TransacaoExtrato } from "./extrato";
+import { ehLinhaDeSaldo } from "./rodape";
+import { normalizarTransacao, type ErroLinha, type ExtratoLido, type TransacaoExtrato } from "./extrato";
 import type { Celula } from "./planilha";
 
 const ENTIDADES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
