@@ -373,7 +373,7 @@ export function ImportarPlanilha({ hoje, categorias, regras }: { hoje: string; c
               disabled={lendo}
             />
           </label>
-          <a href="/modelo-planilha.csv" download className="text-marca flex items-center justify-center gap-2 text-sm font-medium">
+          <a href="/modelo-planilha.csv" download className="text-marca flex min-h-11 items-center justify-center gap-2 text-sm font-medium">
             <Download className="size-4" /> Baixar planilha modelo
           </a>
           <p className="text-texto-3 text-center text-xs">A planilha é lida aqui no seu navegador. Só os lançamentos que você confirmar são salvos.</p>

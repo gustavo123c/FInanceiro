@@ -383,7 +383,7 @@ body {
       border-color 140ms ease,
       box-shadow 140ms ease;
   }
-  @media (min-width: 768px) {
+  @media (min-width: 768px) and (pointer: fine) {
     .campo {
       font-size: 14px;
     }
@@ -1257,5 +1257,14 @@ body {
   .dica-grafico {
     background: var(--superficie);
     border: 1px solid var(--borda-forte);
+  }
+}
+
+/* No toque, campo com letra menor que 16px faz o iPhone dar zoom na tela. Fora das camadas para valer sobre text-sm e afins. */
+@media (max-width: 767.98px), (pointer: coarse) {
+  select,
+  .campo.text-sm,
+  .campo[class*="text-[13px]"] {
+    font-size: 16px;
   }
 }

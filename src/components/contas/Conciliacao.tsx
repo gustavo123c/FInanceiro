@@ -190,7 +190,7 @@ export function Conciliacao({
 
   return (
     <div className="mx-auto max-w-[900px] space-y-6">
-      <Link href="/contas" className="text-texto-2 hover:text-texto inline-flex min-h-9 items-center gap-1 text-[13px]">
+      <Link href="/contas" className="text-texto-2 hover:text-texto inline-flex min-h-9 items-center gap-1 text-[13px] max-md:min-h-11">
         <ChevronLeft className="size-4" aria-hidden /> Contas
       </Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -531,7 +531,7 @@ export function Conciliacao({
                   {podeEditar && (
                     <button
                       type="button"
-                      className="btn btn-fantasma btn-icone size-9 shrink-0"
+                      className="btn btn-fantasma btn-icone size-11 shrink-0 md:size-9"
                       disabled={ocupado}
                       aria-label={`${i.ignorado ? "Deixar de ignorar" : "Separar do extrato"}: ${i.descricao}`}
                       data-dica={i.ignorado ? "Deixar de ignorar" : "Separar do extrato"}
@@ -588,7 +588,7 @@ export function Conciliacao({
                   ) : (
                     <button
                       type="button"
-                      className="btn btn-fantasma btn-icone size-9"
+                      className="btn btn-fantasma btn-icone size-11 md:size-9"
                       aria-label={`Cancelar ${e.nomeArquivo}`}
                       data-dica="Cancelar extrato"
                       onClick={() => setRemovendo(e.id)}

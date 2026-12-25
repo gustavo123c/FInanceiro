@@ -147,7 +147,13 @@ export function LinhaAnexo({
           )}
         </a>
         <div className="min-w-0 flex-1">
-          <a href={endereco} target="_blank" rel="noopener" className="block truncate text-[14px] font-medium hover:underline" title={a.nome}>
+          <a
+            href={endereco}
+            target="_blank"
+            rel="noopener"
+            className="block truncate text-[14px] font-medium hover:underline max-md:-mt-2.5 max-md:pt-2.5 max-md:pb-1"
+            title={a.nome}
+          >
             {a.nome}
           </a>
           <p className="text-texto-3 truncate text-[12px]">

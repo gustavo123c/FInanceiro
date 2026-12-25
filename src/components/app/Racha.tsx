@@ -154,7 +154,12 @@ function Conteudo({ t, onFechar }: { t: TransacaoVista; onFechar: () => void }) 
                     onChange={(e) => setValores((v) => ({ ...v, [p.pessoa]: e.target.value }))}
                   />
                 )}
-                <button type="button" className="btn btn-fantasma btn-icone size-9" aria-label={`Tirar ${p.pessoa}`} onClick={() => alternar(p.pessoa)}>
+                <button
+                  type="button"
+                  className="btn btn-fantasma btn-icone size-11 md:size-9"
+                  aria-label={`Tirar ${p.pessoa}`}
+                  onClick={() => alternar(p.pessoa)}
+                >
                   <X className="size-4" aria-hidden />
                 </button>
               </li>

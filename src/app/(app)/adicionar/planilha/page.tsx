@@ -19,7 +19,7 @@ async function Conteudo() {
 export default function Planilha() {
   return (
     <div className="mx-auto max-w-[1000px] space-y-4">
-      <Link href="/" className="text-texto-2 hover:text-texto inline-flex items-center gap-1 text-[13px]">
+      <Link href="/" className="text-texto-2 hover:text-texto inline-flex min-h-9 items-center gap-1 text-[13px] max-md:min-h-11">
         <ChevronLeft className="size-4" aria-hidden /> Início
       </Link>
       <div>

@@ -39,7 +39,11 @@ export function LinhaPar({
         <p className="text-texto-2 mt-0.5 flex items-center gap-1.5 text-[12.5px]">
           <span className="shrink-0">{formatarData(i.data)}</span>
           <Link2 className="text-texto-3 size-3.5 shrink-0" aria-hidden />
-          <button type="button" className="min-w-0 truncate text-left underline decoration-dotted underline-offset-2" onClick={() => abrirEdicao(t)}>
+          <button
+            type="button"
+            className="-my-3 min-w-0 truncate py-3 text-left underline decoration-dotted underline-offset-2 md:my-0 md:py-0"
+            onClick={() => abrirEdicao(t)}
+          >
             {t.descricao}
             {t.data ? ` · ${formatarData(t.data)}` : " · sem data"}
           </button>
