@@ -134,17 +134,17 @@ export function assuntosJuntos(p: string, movs: Movimento[]): Assunto[] {
 }
 
 const RE_EXCETO =
-  /\b(?:sem contar(?: com)?|nao contando(?: com)?|sem considerar|desconsiderando|descontando|tirando|exceto|fora|menos(?= (?:o|a|os|as) )|sem(?= (?:o|a|os|as|meu|minha) ))\s+(?:o\s+|a\s+|os\s+|as\s+|meu\s+|minha\s+)?(.+)$/;
+  /\b(?:sem contar(?: com)?|nao contando(?: com)?|sem considerar|desconsiderando|descontando|tirando|exceto|(?:fora|menos)(?= (?:o|a|os|as) )|sem(?= (?:o|a|os|as|meu|minha) ))\s+(?:o\s+|a\s+|os\s+|as\s+|meu\s+|minha\s+)?(.+)$/;
 
-/** "quanto gastei sem contar o aluguel": o que fica de fora e a pergunta sem esse pedaço. */
-export function semContar(p: string, movs: Movimento[]): { pergunta: string; fora: Assunto[] } | null {
+/** "quanto gastei sem contar o aluguel": o que fica de fora (vazio se não existe nos gastos) e a pergunta sem esse pedaço. */
+export function semContar(p: string, movs: Movimento[]): { pergunta: string; fora: Assunto[]; pedido: string } | null {
   const m = p.match(RE_EXCETO);
   if (!m) return null;
   const resto = m[1];
   const juntos = assuntosJuntos(`com ${resto}`, movs);
   const um = juntos.length ? null : assunto(`com ${resto}`, movs);
   const fora = um ? [um] : juntos;
-  return fora.length ? { pergunta: `${p.slice(0, m.index)} ${trechoPeriodo(resto)}`.replace(/\s+/g, " ").trim(), fora } : null;
+  return { pergunta: `${p.slice(0, m.index)} ${trechoPeriodo(resto)}`.replace(/\s+/g, " ").trim(), fora, pedido: removerPeriodo(resto) };
 }
 
 /**

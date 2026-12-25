@@ -254,6 +254,8 @@ describe("assistente: perguntas do jeito que se fala", () => {
     ["já paguei o mercado?", "Sim, Mercado foi pago em 08/12: R$ 200,00."],
     ["qual foi o menor gasto", "Seu menor gasto este mês foi Uber: R$ 25,00 (dia 03/12)."],
     ["teve algum gasto maior que 100?", "Gastos a partir de R$ 100,00 este mês: 1, somando R$ 200,00."],
+    ["quanto gastei sem contar moradia", 'Não encontrei gastos com "moradia" para deixar de fora. Tente o nome da categoria.'],
+    ["quanto gastei sem contar uber no mês passado", "Sem contar Uber: você gastou R$ 100,00 em novembro."],
     ["quanto tenho", "Sobraram R$ 2.735,00 este mês."],
   ])("%s", (pergunta, resposta) => {
     expect(texto(pergunta)).toBe(resposta);

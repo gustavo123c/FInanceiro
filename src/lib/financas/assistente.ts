@@ -160,6 +160,9 @@ function responder(p: string, d: DadosAssistente): Resposta | null {
   // "Posso gastar" e contas a pagar não saem dos lançamentos: ali a exceção não valeria.
   const corte = /\b(posso|da pra|da para|devo|pagar)\b/.test(p) ? null : semContar(p, saidas);
   if (!corte) return responderInteira(p, d);
+  // Responder com tudo dentro pareceria que a exceção valeu.
+  if (!corte.fora.length)
+    return { texto: `Não encontrei gastos com "${corte.pedido}" para deixar de fora. Tente o nome da categoria.`, sugestoes: ["Onde gasto mais?"] };
   const movs = d.movs.filter((m) => m.tipo !== "saida" || !corte.fora.some((a) => a.filtro(m)));
   const r = responderInteira(corte.pergunta, { ...d, movs, projecao: null });
   if (!r) return null;
