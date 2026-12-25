@@ -122,7 +122,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
   return (
     <div className="grid grid-cols-1 items-start gap-x-14 gap-y-10 lg:grid-cols-12">
-      <div className="min-w-0 max-lg:contents lg:col-span-5">
+      <div className="min-w-0 max-lg:contents lg:col-span-5 lg:space-y-10">
         <header className="max-lg:order-1">
           <h1 className="titulo-pagina">Visão geral</h1>
           <p className="text-texto-2 mt-1 text-[14px]">
@@ -153,24 +153,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             <LinhaResumo rotulo="A receber" valor={formatarBRL(d.aReceber)} contexto="Tudo o que está em aberto" href="/vencimentos?tipo=receber" metade />
           </ul>
         </section>
-      </div>
 
-      <div className="min-w-0 max-lg:order-2 lg:col-span-7">
-        <AnelDoMes nomeMes={mes} totais={r}>
-          {d.comparacao && (
-            <span className="tabular inline-flex items-start gap-1.5">
-              {d.subiu ? (
-                <ArrowUp className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
-              ) : (
-                <ArrowDown className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
-              )}
-              {d.comparacao}
-            </span>
-          )}
-        </AnelDoMes>
-      </div>
-
-      <div className="min-w-0 max-lg:contents lg:col-span-5 lg:space-y-10">
         <div className="space-y-10 max-lg:order-4">
           {d.risco && (
             <p role="alert" className="flex gap-3 text-[14px]">
@@ -197,6 +180,30 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           />
           {d.metas.length > 0 && <MetasDoMes metas={d.metas} mes={d.mes} />}
         </div>
+      </div>
+
+      <div className="min-w-0 max-lg:contents lg:col-span-7 lg:space-y-10">
+        <div className="min-w-0 max-lg:order-2">
+          <AnelDoMes nomeMes={mes} totais={r}>
+            {d.comparacao && (
+              <span className="tabular inline-flex items-start gap-1.5">
+                {d.subiu ? (
+                  <ArrowUp className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
+                ) : (
+                  <ArrowDown className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
+                )}
+                {d.comparacao}
+              </span>
+            )}
+          </AnelDoMes>
+        </div>
+
+        {d.horizonte && (
+          <div className="min-w-0 max-lg:order-5">
+            <Horizonte {...d.horizonte} />
+          </div>
+        )}
+
         {d.top.length > 0 && (
           <section className="painel max-lg:order-6" aria-labelledby="titulo-cat">
             <div className="mb-2 flex items-center justify-between gap-3">
@@ -228,14 +235,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
               })}
             </ul>
           </section>
-        )}
-      </div>
-
-      <div className="min-w-0 max-lg:contents lg:col-span-7 lg:space-y-10">
-        {d.horizonte && (
-          <div className="min-w-0 max-lg:order-5">
-            <Horizonte {...d.horizonte} />
-          </div>
         )}
 
         <section className="min-w-0 max-lg:order-7" aria-labelledby="titulo-ultimos">
