@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor, usuarioAtual } from "@/lib/supabase/server";
 import { tempoDeEspera, tentar } from "@/lib/limite-login";
+import { registrarErro } from "@/lib/seguranca";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
 type Cliente = Awaited<ReturnType<typeof criarClienteServidor>>;
@@ -43,14 +44,26 @@ export async function iniciarDuasEtapas(): Promise<R<{ id: string; qr: string; s
   return { ok: true, id: data.id, qr: data.totp.qr_code, segredo: data.totp.secret };
 }
 
-/** Passo 2: confirma com o primeiro código do app. A partir daí, todo login pede o código. */
-export async function confirmarDuasEtapas(id: string, codigo: string): Promise<R> {
+/** Passo 2: confirma com o primeiro código do app. A partir daí, todo login pede o código. Devolve os códigos de recuperação. */
+export async function confirmarDuasEtapas(id: string, codigo: string): Promise<R<{ codigos: string[] }>> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
   const erro = await conferirCodigo(u.supabase, String(id), limpar(codigo));
   if (erro) return { ok: false, erro };
+  const { data, error } = await u.supabase.rpc("gerar_codigos_recuperacao");
+  if (error) registrarErro("códigos de recuperação", error); // já está ativa: dá para gerar depois, em Ajustes
   revalidatePath("/ajustes");
-  return { ok: true };
+  return { ok: true, codigos: (data as string[] | null) ?? [] };
+}
+
+/** Códigos novos (os anteriores deixam de valer). O banco só gera com as duas etapas confirmadas nesta sessão. */
+export async function gerarCodigosRecuperacao(): Promise<R<{ codigos: string[] }>> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const { data, error } = await u.supabase.rpc("gerar_codigos_recuperacao");
+  if (error) return { ok: false, erro: "Não foi possível gerar os códigos agora. Tente de novo." };
+  revalidatePath("/ajustes");
+  return { ok: true, codigos: data as string[] };
 }
 
 /** Desliga, pedindo um código do app (quem roubou só a sessão não consegue). */
@@ -77,6 +90,18 @@ export async function verificarCodigoLogin(_: EstadoCodigo, form: FormData): Pro
   const erro = await conferirCodigo(supabase, fator.id, limpar(String(form.get("codigo") ?? "")));
   if (erro) return { ok: false, mensagem: erro };
   redirect("/");
+}
+
+/** Perdeu o celular: um código de recuperação desliga as duas etapas e tira a conta dos outros aparelhos. O banco limita os erros. */
+export async function entrarComRecuperacao(_: EstadoCodigo, form: FormData): Promise<EstadoCodigo> {
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase.rpc("usar_codigo_recuperacao", { p_codigo: String(form.get("codigo") ?? "").slice(0, 40) });
+  if (error) return { ok: false, mensagem: "Não foi possível conferir agora. Tente de novo." };
+  if (data === "espere") return { ok: false, mensagem: "Muitos códigos errados. Espere 1 hora e tente de novo." };
+  if (data !== "ok") return { ok: false, mensagem: "Código errado ou já usado. Confira a sua lista." };
+  await supabase.auth.signOut({ scope: "others" });
+  await supabase.auth.refreshSession(); // a sessão guardada ainda dizia que faltava o código do app
+  redirect("/ajustes?recuperada=1#seguranca");
 }
 
 /** Encerra a sessão em todos os aparelhos (inclusive este). */

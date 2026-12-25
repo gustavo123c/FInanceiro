@@ -1,384 +1,172 @@
 import { Suspense } from "react";
-import { EsqueletoPagina } from "@/components/Esqueleto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
-import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, saldosDasContas, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
-import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
-import { fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
-import { hojeISO, somarDias } from "@/lib/financas/datas";
+import { carregarInicio } from "@/lib/inicio-dados";
+import { rotuloComparacao } from "@/lib/financas/comparativo";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { deslocarMes, diasNoMes, limitesDoMes, mesSelecionado, nomeMes, rotuloDiaLongo, rotuloMes } from "@/lib/financas/periodo";
-import type { TransacaoVista } from "@/lib/tipos-app";
+import { nomeMes, rotuloMes } from "@/lib/financas/periodo";
+import { paramsDoRecorte } from "@/lib/financas/recorte";
+import { BotaoPerguntar } from "@/components/app/Assistente";
+import { FiltroRecorte } from "@/components/app/FiltroRecorte";
+import { EsqueletoPagina } from "@/components/Esqueleto";
+import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { AnelDoMes } from "@/components/inicio/AnelDoMes";
 import "@/components/inicio/anel.css";
-import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
-import { ListaTransacoes } from "@/components/ListaTransacoes";
-import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
-import { FiltroRecorte } from "@/components/app/FiltroRecorte";
-import { ResultadoPorGrupo } from "@/components/ResultadoPorGrupo";
-import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/financas/recorte";
-import { projetarMes } from "@/lib/financas/projecao";
-import { compararCategorias, rotuloComparacao } from "@/lib/financas/comparativo";
-import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
-import { BotaoPerguntar } from "@/components/app/Assistente";
-import { AvisosDetetive } from "@/components/inicio/Detetive";
-import { AlertaSemData, BotaoAdicionar, EstadoVazio, ProximosPagamentos, type Pagamento } from "@/components/inicio/Interativos";
+import { FazerAgora } from "@/components/inicio/FazerAgora";
+import { Horizonte } from "@/components/inicio/Horizonte";
+import { EstadoVazio } from "@/components/inicio/Interativos";
+import { MetasDoMes } from "@/components/inicio/MetasDoMes";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
-/** Uma linha do resumo: o que é, o detalhe embaixo e o valor grande à direita. */
-function LinhaResumo({ rotulo, valor, contexto, href, tom }: { rotulo: string; valor: string; contexto: string; href: string; tom?: "alerta" | "perigo" }) {
+/** Uma linha do resumo: o que é, o detalhe embaixo e o valor à direita. */
+function LinhaResumo({ rotulo, valor, contexto, href, tom = "" }: { rotulo: string; valor: string; contexto: string; href?: string; tom?: string }) {
+  const conteudo = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">{rotulo}</span>
+        <span className="text-texto-3 block text-[13px]">{contexto}</span>
+      </span>
+      <span className={`valor text-[20px] font-medium ${tom}`}>{valor}</span>
+      {href && <ChevronRight className="text-texto-3 -mr-1 size-4 shrink-0" aria-hidden />}
+    </>
+  );
   return (
     <li>
-      <Link href={href} className="linha-resumo group toque">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium">{rotulo}</span>
-          <span className={`block truncate text-[13px] ${tom === "perigo" ? "text-perigo" : tom === "alerta" ? "text-alerta" : "text-texto-3"}`}>
-            {contexto}
-          </span>
-        </span>
-        <span className="valor text-[21px] font-medium">{valor}</span>
-        <ChevronRight className="text-texto-3 size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
-      </Link>
+      {href ? (
+        <Link href={href} className="linha-resumo toque">
+          {conteudo}
+        </Link>
+      ) : (
+        <div className="linha-resumo">{conteudo}</div>
+      )}
     </li>
   );
 }
 
-const pct = (f: number) => `${Math.round(f * 100)}%`;
-
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const { supabase, perfil, id, empresa, papel } = await exigirUsuario();
-  const hoje = hojeISO();
-  const sp = await searchParams;
-  const mes = mesSelecionado(sp.mes, hoje);
-  const recorte = lerRecorte(sp);
-  const filtrado = recorteAtivo(recorte);
-  const modo = perfil.modo_cartao;
-  const { inicio, fim } = limitesDoMes(mes);
-  const inicioHistorico = `${deslocarMes(mes, -3)}-01`;
-
-  const [comCanceladas, semDataTodas, recorrencias, { count: totalGeral }, abertosTodos, { data: metasDb }, { data: catsDb }, rotuloFiltro, contas] =
-    await Promise.all([
-      transacoesDoPeriodo(supabase, inicioHistorico, fim),
-      transacoesSemData(supabase),
-      listarRecorrencias(supabase),
-      supabase.from("transacoes").select("id", { count: "exact", head: true }),
-      transacoesDaFila(supabase, "abertos", id),
-      supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos").order("criado_em"),
-      supabase.from("categorias").select("id, nome, cor"),
-      rotuloDoRecorte(supabase, recorte),
-      filtrado ? [] : saldosDasContas(supabase).catch(() => []),
-    ]);
-  const abertos = abertosTodos.filter((t) => noRecorte(t, recorte));
-  const semData = semDataTodas.filter((t) => noRecorte(t, recorte));
-  // Lançamento cancelado não entra em nenhum total.
-  const todas = comCanceladas.filter((t) => t.status !== "cancelado" && noRecorte(t, recorte));
-  const aPagar = abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento");
-  const aReceber = abertos.filter((t) => t.tipo === "entrada");
-  const soma = (l: TransacaoVista[]) => l.reduce((acc, t) => acc + t.valorCentavos, 0);
-  const vencidos = abertos.filter((t) => t.vencimento && t.vencimento < hoje).length;
-  const aguardando = abertos.filter((t) => t.status === "pendente" || t.status === "em_revisao").length;
-  const paramRecorte = paramsDoRecorte(recorte);
-  const filaHref = (f: string) => `/transacoes?fila=${f}${paramRecorte && `&${paramRecorte}`}`;
-  const doPeriodo = (i: string, f: string) => filtrarPeriodo(todas, i, f) as TransacaoVista[];
-
-  const doMes = doPeriodo(inicio, fim);
-  if (!filtrado && doMes.length === 0 && semData.length === 0) {
+  const d = await carregarInicio(await searchParams);
+  if (d.vazio) {
     return (
       <>
         <h1 className="sr-only">Início</h1>
-        <EstadoVazio rotuloMes={rotuloMes(mes).toLowerCase()} temHistorico={(totalGeral ?? 0) > 0} />
+        <EstadoVazio rotuloMes={rotuloMes(d.mes).toLowerCase()} temHistorico={!d.nuncaLancou} />
       </>
     );
   }
-
-  const r = calcularResumo(doMes, modo);
-  const mesAnt = deslocarMes(mes, -1);
-  const lAnt = limitesDoMes(mesAnt);
-  const doAnterior = doPeriodo(lAnt.inicio, lAnt.fim);
-  const rAnt = doAnterior.length ? calcularResumo(doAnterior, modo) : null;
-  const comparacao = fraseComparacaoSaldo(r.saldo, rAnt?.saldo ?? null, mesAnt);
-  const subiu = rAnt ? r.saldo >= rAnt.saldo : true;
-  const anteriores = [1, 2, 3].map((n) => {
-    const m = deslocarMes(mes, -n);
-    const l = limitesDoMes(m);
-    return { mes: m, movs: doPeriodo(l.inicio, l.fim) };
-  });
-  const ritmo = ritmoDoMes(doMes, mes, anteriores, hoje, modo);
-  const top = r.porCategoria.slice(0, 5);
-  // Cada categoria contra a média dos 3 meses anteriores; no mês corrente, só até o mesmo dia (comparação justa).
-  const diaCorte = mes === hoje.slice(0, 7) ? Number(hoje.slice(8)) : null;
-  const comparacoes = compararCategorias(
-    top,
-    anteriores.map(({ mes: m, movs }) => {
-      const l = limitesDoMes(m);
-      const fimCorte = diaCorte ? `${m}-${String(Math.min(diaCorte, diasNoMes(m))).padStart(2, "0")}` : l.fim;
-      return calcularResumo(filtrarPeriodo(movs, l.inicio, fimCorte), modo).porCategoria;
-    }),
-  );
-  const previsao = mes === hoje.slice(0, 7) ? previsaoDoMes(ritmo, mes, r.saldo) : null;
-  // Saldo do mês acumulado dia a dia até hoje (para a projeção e o "pode gastar por dia").
-  const diaHoje = mes === hoje.slice(0, 7) ? Number(hoje.slice(8)) : 0;
-  const saldoAteDia = Array.from(
-    { length: diaHoje },
-    (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
-  );
-  // Recorrências, metas, projeção e assinaturas são da empresa toda: com filtro, ficam de fora.
-  const detetive = diaHoje > 0 && !filtrado ? detetiveDeAssinaturas(todas, recorrencias, hoje) : null;
-  const projecao =
-    diaHoje > 0 && !filtrado
-      ? projetarMes({
-          mes,
-          hoje,
-          saldoAteDia,
-          gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0,
-          recorrencias,
-        })
-      : null;
-  const catPorId = new Map((catsDb ?? []).map((c) => [c.id as string, c as { id: string; nome: string; cor: string }]));
-  const metas: MetaDoMes[] = (metasDb ?? []).map((m) => {
-    const cat = m.categoria_id ? catPorId.get(m.categoria_id) : undefined;
-    const tipo = m.tipo as MetaDoMes["tipo"];
-    return {
-      id: m.id,
-      nome: m.nome ?? (tipo === "limite_categoria" ? (cat?.nome ?? "Categoria") : tipo === "guardar" ? "Guardar no mês" : "Investir no mês"),
-      tipo,
-      valorCentavos: Number(m.valor_centavos),
-      atual: tipo === "limite_categoria" ? (r.porCategoria.find((c) => c.categoria === cat?.nome)?.total ?? 0) : tipo === "investir" ? r.investido : r.saldo,
-      cor: cat?.cor ?? null,
-    };
-  });
-  const pessoas = totaisPorPessoa(doMes).slice(0, 5);
-  const risco = riscoCartaoEmDobro(doMes, modo);
-  const cores = new Map(doMes.filter((t) => t.categoria).map((t) => [t.categoria!, t.categoriaCor ?? "var(--texto-3)"]));
-  const paramMes = mes === hoje.slice(0, 7) ? "" : `mes=${mes}`;
+  const { resumo: r, projecao } = d;
+  const mes = nomeMes(d.mes).toLowerCase();
+  const paramRecorte = paramsDoRecorte(d.recorte);
   const comMes = (href: string, extra?: string) => {
-    const q = [paramMes, paramRecorte, extra].filter(Boolean).join("&");
+    const q = [d.ehMesAtual ? "" : `mes=${d.mes}`, paramRecorte, extra].filter(Boolean).join("&");
     return q ? `${href}?${q}` : href;
   };
-
-  // Próximos 30 dias: contas da equipe em aberto + recorrências ativas + vencimento do cartão
-  const limite = somarDias(hoje, 30);
-  const pagamentos: Pagamento[] = recorrencias
-    .filter((x) => !filtrado && x.ativa && x.proximaData <= limite && x.tipo !== "entrada")
-    .slice(0, 5)
-    .map((x) => ({
-      id: x.id,
-      descricao: x.descricao,
-      data: x.proximaData,
-      rotuloData: x.proximaData < hoje ? `Atrasado · ${rotuloDiaLongo(x.proximaData, hoje)}` : rotuloDiaLongo(x.proximaData, hoje),
-      valorCentavos: x.valorCentavos,
-      tipo: "recorrencia",
-    }));
-  if (perfil.cartao_dia_vencimento && !filtrado) {
-    const d = perfil.cartao_dia_vencimento;
-    const noMes = (m: string) => `${m}-${String(Math.min(d, diasNoMes(m))).padStart(2, "0")}`;
-    let alvo = noMes(hoje.slice(0, 7));
-    if (alvo < hoje) alvo = noMes(deslocarMes(hoje.slice(0, 7), 1));
-    pagamentos.push({
-      id: null,
-      descricao: "Fatura do cartão",
-      data: alvo,
-      rotuloData: `Vence ${rotuloDiaLongo(alvo, hoje).toLowerCase()}`,
-      valorCentavos: null,
-      tipo: "fatura",
-    });
-    pagamentos.sort((a, b) => a.data.localeCompare(b.data));
-  }
-
-  pagamentos.push(
-    ...aPagar
-      .filter((t) => t.vencimento && t.vencimento <= limite)
-      .map((t) => ({
-        id: null,
-        descricao: t.descricao,
-        data: t.vencimento!,
-        rotuloData: t.vencimento! < hoje ? `Vencido · ${rotuloDiaLongo(t.vencimento!, hoje)}` : `Vence ${rotuloDiaLongo(t.vencimento!, hoje).toLowerCase()}`,
-        valorCentavos: t.valorCentavos,
-        tipo: "fatura" as const,
-      })),
-  );
-  pagamentos.sort((a, b) => a.data.localeCompare(b.data));
-  pagamentos.splice(6);
-
-  // Só aparece depois que a pessoa informa o saldo de alguma conta: antes disso o número não quer dizer nada.
-  const comSaldo = contas.filter((c) => c.saldoInicial.data && (c.tipo === "corrente" || c.tipo === "carteira"));
+  const fila = (f: string) => `/transacoes?fila=${f}${paramRecorte && `&${paramRecorte}`}`;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-x-12 gap-y-9 lg:grid-cols-12">
+    <div className="grid grid-cols-1 items-start gap-x-14 gap-y-10 lg:grid-cols-12">
       <div className="min-w-0 max-lg:contents lg:col-span-5">
         <header className="max-lg:order-1">
           <h1 className="titulo-pagina">Visão geral</h1>
-          <p className="text-texto-2 mt-1.5 text-[14px]">
-            {empresa.nome} · {rotuloMes(mes)}
-            {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
+          <p className="text-texto-2 mt-1 text-[14px]">
+            {d.empresa.nome} · {rotuloMes(d.mes)}
+            {d.rotuloFiltro && <b className="text-texto font-medium"> · {d.rotuloFiltro}</b>}
           </p>
-          <BotaoPerguntar className="btn btn-secundario btn-sm mt-4 lg:hidden" />
+          <BotaoPerguntar className="btn btn-secundario btn-sm mt-4 max-lg:hidden" />
           <FiltroRecorte className="-mx-4 mt-3 w-[calc(100%+2rem)] px-4 lg:mx-0 lg:w-full lg:px-0" />
         </header>
 
-        <section aria-label="Em aberto" className="max-lg:order-3 lg:mt-7">
+        <section aria-label="Números que importam hoje" className="max-lg:order-3 lg:mt-7">
           <ul className="resumo-linhas">
-            <LinhaResumo
-              rotulo="A pagar"
-              valor={formatarBRL(soma(aPagar))}
-              contexto={vencidos > 0 ? `${vencidos} vencido${vencidos === 1 ? "" : "s"}` : `${aPagar.length} em aberto`}
-              tom={vencidos > 0 ? "perigo" : undefined}
-              href={filaHref("abertos")}
-            />
-            <LinhaResumo rotulo="A receber" valor={formatarBRL(soma(aReceber))} contexto={`${aReceber.length} em aberto`} href={filaHref("abertos")} />
-            {aguardando > 0 && (
-              <LinhaResumo
-                rotulo="Aguardando aprovação"
-                valor={String(aguardando)}
-                contexto="Pendentes ou em revisão"
-                tom="alerta"
-                href={filaHref("revisao")}
-              />
+            {projecao && (
+              <>
+                <LinhaResumo
+                  rotulo="Pode gastar por dia"
+                  valor={formatarBRL(projecao.porDia)}
+                  tom={projecao.porDia === 0 ? "text-alerta" : "text-entrada"}
+                  contexto={
+                    projecao.porDia === 0
+                      ? "As contas fixas já passam do que sobrou"
+                      : projecao.diasRestantes === 1
+                        ? "Hoje é o último dia do mês"
+                        : `Nos ${projecao.diasRestantes} dias que faltam no mês`
+                  }
+                />
+                <LinhaResumo
+                  rotulo={`${mes[0].toUpperCase()}${mes.slice(1)} deve fechar com`}
+                  valor={formatarBRL(projecao.saldoFinal)}
+                  tom={projecao.saldoFinal < 0 ? "text-perigo" : ""}
+                  contexto="Se você seguir no ritmo de agora"
+                />
+              </>
             )}
-            {comSaldo.length > 0 && (
-              <LinhaResumo
-                rotulo="Saldo nas contas"
-                valor={formatarBRL(comSaldo.reduce((t, c) => t + c.saldo, 0))}
-                contexto={comSaldo.map((c) => c.nome).join(", ")}
-                href="/contas"
-              />
+            {d.saldoContas !== null && (
+              <LinhaResumo rotulo="Nas contas" valor={formatarBRL(d.saldoContas)} contexto={d.nomesContas.slice(0, 3).join(", ")} href="/contas" />
             )}
+            <LinhaResumo rotulo="A pagar" valor={formatarBRL(d.aPagar)} contexto="Tudo o que está em aberto" href="/vencimentos" />
+            <LinhaResumo rotulo="A receber" valor={formatarBRL(d.aReceber)} contexto="Tudo o que está em aberto" href="/vencimentos?tipo=receber" />
           </ul>
         </section>
       </div>
 
       <div className="min-w-0 max-lg:order-2 lg:col-span-7">
-        <AnelDoMes nomeMes={nomeMes(mes).toLowerCase()} totais={r}>
-          {comparacao && (
+        <AnelDoMes nomeMes={mes} totais={r}>
+          {d.comparacao && (
             <span className="valor inline-flex items-center gap-1.5">
-              {subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
-              {comparacao}
+              {d.subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
+              {d.comparacao}
             </span>
           )}
         </AnelDoMes>
       </div>
 
-      <div className="min-w-0 space-y-9 max-lg:contents lg:col-span-5">
-        {risco && (
-          <div role="alert" className="card flex gap-3 p-4 text-[13px] max-lg:order-4">
-            <AlertTriangle className="text-alerta size-5 shrink-0" aria-hidden />
-            <p>
-              Você lançou compras no crédito <b>e</b> o pagamento da fatura. No modo “só pela fatura”, o gasto pode estar contado duas vezes.{" "}
-              <Link href="/ajustes#cartao" className="font-medium underline">
-                Revisar
-              </Link>
+      <div className="min-w-0 max-lg:contents lg:col-span-5 lg:space-y-10">
+        <div className="space-y-10 max-lg:order-4">
+          {d.risco && (
+            <p role="alert" className="flex gap-3 text-[14px]">
+              <AlertTriangle className="text-alerta mt-0.5 size-5 shrink-0" aria-hidden />
+              <span>
+                Você lançou compras no crédito <b>e</b> o pagamento da fatura: o gasto pode estar contado duas vezes.{" "}
+                <Link href="/ajustes#cartao" className="font-medium underline">
+                  Revisar
+                </Link>
+              </span>
             </p>
-          </div>
-        )}
-
-        <div className="empty:hidden max-lg:order-4">
-          <AlertaSemData itens={semData} />
-        </div>
-
-        {!filtrado && (
-          <div className="empty:hidden max-lg:order-4">
-            <MetasDoMes
-              previsao={previsao}
-              projecao={projecao}
-              diaHoje={diaHoje}
-              metas={metas}
-              nomeDoMes={nomeMes(mes).toLowerCase()}
-              podeEditar={papel !== "visualizador"}
-              mes={mes}
-            />
-          </div>
-        )}
-
-        {!recorte.empreendimento && (
-          <ResultadoPorGrupo
-            por="empreendimento"
-            movs={doMes}
-            modo={modo}
-            limite={5}
-            link={(id) => comMes("/", `empreendimento=${id}`)}
-            className="max-lg:order-4"
+          )}
+          <FazerAgora
+            tarefas={d.tarefas}
+            hoje={d.hoje}
+            aprovar={d.aprovar}
+            links={{ abertos: fila("abertos"), revisao: fila("revisao"), espera: fila("espera") }}
           />
-        )}
-
-        {detetive && (detetive.aumentos.length > 0 || detetive.parecidas.length > 0) && (
-          <section className="painel max-lg:order-4" aria-label="Avisos sobre assinaturas">
-            <AvisosDetetive d={detetive} limite={2} />
-            <Link href="/resumo#titulo-assinaturas" className="text-marca mt-1 flex min-h-11 items-center text-[13px] font-medium hover:underline md:min-h-9">
-              Ver assinaturas e contas fixas
-            </Link>
-          </section>
-        )}
-
-        {/* Ritmo */}
-        {ritmo.diaReferencia > 0 && (
-          <section className="painel max-lg:order-6">
-            <GraficoRitmo
-              atual={ritmo.atual}
-              media={ritmo.media}
-              dias={diasNoMes(mes)}
-              frase={fraseRitmo(ritmo)}
-              rotuloMes={rotuloMes(mes)}
-              mesesComparados={ritmo.mesesComparados}
-            />
-          </section>
-        )}
-
-        {/* Categorias */}
-        {top.length > 0 && (
+          {d.metas.length > 0 && <MetasDoMes metas={d.metas} mes={d.mes} />}
+        </div>
+        {d.top.length > 0 && (
           <section className="painel max-lg:order-6" aria-labelledby="titulo-cat">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-3">
               <h2 id="titulo-cat" className="titulo-secao">
-                Onde a empresa mais gastou?
+                Para onde foi
               </h2>
-              <Link href={comMes("/resumo")} className="text-texto-2 hover:text-texto -my-3 flex min-h-11 items-center px-1 text-[13px]">
+              <Link href={comMes("/resumo")} className="text-marca -my-3 flex min-h-11 items-center text-[14px] font-medium hover:underline">
                 Ver resumo
               </Link>
             </div>
-            <ul className="-mx-2">
-              {top.map((c) => {
-                const f = r.saidas > 0 ? c.total / r.saidas : 0;
-                const cor = cores.get(c.categoria) ?? "var(--texto-3)";
-                const comp = comparacoes.get(c.categoria);
-                const rotulo = comp ? rotuloComparacao(comp) : null;
+            <ul>
+              {d.top.map((c) => {
+                const rotulo = c.comparacao ? rotuloComparacao(c.comparacao) : null;
+                const parte = r.saidas > 0 ? c.total / r.saidas : 0;
                 return (
                   <li key={c.categoria}>
-                    <Link
-                      href={comMes("/transacoes", `categoria=${encodeURIComponent(c.categoria)}`)}
-                      className="group hover:bg-superficie-2 toque block rounded-lg px-2 py-2.5"
-                    >
-                      <div className="flex items-center gap-2 text-[14px]">
-                        <span className="size-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
+                    <Link href={comMes("/transacoes", `categoria=${encodeURIComponent(c.categoria)}`)} className="toque block py-2.5">
+                      <span className="flex items-baseline gap-3 text-[15px]">
                         <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
+                        {rotulo && <span className={`text-[13px] ${rotulo.tom === "acima" ? "text-alerta" : "text-texto-3"}`}>{rotulo.texto}</span>}
                         <span className="valor font-medium">{formatarBRL(c.total)}</span>
-                        <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(f)}</span>
-                        <ChevronRight className="text-texto-3 size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-                      </div>
-                      <div className="bg-superficie-2 relative mt-1.5 mr-14 ml-4 h-1.5 rounded-full">
-                        <div className="barra-cresce h-full rounded-full" style={{ width: `${Math.max(2, f * 100)}%`, background: cor }} />
-                        {/* Risquinho: onde ficaria a média dos meses anteriores */}
-                        {comp?.tipo === "media" && r.saidas > 0 && (
-                          <span
-                            className="bg-texto-2 absolute -top-1 h-3.5 w-0.5 rounded-full"
-                            style={{ left: `${Math.min(100, (comp.media / r.saidas) * 100)}%` }}
-                            aria-hidden
-                          />
-                        )}
-                      </div>
-                      {rotulo && (
-                        <p
-                          className={`mt-1 ml-4 flex items-center gap-1 text-[12px] ${rotulo.tom === "acima" ? "text-alerta" : rotulo.tom === "abaixo" ? "text-entrada" : "text-texto-3"}`}
-                        >
-                          {rotulo.tom === "acima" ? (
-                            <ArrowUp className="size-3" aria-hidden />
-                          ) : rotulo.tom === "abaixo" ? (
-                            <ArrowDown className="size-3" aria-hidden />
-                          ) : null}
-                          {rotulo.texto}
-                          {comp?.tipo === "media" && <span className="text-texto-3 valor">· média {formatarBRL(Math.round(comp.media))}</span>}
-                        </p>
-                      )}
+                      </span>
+                      <span className="bg-superficie-2 mt-2 block h-1.5 rounded-full" aria-hidden>
+                        <span className="block h-full rounded-full" style={{ width: `${Math.max(2, parte * 100)}%`, background: c.cor }} />
+                      </span>
                     </Link>
                   </li>
                 );
@@ -386,62 +174,34 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             </ul>
           </section>
         )}
-
-        {/* Pessoas */}
-        {pessoas.length > 0 && (
-          <section className="painel max-lg:order-6" aria-labelledby="titulo-pessoas">
-            <h2 id="titulo-pessoas" className="titulo-secao mb-3">
-              Fornecedores e clientes
-            </h2>
-            <ul className="-mx-2">
-              {pessoas.map((p) => (
-                <li key={p.pessoa}>
-                  <Link
-                    href={comMes("/transacoes", `pessoa=${encodeURIComponent(p.pessoa)}`)}
-                    className="hover:bg-superficie-2 toque flex min-h-11 items-center gap-3 rounded-lg px-2 py-2"
-                  >
-                    <span className="bg-superficie-3 grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold">{p.pessoa.charAt(0)}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium">{p.pessoa}</span>
-                      <span className="valor text-texto-3 block text-[12px]">
-                        {[p.enviado ? `enviou ${formatarBRL(p.enviado)}` : null, p.recebido ? `recebeu ${formatarBRL(p.recebido)}` : null]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </span>
-                    <span className={`valor text-[14px] font-medium ${p.saldo > 0 ? "text-entrada" : ""}`}>{formatarBRL(p.saldo, { sinal: true })}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <div className="empty:hidden max-lg:order-6">{(!filtrado || pagamentos.length > 0) && <ProximosPagamentos itens={pagamentos} />}</div>
       </div>
 
-      {/* Últimos lançamentos */}
-      <section className="min-w-0 max-lg:order-5 lg:col-span-7" aria-labelledby="titulo-ultimos">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id="titulo-ultimos" className="titulo-secao">
-            Últimos lançamentos
-          </h2>
-          <BotaoAdicionar className="btn btn-secundario btn-sm md:hidden" />
-        </div>
-        {doMes.length ? (
-          <ListaTransacoes transacoes={doMes.slice(0, 10)} hoje={hoje} modo={modo} />
-        ) : (
-          <p className="text-texto-2 text-[14px]">
-            Nenhum lançamento com data em {nomeMes(mes)}
-            {filtrado ? " com esse filtro" : ""}.
-          </p>
+      <div className="min-w-0 max-lg:contents lg:col-span-7 lg:space-y-10">
+        {d.horizonte && (
+          <div className="min-w-0 max-lg:order-5">
+            <Horizonte {...d.horizonte} />
+          </div>
         )}
-        {doMes.length > 0 && (
-          <Link href={comMes("/transacoes")} className="btn btn-fantasma mt-3 w-full">
-            Ver todas as transações ({doMes.length}) <ChevronRight className="size-4" aria-hidden />
-          </Link>
-        )}
-      </section>
+
+        <section className="min-w-0 max-lg:order-7" aria-labelledby="titulo-ultimos">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="titulo-ultimos" className="titulo-secao">
+              Últimos lançamentos
+            </h2>
+            <Link href={comMes("/transacoes")} className="text-marca -my-3 flex min-h-11 items-center text-[14px] font-medium hover:underline">
+              Ver todos ({d.doMes.length})
+            </Link>
+          </div>
+          {d.doMes.length ? (
+            <ListaTransacoes transacoes={d.doMes.slice(0, 5)} hoje={d.hoje} modo={d.modo} />
+          ) : (
+            <p className="text-texto-2 text-[14px]">
+              Nenhum lançamento com data em {mes}
+              {d.filtrado ? " com esse filtro" : ""}.
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

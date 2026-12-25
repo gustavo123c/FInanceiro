@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Ban, CalendarClock, Check, Download, Plus, RotateCcw } from "lucide-react";
-import { darBaixa, desfazerBaixa, reabrirLancamentos } from "@/app/acoes";
+import { darBaixa, desfazerBaixa } from "@/app/acoes-baixa";
+import { reabrirLancamentos } from "@/app/acoes-lancamentos";
 import { baixar } from "@/lib/exportar";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";

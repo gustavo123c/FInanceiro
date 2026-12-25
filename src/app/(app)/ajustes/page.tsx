@@ -5,6 +5,8 @@ import { calcularResumo, filtrarPeriodo } from "@/lib/financas/calculos";
 import { detectarRecorrencias } from "@/lib/financas/analise";
 import { hojeISO } from "@/lib/financas/datas";
 import { deslocarMes, limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo";
+import { comoTrocarSenha } from "@/lib/senha";
+import { AbasAjustes, type Aba } from "@/components/ajustes/Abas";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoAparencia, SecaoCartao, SecaoConta, SecaoDados, SecaoPerigo } from "@/components/ajustes/Gerais";
 import { SecaoCategorias, SecaoContas, SecaoPessoas } from "@/components/ajustes/Listas";
@@ -16,33 +18,14 @@ import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/aj
 
 export const metadata: Metadata = { title: "Ajustes" };
 
-const SECOES = [
-  ["empresa", "Empresa"],
-  ["equipe", "Equipe e permissões"],
-  ["empreendimentos", "Empreendimentos"],
-  ["centros", "Centros de custo"],
-  ["conta", "Minha conta"],
-  ["seguranca", "Segurança"],
-  ["pix", "Pix para cobrar"],
-  ["notificacoes", "Notificações"],
-  ["cartao", "Cartão de crédito"],
-  ["categorias", "Categorias"],
-  ["contas", "Contas e cartões"],
-  ["pessoas", "Pessoas"],
-  ["recorrencias", "Recorrências"],
-  ["metas", "Metas"],
-  ["aparencia", "Aparência"],
-  ["dados", "Seus dados"],
-  ["perigo", "Zona de perigo"],
-];
-
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">["searchParams"] }) {
   const { supabase, perfil } = await exigirUsuario();
   const hoje = hojeISO();
-  const mes = mesSelecionado((await searchParams).mes, hoje);
+  const sp = await searchParams;
+  const mes = mesSelecionado(sp.mes, hoje);
   const { inicio, fim } = limitesDoMes(mes);
 
-  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, fatores] = await Promise.all([
+  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, fatores, codigos, sessao] = await Promise.all([
     listarCategorias(supabase, true),
     supabase.from("contas").select("id, nome, tipo, dia_vencimento, titular_id, final_conta").eq("arquivada", false).order("criado_em"),
     supabase.from("pessoas").select("id, nome").order("nome"),
@@ -51,6 +34,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     transacoesDoPeriodo(supabase, `${deslocarMes(mes, -5)}-01`, fim),
     supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(1000),
     supabase.auth.mfa.listFactors(),
+    supabase.rpc("tem_codigos_recuperacao"),
+    supabase.auth.getClaims(),
   ]);
   for (const x of [contas, pessoas, metas, usos]) semErro(x, "ajustes");
   semErro(fatores, "duas etapas"); // dizer "Desligada" sem saber seria pior do que avisar
@@ -102,40 +87,84 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     recorrencias.map((x) => x.descricao),
   ).filter((d) => d.tipo !== "entrada" || d.valorCentavos > 0);
 
-  return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
-      <aside className="hidden lg:block">
-        <nav aria-label="Seções de ajustes" className="sticky top-24 space-y-0.5">
-          <h1 className="titulo-pagina mb-3 px-3">Ajustes</h1>
-          {SECOES.map(([id, rotulo]) => (
-            <a key={id} href={`#${id}`} className="text-texto-2 hover:bg-superficie-2 hover:text-texto block rounded-lg px-3 py-1.5 text-[14px]">
-              {rotulo}
-            </a>
-          ))}
-        </nav>
-      </aside>
-      <div className="min-w-0 space-y-4">
-        <h1 className="titulo-pagina lg:hidden">Ajustes</h1>
-        <SecaoEmpresa />
-        <SecaoEquipe />
-        <SecaoAgrupador tabela="empreendimentos" />
-        <SecaoAgrupador tabela="centros_custo" />
-        <SecaoConta />
-        <SecaoSeguranca duasEtapas={duasEtapas} />
-        <SecaoPix />
-        <SecaoNotificacoes />
-        <SecaoCartao />
-        <SecaoCategorias categorias={categorias.map((c) => ({ ...c, usos: nUsos.get(c.id) ?? 0 }))} />
-        <SecaoContas contas={contasC} />
-        <SecaoPessoas pessoas={pessoasC} />
-        <SecaoRecorrencias recorrencias={recorrencias} detectadas={detectadas} />
-        <SecaoMetas metas={metasV} rotuloMes={rotuloMes(mes)} />
-        <SecaoAparencia />
-        <SecaoDados />
-        <SecaoPerigo />
-      </div>
-    </div>
-  );
+  const pedirSenha = comoTrocarSenha(sessao.data?.claims?.amr) === "pedir-atual";
+  const abas: Aba[] = [
+    {
+      id: "aba-empresa",
+      rotulo: "Empresa",
+      secoes: [
+        ["empresa", "Dados da empresa"],
+        ["equipe", "Equipe e permissões"],
+        ["empreendimentos", "Empreendimentos"],
+        ["centros", "Centros de custo"],
+      ],
+      conteudo: (
+        <>
+          <SecaoEmpresa />
+          <SecaoEquipe />
+          <SecaoAgrupador tabela="empreendimentos" />
+          <SecaoAgrupador tabela="centros_custo" />
+        </>
+      ),
+    },
+    {
+      id: "aba-lancamentos",
+      rotulo: "Lançamentos",
+      secoes: [
+        ["categorias", "Categorias"],
+        ["contas", "Contas e cartões"],
+        ["recorrencias", "Contas fixas"],
+        ["metas", "Metas"],
+        ["pessoas", "Pessoas"],
+        ["cartao", "Cartão de crédito"],
+        ["pix", "Pix para cobrar"],
+      ],
+      conteudo: (
+        <>
+          <SecaoCategorias categorias={categorias.map((c) => ({ ...c, usos: nUsos.get(c.id) ?? 0 }))} />
+          <SecaoContas contas={contasC} />
+          <SecaoRecorrencias recorrencias={recorrencias} detectadas={detectadas} />
+          <SecaoMetas metas={metasV} rotuloMes={rotuloMes(mes)} />
+          <SecaoPessoas pessoas={pessoasC} />
+          <SecaoCartao />
+          <SecaoPix />
+        </>
+      ),
+    },
+    {
+      id: "aba-conta",
+      rotulo: "Conta e segurança",
+      secoes: [
+        ["conta", "Minha conta"],
+        ["seguranca", "Segurança"],
+        ["notificacoes", "Notificações"],
+      ],
+      conteudo: (
+        <>
+          <SecaoConta />
+          <SecaoSeguranca duasEtapas={duasEtapas} temCodigos={duasEtapas && codigos.data === true} recuperada={sp.recuperada === "1"} />
+          <SecaoNotificacoes />
+        </>
+      ),
+    },
+    {
+      id: "aba-dados",
+      rotulo: "Aparência e dados",
+      secoes: [
+        ["aparencia", "Aparência"],
+        ["dados", "Seus dados"],
+        ["perigo", "Excluir conta"],
+      ],
+      conteudo: (
+        <>
+          <SecaoAparencia />
+          <SecaoDados />
+          <SecaoPerigo pedirSenha={pedirSenha} />
+        </>
+      ),
+    },
+  ];
+  return <AbasAjustes abas={abas} />;
 }
 
 export default function Ajustes({ searchParams }: PageProps<"/ajustes">) {

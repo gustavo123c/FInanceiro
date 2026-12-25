@@ -4,7 +4,7 @@ import { movimentoReduzido } from "@/lib/preferencias";
 import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Marca } from "@/components/Marca";
-import { entrarComGoogle } from "../acoes";
+import { entrarComGoogle } from "@/app/acoes-sessao";
 import { FormCriar } from "./FormCriar";
 import { FormEntrar } from "./FormEntrar";
 import { useHash } from "./hash";

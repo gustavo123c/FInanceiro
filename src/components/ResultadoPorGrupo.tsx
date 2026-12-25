@@ -53,8 +53,8 @@ export function ResultadoPorGrupo({
                 <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
               </span>
               <span className="mt-1.5 mr-6 block space-y-0.5" aria-hidden>
-                <span className="barra-cresce block h-1.5 rounded-full" style={{ ...largura(g.entradas), background: "var(--entrada)" }} />
-                <span className="barra-cresce block h-1.5 rounded-full" style={{ ...largura(g.saidas + g.investido), background: "var(--serie-gasto)" }} />
+                <span className="block h-1.5 rounded-full" style={{ ...largura(g.entradas), background: "var(--entrada)" }} />
+                <span className="block h-1.5 rounded-full" style={{ ...largura(g.saidas + g.investido), background: "var(--serie-gasto)" }} />
               </span>
               <span className="valor text-texto-3 mt-1 block text-[12px]">
                 {[`entrou ${formatarBRL(g.entradas)}`, `gastou ${formatarBRL(g.saidas)}`, g.investido ? `investiu ${formatarBRL(g.investido)}` : null]

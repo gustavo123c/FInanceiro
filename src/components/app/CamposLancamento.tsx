@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { DadosApp, Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
 import type { TipoMovimento } from "@/lib/financas/tipos";
-import type { DadosLancamento } from "@/app/acoes";
+import type { DadosLancamento } from "@/lib/acoes-comum";
 import { somarDias } from "@/lib/financas/datas";
 import { CATEGORIA_CARTAO } from "@/lib/financas/categorias";
 import { IconeCategoria } from "@/components/Icone";

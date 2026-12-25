@@ -2,15 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
-import { excluirMinhaConta } from "@/app/acoes";
+import { excluirMinhaConta } from "@/app/acoes-sessao";
 import { useApp } from "@/components/app/contexto";
 import { Folha } from "@/components/ui/Folha";
 import { semQueda } from "@/lib/acao-cliente";
 
-export function ExcluirConta() {
+export function ExcluirConta({ pedirSenha }: { pedirSenha: boolean }) {
   const { toast } = useApp();
   const [aberto, setAberto] = useState(false);
   const [confirmacao, setConfirmacao] = useState("");
+  const [senha, setSenha] = useState("");
   const [excluindo, iniciar] = useTransition();
 
   return (
@@ -30,10 +31,10 @@ export function ExcluirConta() {
             <button
               type="button"
               className="btn bg-perigo text-white hover:opacity-90"
-              disabled={confirmacao.trim() !== "EXCLUIR" || excluindo}
+              disabled={confirmacao.trim() !== "EXCLUIR" || (pedirSenha && !senha) || excluindo}
               onClick={() =>
                 iniciar(async () => {
-                  const r = await semQueda(() => excluirMinhaConta());
+                  const r = await semQueda(() => excluirMinhaConta(senha));
                   if (r && !r.ok) toast({ mensagem: r.erro, tipo: "erro" });
                 })
               }
@@ -58,6 +59,19 @@ export function ExcluirConta() {
             </span>
             <input className="campo mt-1" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} autoComplete="off" />
           </label>
+          {pedirSenha && (
+            <label className="block">
+              <span className="rotulo">Sua senha</span>
+              <input
+                className="campo mt-1"
+                type="password"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                autoComplete="current-password"
+                maxLength={200}
+              />
+            </label>
+          )}
         </div>
       </Folha>
     </>

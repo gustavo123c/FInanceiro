@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { definirSenha } from "../acoes";
+import { definirSenha } from "@/app/acoes-sessao";
 
 export function FormNovaSenha({ pedirAtual }: { pedirAtual: boolean }) {
   const [estado, acao, salvando] = useActionState(definirSenha, null);

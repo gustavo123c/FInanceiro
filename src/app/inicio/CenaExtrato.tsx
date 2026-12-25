@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useInclinar } from "@/components/ui/inclinar";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { EXTRATO, GRUPOS, TOTAL_EXTRATO } from "./dados";
 
@@ -15,7 +14,6 @@ const PASSOS = [
 export function CenaExtrato() {
   const [passo, setPasso] = useState(0);
   const passos = useRef<HTMLDivElement>(null);
-  const { area, objeto } = useInclinar<HTMLDivElement>({ x: 4, y: 6 });
 
   useEffect(() => {
     const vigia = new IntersectionObserver((itens) => itens.forEach((i) => i.isIntersecting && setPasso(Number((i.target as HTMLElement).dataset.passo))), {
@@ -27,8 +25,8 @@ export function CenaExtrato() {
 
   return (
     <section className="cena-extrato ini-largura" aria-label="Do extrato do banco ao resumo do mês">
-      <div ref={area} className="extrato-folha" data-passo-atual={passo} aria-hidden>
-        <div ref={objeto} className="extrato-area">
+      <div className="extrato-folha" data-passo-atual={passo} aria-hidden>
+        <div className="extrato-area">
           <div className="extrato-giro">
             <i className="extrato-papel" />
             {EXTRATO.map((l, i) => {

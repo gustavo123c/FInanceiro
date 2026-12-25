@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Plus, X } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
-import { racharLancamento } from "@/app/acoes";
+import { racharLancamento } from "@/app/acoes-baixa";
 import { formatarBRL, parseValorBR } from "@/lib/financas/dinheiro";
 import { partesDoRacha } from "@/lib/financas/racha";
 import { capitalizar, normalizar } from "@/lib/financas/texto";

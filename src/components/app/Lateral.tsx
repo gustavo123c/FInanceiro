@@ -1,180 +1,22 @@
 "use client";
 
-import { limparPaginasOffline } from "@/lib/fila-offline";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  Activity,
-  BarChart3,
-  BookUser,
-  CalendarClock,
-  Check,
-  ChevronsUpDown,
-  CircleDashed,
-  Eye,
-  Hourglass,
-  EyeOff,
-  FileBarChart,
-  FileText,
-  Gauge,
-  Home,
-  Inbox,
-  Keyboard,
-  Landmark,
-  Link2,
-  List,
-  ListChecks,
-  LogOut,
-  Plus,
-  Search,
-  Settings,
-  Share2,
-  Sparkles,
-  UserRoundCheck,
-  Users,
-} from "lucide-react";
-import { sair } from "@/app/acoes";
-import { criarEmpresa, trocarEmpresa } from "@/app/acoes-equipe";
+import { usePathname } from "next/navigation";
+import { ChevronsUpDown, Eye, EyeOff, Keyboard, LogOut, Plus, Search, Settings, Share2, Sparkles, Users } from "lucide-react";
+import { sair } from "@/app/acoes-sessao";
+import { limparPaginasOffline } from "@/lib/fila-offline";
 import { alternarPrivado, assinarPreferencias, privadoAtivo } from "@/lib/preferencias";
 import { PAPEIS } from "@/lib/atividade";
 import { Avatar, PilhaAvatares } from "@/components/ui/Equipe";
-import { LogoEmpresa, SimboloSaldo } from "@/components/ui/Marca";
-import { useDestino } from "./NavegacaoFluida";
-import { ItemAnimacoes } from "./ItemAnimacoes";
+import { SimboloSaldo } from "@/components/ui/Marca";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
+import { ItemAnimacoes } from "./ItemAnimacoes";
 import { useApp } from "./contexto";
+import { SeletorEmpresa } from "./SeletorEmpresa";
 import { SeletorMes } from "./Header";
-import { useMes } from "./navegacao";
-import { semQueda } from "@/lib/acao-cliente";
-
-function useFora(ref: React.RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
-  useEffect(() => {
-    if (!aberto) return;
-    const f = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && fechar();
-    const k = (e: KeyboardEvent) => e.key === "Escape" && fechar();
-    document.addEventListener("mousedown", f);
-    document.addEventListener("keydown", k);
-    return () => {
-      document.removeEventListener("mousedown", f);
-      document.removeEventListener("keydown", k);
-    };
-  }, [aberto, fechar, ref]);
-}
-
-/** Troca de empresa (workspace), como no Linear/Vercel. */
-function SeletorEmpresa() {
-  const { dados, toast } = useApp();
-  const router = useRouter();
-  const [aberto, setAberto] = useState(false);
-  const [criando, setCriando] = useState(false);
-  const [nome, setNome] = useState("");
-  const [pendente, iniciar] = useTransition();
-  const ref = useRef<HTMLDivElement>(null);
-  useFora(ref, aberto, () => setAberto(false));
-
-  const trocar = (id: string) =>
-    iniciar(async () => {
-      const r = await semQueda(() => trocarEmpresa(id));
-      if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
-      setAberto(false);
-      router.push("/");
-      router.refresh();
-    });
-
-  const criar = () =>
-    iniciar(async () => {
-      const r = await semQueda(() => criarEmpresa(nome));
-      if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
-      toast({ mensagem: `Empresa “${nome.trim()}” criada` });
-      setAberto(false);
-      setCriando(false);
-      setNome("");
-      router.push("/");
-      router.refresh();
-    });
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setAberto(!aberto)}
-        aria-expanded={aberto}
-        aria-haspopup="menu"
-        className="hover:bg-superficie-2 flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors"
-      >
-        <LogoEmpresa nome={dados.empresa.nome} logoUrl={dados.empresa.logo_url} tamanho={28} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] leading-tight font-semibold">{dados.empresa.nome}</span>
-          <span className="text-texto-3 block text-[11.5px] leading-tight">
-            {PAPEIS[dados.papel].rotulo} · {dados.equipe.length} {dados.equipe.length === 1 ? "pessoa" : "pessoas"}
-          </span>
-        </span>
-        <ChevronsUpDown className="text-texto-3 size-4" aria-hidden />
-      </button>
-      {aberto && (
-        <div role="menu" className="menu top-12 left-0 w-[264px]">
-          <p className="sobrelinha px-2.5 pt-1.5 pb-1">Empresas</p>
-          {dados.empresas.map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              role="menuitem"
-              className="menu-item"
-              disabled={pendente}
-              onClick={() => e.id !== dados.empresa.id && trocar(e.id)}
-            >
-              <LogoEmpresa nome={e.nome} tamanho={20} />
-              <span className="flex-1 truncate">{e.nome}</span>
-              {e.id === dados.empresa.id ? (
-                <Check className="size-4" aria-label="atual" />
-              ) : (
-                <span className="text-texto-3 text-[11.5px]">{PAPEIS[e.papel].rotulo}</span>
-              )}
-            </button>
-          ))}
-          <div className="bg-borda my-1 h-px" />
-          {criando ? (
-            <form
-              className="flex gap-1.5 p-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                criar();
-              }}
-            >
-              <input
-                autoFocus
-                className="campo h-8 text-[13px]"
-                placeholder="Nome da empresa"
-                aria-label="Nome da empresa"
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                maxLength={80}
-              />
-              <button className="btn btn-primario btn-sm" disabled={pendente || !nome.trim()}>
-                Criar
-              </button>
-            </form>
-          ) : (
-            <button type="button" role="menuitem" className="menu-item text-texto-2" onClick={() => setCriando(true)}>
-              <Plus className="size-4" /> Nova empresa
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ItemNav({ href, rotulo, Icone, ativo, contagem }: { href: string; rotulo: string; Icone: typeof Home; ativo: boolean; contagem?: number }) {
-  return (
-    <Link href={href} aria-current={ativo ? "page" : undefined} data-alvo-ativo={ativo} className="nav-item">
-      <Icone className="size-4 shrink-0" aria-hidden strokeWidth={1.9} />
-      <span className="flex-1 truncate">{rotulo}</span>
-      {!!contagem && <span className="valor text-texto-3 text-[11.5px]">{contagem}</span>}
-    </Link>
-  );
-}
+import { tituloDaTela, useTelas } from "./telas";
+import { useFora } from "./useFora";
 
 function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
   const { dados, membro } = useApp();
@@ -241,23 +83,12 @@ function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
   );
 }
 
-/** Navegação lateral do computador (lg+). No celular/tablet ficam o Header e a BarraInferior. */
-export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; contagens: { revisao: number; meus: number; espera: number } }) {
-  // A marca corre para o item na hora do clique, antes de a tela chegar.
-  const destino = useDestino();
-  const caminhoAtual = usePathname();
-  const paramsAtuais = useSearchParams();
-  const caminho = destino ? destino.split("?")[0] : caminhoAtual;
-  const params = destino ? new URLSearchParams(destino.split("?")[1]) : paramsAtuais;
-  const { link } = useMes();
+/** Navegação lateral do computador (lg+). No celular/tablet ficam o Header, a BarraInferior e o "Mais". */
+export function Lateral({ onAtalhos }: { onAtalhos: () => void }) {
   const { dados, abrirCompartilhar } = useApp();
-  const fila = caminho.startsWith("/transacoes") ? params.get("fila") : null;
-  const comFila = (f: string) => {
-    const base = link("/transacoes");
-    return `${base}${base.includes("?") ? "&" : "?"}fila=${f}`;
-  };
-
-  const { caixa, indicador } = useIndicadorDeslizante<HTMLElement>(`${caminho}?${fila ?? ""}`, true);
+  const grupos = useTelas();
+  const ativa = grupos.flatMap((g) => g.telas).find((t) => t.ativa)?.chave ?? "";
+  const { caixa, indicador } = useIndicadorDeslizante<HTMLElement>(ativa, true);
 
   return (
     <aside className="border-borda fundo-lateral fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r lg:flex">
@@ -273,48 +104,25 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
 
       <nav ref={caixa} aria-label="Principal" className="relative flex-1 space-y-5 overflow-y-auto px-2.5 py-2">
         <span ref={indicador} className="nav-marca indicador-deslizante pointer-events-none absolute top-0 left-0 opacity-0" aria-hidden />
-        <div className="space-y-0.5">
-          <ItemNav href={link("/")} rotulo="Visão geral" Icone={Home} ativo={caminho === "/"} />
-          <ItemNav href={link("/transacoes")} rotulo="Lançamentos" Icone={List} ativo={caminho.startsWith("/transacoes") && !fila} />
-          <ItemNav href={link("/resumo")} rotulo="Resumo do mês" Icone={BarChart3} ativo={caminho.startsWith("/resumo")} />
-        </div>
-
-        <div className="space-y-0.5">
-          <p className="sobrelinha px-2.5 pb-1">Financeiro</p>
-          <ItemNav href={link("/painel")} rotulo="Painel executivo" Icone={Gauge} ativo={caminho.startsWith("/painel")} />
-          <ItemNav href={link("/relatorios")} rotulo="Relatórios" Icone={FileBarChart} ativo={caminho.startsWith("/relatorios")} />
-          <ItemNav
-            href={link("/vencimentos")}
-            rotulo="A pagar e a receber"
-            Icone={CalendarClock}
-            ativo={caminho.startsWith("/vencimentos")}
-            contagem={dados.contagens.vencidos}
-          />
-          <ItemNav href="/conciliacao" rotulo="Conciliação" Icone={ListChecks} ativo={caminho.startsWith("/conciliacao")} />
-          {dados.bancos && <ItemNav href="/bancos" rotulo="Bancos" Icone={Link2} ativo={caminho.startsWith("/bancos")} />}
-          <ItemNav href={link("/contas")} rotulo="Contas" Icone={Landmark} ativo={caminho.startsWith("/contas")} />
-          <ItemNav href={link("/documentos")} rotulo="Documentos" Icone={FileText} ativo={caminho.startsWith("/documentos")} />
-          <ItemNav href="/cadastros" rotulo="Cadastros" Icone={BookUser} ativo={caminho.startsWith("/cadastros")} />
-        </div>
-
-        <div className="space-y-0.5">
-          <p className="sobrelinha px-2.5 pb-1">Fluxo de trabalho</p>
-          <ItemNav href={comFila("espera")} rotulo="Na espera" Icone={Hourglass} ativo={fila === "espera"} contagem={contagens.espera} />
-          <ItemNav href={comFila("revisao")} rotulo="Aguardando aprovação" Icone={Inbox} ativo={fila === "revisao"} contagem={contagens.revisao} />
-          <ItemNav href={comFila("meus")} rotulo="Atribuídos a mim" Icone={UserRoundCheck} ativo={fila === "meus"} contagem={contagens.meus} />
-          <ItemNav href={comFila("abertos")} rotulo="Todos em aberto" Icone={CircleDashed} ativo={fila === "abertos"} />
-        </div>
-
-        <div className="space-y-0.5">
-          <p className="sobrelinha px-2.5 pb-1">Empresa</p>
-          <button type="button" onClick={abrirCompartilhar} className="nav-item w-full">
-            <Users className="size-4 shrink-0" aria-hidden strokeWidth={1.9} />
-            <span className="flex-1 text-left">Equipe e acesso</span>
-            <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />
-          </button>
-          {dados.papel === "admin" && <ItemNav href="/atividade" rotulo="Auditoria" Icone={Activity} ativo={caminho.startsWith("/atividade")} />}
-          <ItemNav href={link("/ajustes")} rotulo="Ajustes" Icone={Settings} ativo={caminho.startsWith("/ajustes")} />
-        </div>
+        {grupos.map((g) => (
+          <div key={g.titulo} className="space-y-0.5">
+            {g.titulo && <p className="sobrelinha px-2.5 pb-1">{g.titulo}</p>}
+            {g.telas.map((t) => (
+              <Link key={t.chave} href={t.href} aria-current={t.ativa ? "page" : undefined} data-alvo-ativo={t.ativa} className="nav-item">
+                <t.Icone className="size-4 shrink-0" aria-hidden strokeWidth={1.9} />
+                <span className="flex-1 truncate">{t.rotulo}</span>
+                {t.contagem > 0 && <span className="valor text-texto-3 text-[12px]">{t.contagem}</span>}
+              </Link>
+            ))}
+            {g.titulo === "Empresa" && (
+              <button type="button" onClick={abrirCompartilhar} className="nav-item w-full">
+                <Users className="size-4 shrink-0" aria-hidden strokeWidth={1.9} />
+                <span className="flex-1 text-left">Equipe e acesso</span>
+                <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />
+              </button>
+            )}
+          </div>
+        ))}
       </nav>
 
       <div className="border-borda border-t p-2.5">
@@ -324,27 +132,11 @@ export function Lateral({ onAtalhos, contagens }: { onAtalhos: () => void; conta
   );
 }
 
-const TITULOS: [string, string][] = [
-  ["/transacoes", "Lançamentos"],
-  ["/resumo", "Resumo do mês"],
-  ["/vencimentos", "A pagar e a receber"],
-  ["/painel", "Painel executivo"],
-  ["/relatorios", "Relatórios"],
-  ["/cadastros", "Cadastros"],
-  ["/conciliacao", "Conciliação"],
-  ["/bancos", "Bancos"],
-  ["/contas", "Contas"],
-  ["/documentos", "Documentos"],
-  ["/ajustes", "Ajustes"],
-  ["/atividade", "Auditoria"],
-  ["/adicionar", "Importar planilha"],
-];
-
 /** Barra superior do computador: contexto da página, período, busca, equipe e ação principal. */
 export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
   const caminho = usePathname();
   const { dados, abrirAdicionar, abrirCompartilhar, abrirAssistente, podeEditar } = useApp();
-  const titulo = TITULOS.find(([p]) => caminho.startsWith(p))?.[1] ?? "Visão geral";
+  const titulo = tituloDaTela(caminho);
   const mac = useSyncExternalStore(
     () => () => {},
     () => /Mac|iPhone|iPad/.test(navigator.platform),

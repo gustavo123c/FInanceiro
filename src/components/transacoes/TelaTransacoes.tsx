@@ -14,7 +14,7 @@ import type { ModoCartao, TipoMovimento } from "@/lib/financas/tipos";
 import { contaComoSaida } from "@/lib/financas/calculos";
 import { normalizar } from "@/lib/financas/texto";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { alterarCategoriaEmMassa } from "@/app/acoes";
+import { alterarCategoriaEmMassa } from "@/app/acoes-lancamentos";
 import { baixar, paraXLSX } from "@/lib/exportar";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { useApp } from "@/components/app/contexto";

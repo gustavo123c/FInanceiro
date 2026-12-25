@@ -28,9 +28,9 @@
 .anel-parte {
   stroke-linecap: round;
   transition:
-    stroke-dasharray 620ms var(--move),
-    stroke-dashoffset 620ms var(--move),
-    stroke-width 320ms var(--sai),
+    stroke-dasharray 300ms var(--sai),
+    stroke-dashoffset 300ms var(--sai),
+    stroke-width 200ms var(--sai),
     opacity 240ms ease;
 }
 .anel-meio {
@@ -88,7 +88,7 @@
 }
 .anel-legenda .valor {
   font-weight: 500;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   color: var(--texto);
 }
 .anel-legenda [aria-pressed="true"] {

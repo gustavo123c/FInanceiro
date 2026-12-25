@@ -58,11 +58,11 @@ function Folegos({ cenarios }: { cenarios: Folego[] }) {
             ? `O caixa aguenta os próximos ${DIAS_FOLEGO} dias, mas não se os clientes atrasarem ${falta.atraso} dias.`
             : `O caixa aguenta os próximos ${DIAS_FOLEGO} dias, mesmo se os clientes atrasarem 30 dias.`}
       </p>
-      <dl className="mt-3 grid gap-2.5 sm:grid-cols-3">
+      <dl className="divide-borda mt-2 divide-y">
         {cenarios.map((c) => (
-          <div key={c.atraso} className="bg-superficie-2 rounded-lg p-3">
-            <dt className="text-texto-2 text-[12.5px]">{c.atraso ? `Se atrasarem ${c.atraso} dias` : "Se todos pagarem em dia"}</dt>
-            <dd>
+          <div key={c.atraso} className="flex min-h-14 items-center justify-between gap-3 py-2">
+            <dt className="text-[14px] font-medium">{c.atraso ? `Se atrasarem ${c.atraso} dias` : "Se todos pagarem em dia"}</dt>
+            <dd className="text-right">
               <span className={`valor block text-[16px] font-semibold ${c.menor < 0 ? "text-perigo" : ""}`}>{formatarBRL(c.menor)}</span>
               <span className="text-texto-3 text-[12px]">Menor saldo, em {formatarData(c.menorEm)}</span>
             </dd>

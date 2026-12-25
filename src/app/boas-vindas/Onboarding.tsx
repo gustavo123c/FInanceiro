@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import { concluirOnboarding } from "@/app/acoes";
+import { concluirOnboarding } from "@/app/acoes-sessao";
 import { IconeCategoria } from "@/components/Icone";
 import { SeletorModoCartao } from "@/app/(app)/ajustes/ModoCartao";
 import type { Categoria } from "@/lib/dados";

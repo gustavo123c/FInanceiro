@@ -3,7 +3,7 @@
 import { useCallback, useState, useTransition } from "react";
 import { Ban, Copy, Split } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
-import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes";
+import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes-lancamentos";
 import { hojeISO } from "@/lib/financas/datas";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { AbasTipo, aoTrocarTipo, CampoValor, CamposLancamento, estadoDe, paraEnvio, type EstadoLancamento } from "./CamposLancamento";

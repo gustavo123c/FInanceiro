@@ -18,7 +18,7 @@ export function Secao({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`t-${id}`} className="card scroll-mt-24 p-5 md:p-6">
+    <section id={id} aria-labelledby={`t-${id}`} className="painel scroll-mt-36">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id={`t-${id}`} className="text-[20px] font-semibold tracking-tight">

@@ -1065,3 +1065,83 @@ describe("operações de dinheiro: inteiras ou nada", () => {
     await expect(comoAnon(() => db.query(`select public.desfazer_recebimento(gen_random_uuid(), null, 1)`))).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("base rápida e conta recuperável", () => {
+  const E = "00000000-0000-0000-0000-00000000005e";
+  const comNivel = async <T>(nivel: "aal1" | "aal2", fn: () => Promise<T>) => {
+    await db.exec(`select set_config('request.jwt.claims', '{"aal":"${nivel}"}', false);`);
+    try {
+      return await como(E, fn);
+    } finally {
+      await db.exec(`select set_config('request.jwt.claims', '', false);`);
+    }
+  };
+  const usar = async (codigo: string) =>
+    (await comNivel("aal1", () => db.query<{ r: string }>(`select public.usar_codigo_recuperacao($1) r`, [codigo]))).rows[0].r;
+  const gerar = async () => (await comNivel("aal2", () => db.query<{ c: string[] }>(`select public.gerar_codigos_recuperacao() c`))).rows[0].c;
+
+  beforeAll(async () => {
+    await db.exec(`insert into privado.config values ('cadastro_aberto', 'sim');
+      insert into auth.users (id, email) values ('${E}', 'e@teste.test');
+      delete from privado.config where chave = 'cadastro_aberto';`);
+  });
+
+  it("toda chave estrangeira tem índice", async () => {
+    const r = await db.query(`select k.conrelid::regclass::text, k.conname from pg_constraint k join pg_namespace n on n.oid = k.connamespace
+      where k.contype = 'f' and n.nspname in ('public', 'privado') and not exists (
+        select 1 from pg_index i where i.indrelid = k.conrelid and (i.indkey::int2[])[0:cardinality(k.conkey) - 1] @> k.conkey)`);
+    expect(r.rows).toEqual([]);
+  });
+
+  it("uma regra permissiva por tabela e operação", async () => {
+    const r = await db.query(`select tablename, cmd from pg_policies where schemaname = 'public' and permissive = 'PERMISSIVE' and cmd <> 'ALL'
+      group by 1, 2 having count(*) > 1`);
+    expect(r.rows).toEqual([]);
+    const misturadas = await db.query(`select tablename from pg_policies where schemaname = 'public' and permissive = 'PERMISSIVE'
+      group by 1 having bool_or(cmd = 'ALL') and count(*) > 1`);
+    expect(misturadas.rows).toEqual([]);
+  });
+
+  it("dados do site: só os da empresa de quem pede, iguais aos das tabelas", async () => {
+    type Site = { categorias: { id: string }[]; equipe: { id: string }[]; empresas: { papel: string }[]; contagens: Record<string, number>; pix: unknown };
+    const ler = async (u: string) => (await como(u, () => db.query<{ d: Site }>(`select public.dados_do_site('2026-12-25') d`))).rows[0].d;
+    const [e, a] = [await ler(E), await ler(A)];
+    expect(e.categorias).toHaveLength(12);
+    expect(e.equipe.map((m) => m.id)).toEqual([E]);
+    expect(e.empresas).toHaveLength(1);
+    expect(e.contagens).toEqual({ revisao: 0, meus: 0, espera: 0, vencidos: 0 });
+    expect(e.pix).toBeNull();
+    const deE = new Set(e.categorias.map((c) => c.id));
+    expect(a.categorias.some((c) => deE.has(c.id))).toBe(false);
+    const espera = await como(A, () => db.query<{ n: number }>(`select count(*)::int n from public.transacoes where data is null and status <> 'cancelado'`));
+    expect(a.contagens.espera).toBe(espera.rows[0].n);
+    await expect(comoAnon(() => db.query(`select public.dados_do_site('2026-12-25')`))).rejects.toThrow(/permission denied/);
+  });
+
+  it("código de recuperação: só sai com as duas etapas confirmadas, vale uma vez e desliga as duas etapas", async () => {
+    await db.query(`insert into auth.mfa_factors values ($1, 'verified')`, [E]);
+    await expect(comNivel("aal1", () => db.query(`select public.gerar_codigos_recuperacao()`))).rejects.toThrow(/código de verificação/);
+    const velhos = await gerar();
+    const codigos = await gerar();
+    expect(codigos).toHaveLength(8);
+    expect(codigos[0]).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/);
+    const lerDados = () => comNivel("aal1", () => db.query(`select id from public.categorias`));
+    expect((await lerDados()).rows).toHaveLength(0);
+    expect(await usar(velhos[0])).toBe("errado"); // gerar de novo troca os anteriores
+    expect(await usar(codigos[3].toUpperCase().replaceAll("-", " "))).toBe("ok");
+    expect((await lerDados()).rows).toHaveLength(12);
+    expect(await usar(codigos[4])).toBe("errado");
+  });
+
+  it("código de recuperação: 8 erros travam por uma hora, até com o código certo; ninguém lê os resumos", async () => {
+    await db.query(`insert into auth.mfa_factors values ($1, 'verified')`, [E]);
+    const [certo] = await gerar();
+    for (let i = 0; i < 8; i++) expect(await usar("0000-0000-0000")).toBe("errado");
+    expect(await usar(certo)).toBe("espere");
+    await db.query(`update privado.codigos_recuperacao set ultimo_erro = now() - interval '61 minutes' where usuario_id = $1`, [E]);
+    expect(await usar(certo)).toBe("ok");
+    await expect(como(E, () => db.query(`select * from privado.codigos_recuperacao`))).rejects.toThrow(/permission denied/);
+    await expect(comoAnon(() => db.query(`select public.usar_codigo_recuperacao('x')`))).rejects.toThrow(/permission denied/);
+    expect((await comoAnon(() => db.query(`select public.no_ar() r`))).rows).toEqual([{ r: true }]);
+  });
+});

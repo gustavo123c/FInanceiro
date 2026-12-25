@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { io } from "next/cache";
 import { ShieldCheck } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import { sair } from "@/app/acoes";
+import { sair } from "@/app/acoes-sessao";
 import { FormCodigo } from "./FormCodigo";
 
 export const metadata: Metadata = { title: "Código de verificação" };

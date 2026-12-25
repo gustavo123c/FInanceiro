@@ -107,7 +107,7 @@
 .livro {
   transform-origin: top;
   /* O papel desdobra na chegada, preso pela borda de cima. */
-  animation: ini-desdobra 1100ms var(--sai) 120ms backwards;
+  animation: ini-chega 420ms var(--sai) 120ms backwards;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   margin-top: clamp(28px, 3.4vw, 56px);
@@ -284,57 +284,22 @@
   font-family: var(--font-mono);
   font-size: 15px;
   letter-spacing: -0.03em;
-  perspective: 1500px;
 }
-/* A folha é um objeto: de frente para ler, deitada enquanto as linhas se soltam, de lado para ver os totais em volume. */
+/* A folha fica de frente do começo ao fim: quem anda são as linhas, do extrato para os totais. */
 .extrato-area {
-  --rx: 7deg;
-  --ry: -15deg;
-  --rz: 0deg;
-  --longe: 0px;
   position: relative;
   height: var(--alto);
-  transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transform-style: preserve-3d;
 }
 .extrato-giro {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
-  transition: transform 900ms var(--move);
-}
-.extrato-folha[data-passo-atual="1"] .extrato-giro {
-  transform: translate3d(-46px, -34px, -330px) rotateX(34deg) rotateZ(-18deg);
 }
 .extrato-papel {
   position: absolute;
   inset: 0 -22px;
   background: var(--superficie);
   box-shadow: 0 0 0 1px var(--borda-forte);
-  transform: translateZ(-1px);
-  transform-style: preserve-3d;
   transition: opacity 400ms ease;
-}
-.extrato-papel::before,
-.extrato-papel::after,
-.extrato-grupo b::before,
-.extrato-grupo b::after {
-  content: "";
-  position: absolute;
-}
-.extrato-papel::before {
-  inset: 0 auto 0 100%;
-  width: 14px;
-  background: var(--superficie-3);
-  transform: rotateY(90deg);
-  transform-origin: left;
-}
-.extrato-papel::after {
-  inset: 100% 0 auto;
-  height: 14px;
-  background: var(--borda-forte);
-  transform: rotateX(-90deg);
-  transform-origin: top;
 }
 .extrato-folha[data-passo-atual="2"] .extrato-papel {
   opacity: 0;
@@ -386,19 +351,6 @@
     transform 300ms var(--sai),
     opacity 200ms ease;
 }
-/* Soltas do papel: cada linha flutua um pouco mais alto que a de baixo. */
-.extrato-folha[data-passo-atual="1"] .extrato-linha {
-  background: var(--superficie);
-  box-shadow: 0 0 0 1px var(--borda-forte);
-  transform: translate3d(0, calc(var(--i) * var(--l)), calc(30px + (9 - var(--i)) * 11px));
-  transition-delay: calc(var(--i) * 34ms);
-}
-.extrato-folha[data-passo-atual="1"] .extrato-texto {
-  padding-left: 14px;
-}
-.extrato-folha[data-passo-atual="1"] .extrato-valor {
-  padding-right: 14px;
-}
 .extrato-folha:not([data-passo-atual="0"]) .extrato-cat {
   opacity: 1;
   transform: none;
@@ -415,29 +367,13 @@
   font-size: 19px;
   opacity: 0;
   transform: translateY(calc(var(--g) * var(--passo)));
-  transform-style: preserve-3d;
   transition: opacity 160ms ease;
-}
-/* O total de cada grupo é uma barra maciça: tem topo e ponta. */
-.extrato-grupo b::before {
-  inset: auto 0 100%;
-  height: 24px;
-  background: color-mix(in srgb, #fff 32%, var(--c));
-  transform: rotateX(90deg);
-  transform-origin: bottom;
-}
-.extrato-grupo b::after {
-  inset: 0 auto 0 100%;
-  width: 24px;
-  background: color-mix(in srgb, #000 34%, var(--c));
-  transform: rotateY(90deg);
-  transform-origin: left;
 }
 .extrato-grupo b {
   grid-column: 1 / -1;
-  height: 13px;
+  height: 8px;
+  border-radius: 4px;
   background: var(--c);
-  transform-style: preserve-3d;
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 300ms var(--sai);
@@ -810,16 +746,8 @@
     --l: clamp(27px, 4.6svh, 40px);
     display: block;
   }
-  /* Na tela estreita o objeto vira menos: o texto precisa caber. */
-  .extrato-area {
-    --rx: 5deg;
-    --ry: -8deg;
-  }
   .extrato-papel {
     inset-inline: -6px;
-  }
-  .extrato-folha[data-passo-atual="1"] .extrato-giro {
-    transform: translate3d(-12px, 0, -260px) rotateX(28deg) rotateZ(-9deg);
   }
   .extrato-folha {
     top: 0;
@@ -890,7 +818,6 @@
   .livro-campo::before {
     animation: none;
   }
-  .extrato-giro,
   .extrato-papel,
   .livro-campo::after,
   .extrato-grupo b,
@@ -913,11 +840,6 @@
   }
 }
 
-@keyframes ini-desdobra {
-  from {
-    transform: perspective(1600px) rotateX(-42deg);
-  }
-}
 @keyframes ini-desliza {
   from {
     transform: translateY(22px);

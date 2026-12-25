@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { DadosApp, TransacaoVista } from "@/lib/tipos-app";
 import type { TipoMovimento } from "@/lib/financas/tipos";
-import { cancelarLancamentos, duplicarLancamento, reabrirLancamentos } from "@/app/acoes";
+import { cancelarLancamentos, duplicarLancamento, reabrirLancamentos } from "@/app/acoes-lancamentos";
 import { alternarPrivado } from "@/lib/preferencias";
 import { Contexto, type AvisoToast, type ContextoApp } from "./contexto";
 import { Toasts, type ToastAtivo } from "./Toasts";
@@ -180,7 +180,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         >
           Pular para o conteúdo
         </a>
-        <Lateral onAtalhos={() => setAjuda(true)} contagens={dados.contagens} />
+        <Lateral onAtalhos={() => setAjuda(true)} />
         <div className="area-principal lg:pl-[248px]">
           <Header onBuscar={() => setPaleta(true)} onAtalhos={() => setAjuda(true)} />
           <BarraTopo onBuscar={() => setPaleta(true)} />

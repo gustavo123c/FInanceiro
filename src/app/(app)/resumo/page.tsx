@@ -9,14 +9,26 @@ import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
 import { BotaoPerguntar } from "@/components/app/Assistente";
 import { CartaoAssinaturas } from "@/components/inicio/Detetive";
 import { calcularResumo, filtrarPeriodo, totaisPorPessoa } from "@/lib/financas/calculos";
-import { compararCategorias, gastoPorDia, gerarInsights, resumoPorMes, taxaDeEconomia } from "@/lib/financas/analise";
+import { compararCategorias, fraseRitmo, gastoPorDia, gerarInsights, resumoPorMes, ritmoDoMes, taxaDeEconomia } from "@/lib/financas/analise";
 import { hojeISO } from "@/lib/financas/datas";
 import { formatarBRL, variacaoPercentual } from "@/lib/financas/dinheiro";
-import { PERIODOS, deslocarMes, intervaloAnterior, intervaloDoPeriodo, mesSelecionado, nomeMes, rotuloMes, type Periodo } from "@/lib/financas/periodo";
+import {
+  PERIODOS,
+  deslocarMes,
+  diasNoMes,
+  intervaloAnterior,
+  intervaloDoPeriodo,
+  limitesDoMes,
+  mesSelecionado,
+  nomeMes,
+  rotuloMes,
+  type Periodo,
+} from "@/lib/financas/periodo";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
 import { GraficoMensal } from "@/components/graficos/GraficoMensal";
+import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { Calendario } from "@/components/graficos/Calendario";
 import { RoscaCategorias } from "@/components/graficos/RoscaCategorias";
 
@@ -77,6 +89,20 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const pessoas = totaisPorPessoa(doAtual).slice(0, 6);
   const insights = gerarInsights(doAtual, doAnterior, modo, rotuloAnt);
   const mensal = resumoPorMes(todas, mesesBarras, modo);
+  const ritmo =
+    periodo === "mes"
+      ? ritmoDoMes(
+          doAtual,
+          mes,
+          [1, 2, 3].map((n) => {
+            const m = deslocarMes(mes, -n);
+            const l = limitesDoMes(m);
+            return { mes: m, movs: filtrarPeriodo(todas, l.inicio, l.fim) };
+          }),
+          hoje,
+          modo,
+        )
+      : null;
   const maxCat = Math.max(1, ...categorias.map((c) => c.total));
 
   const dias = atual.meses
@@ -199,6 +225,19 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         </section>
       )}
 
+      {ritmo && ritmo.diaReferencia > 0 && (
+        <section className="painel">
+          <GraficoRitmo
+            atual={ritmo.atual}
+            media={ritmo.media}
+            dias={diasNoMes(mes)}
+            frase={fraseRitmo(ritmo)}
+            rotuloMes={rotuloMes(mes)}
+            mesesComparados={ritmo.mesesComparados}
+          />
+        </section>
+      )}
+
       <section className="painel">
         <GraficoMensal meses={mensal} />
       </section>
@@ -250,7 +289,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
                           </span>
                         </div>
                         <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
-                          <div className="barra-cresce h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
+                          <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
                         </div>
                       </Link>
                     </li>

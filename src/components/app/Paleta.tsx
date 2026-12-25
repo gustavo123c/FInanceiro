@@ -2,38 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  BarChart3,
-  BookUser,
-  CalendarClock,
-  EyeOff,
-  FileSpreadsheet,
-  Home,
-  Landmark,
-  Link2,
-  ListChecks,
-  Mic,
-  Sparkles,
-  List,
-  PiggyBank,
-  Search,
-  Settings,
-  type LucideIcon,
-  FileBarChart,
-  FileText,
-  Gauge,
-} from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, EyeOff, FileSpreadsheet, Mic, PiggyBank, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
-import { buscarLancamentos, type ResultadoBusca } from "@/app/acoes";
+import { buscarLancamentos, type ResultadoBusca } from "@/app/acoes-lancamentos";
 import { normalizar } from "@/lib/financas/texto";
 import { formatarData } from "@/lib/financas/datas";
 import { alternarPrivado } from "@/lib/preferencias";
 import { ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "./contexto";
-import { useMes } from "./navegacao";
+import { useTelas } from "./telas";
 
 interface Comando {
   id: string;
@@ -46,8 +23,8 @@ interface Comando {
 
 export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
   const router = useRouter();
-  const { dados, abrirAdicionar, abrirAssistente } = useApp();
-  const { link } = useMes();
+  const { abrirAdicionar, abrirAssistente } = useApp();
+  const telas = useTelas();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const [achados, setResultados] = useState<ResultadoBusca[]>([]);
@@ -79,7 +56,6 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
   }, [q]);
 
   const comandos: Comando[] = useMemo(() => {
-    const ir = (href: string) => () => router.push(link(href));
     return [
       { id: "gasto", rotulo: "Adicionar gasto", grupo: "Ações", Icone: ArrowUpRight, tecla: "N", executar: () => abrirAdicionar({ tipo: "saida" }) },
       { id: "entrada", rotulo: "Adicionar entrada", grupo: "Ações", Icone: ArrowDownLeft, executar: () => abrirAdicionar({ tipo: "entrada" }) },
@@ -95,20 +71,11 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
       { id: "perguntar", rotulo: "Perguntar sobre meus gastos", grupo: "Ações", Icone: Sparkles, executar: () => abrirAssistente() },
       { id: "importar", rotulo: "Importar planilha ou extrato", grupo: "Ações", Icone: FileSpreadsheet, executar: () => router.push("/adicionar/planilha") },
       { id: "privado", rotulo: "Esconder ou mostrar valores", grupo: "Ações", Icone: EyeOff, tecla: "⇧H", executar: () => alternarPrivado() },
-      { id: "inicio", rotulo: "Ir para Início", grupo: "Páginas", Icone: Home, executar: ir("/") },
-      { id: "transacoes", rotulo: "Ir para Transações", grupo: "Páginas", Icone: List, executar: ir("/transacoes") },
-      { id: "resumo", rotulo: "Ir para Resumo do mês", grupo: "Páginas", Icone: BarChart3, executar: ir("/resumo") },
-      { id: "painel", rotulo: "Ir para Painel executivo", grupo: "Páginas", Icone: Gauge, executar: ir("/painel") },
-      { id: "relatorios", rotulo: "Ir para Relatórios", grupo: "Páginas", Icone: FileBarChart, executar: ir("/relatorios") },
-      { id: "vencimentos", rotulo: "Ir para A pagar e a receber", grupo: "Páginas", Icone: CalendarClock, executar: ir("/vencimentos") },
-      { id: "cadastros", rotulo: "Ir para Cadastros (clientes, fornecedores e titulares)", grupo: "Páginas", Icone: BookUser, executar: ir("/cadastros") },
-      { id: "conciliacao", rotulo: "Ir para Conciliação", grupo: "Páginas", Icone: ListChecks, executar: ir("/conciliacao") },
-      ...(dados.bancos ? [{ id: "bancos", rotulo: "Ir para Bancos", grupo: "Páginas", Icone: Link2, executar: ir("/bancos") }] : []),
-      { id: "contas", rotulo: "Ir para Contas", grupo: "Páginas", Icone: Landmark, executar: ir("/contas") },
-      { id: "documentos", rotulo: "Ir para Documentos", grupo: "Páginas", Icone: FileText, executar: ir("/documentos") },
-      { id: "ajustes", rotulo: "Ir para Ajustes", grupo: "Páginas", Icone: Settings, executar: () => router.push("/ajustes") },
+      ...telas
+        .flatMap((g) => g.telas)
+        .map((t) => ({ id: `tela-${t.chave}`, rotulo: `Ir para ${t.rotulo}`, grupo: "Páginas", Icone: t.Icone, executar: () => router.push(t.href) })),
     ];
-  }, [router, link, abrirAdicionar, abrirAssistente, dados.bancos]);
+  }, [router, telas, abrirAdicionar, abrirAssistente]);
 
   const termo = normalizar(q);
   const filtrados = termo ? comandos.filter((c) => normalizar(c.rotulo).includes(termo)) : comandos;

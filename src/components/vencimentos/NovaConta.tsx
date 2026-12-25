@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
-import { criarLancamento } from "@/app/acoes";
+import { criarLancamento } from "@/app/acoes-lancamentos";
 import { somarDias } from "@/lib/financas/datas";
 import { MAX_PARCELAS } from "@/lib/financas/parcelas";
 import { Folha } from "@/components/ui/Folha";

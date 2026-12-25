@@ -1,0 +1,17 @@
+# De 3 em 3 horas, pergunta ao site se ele e o banco respondem. Se falhar 4 vezes seguidas, o GitHub avisa o dono por e-mail.
+name: Vigia
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  site-no-ar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Site e banco respondem
+        run: curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 30 --retry-all-errors https://meus-gastos-jade-three.vercel.app/api/saude

@@ -15,7 +15,7 @@ export interface Preenchido {
   aviso: string | null;
 }
 import { Folha } from "@/components/ui/Folha";
-import { cancelarLancamentos, criarLancamento } from "@/app/acoes";
+import { cancelarLancamentos, criarLancamento } from "@/app/acoes-lancamentos";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { parcelar } from "@/lib/financas/parcelas";
 import { sugerirCategoria } from "@/lib/financas/categorias";

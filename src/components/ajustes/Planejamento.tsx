@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { alternarRecorrencia, excluirMeta, excluirRecorrencia, salvarMeta, salvarRecorrencia } from "@/app/acoes-ajustes";
-import { lancarRecorrencia } from "@/app/acoes";
+import { lancarRecorrencia } from "@/app/acoes-baixa";
 import type { RecorrenciaDetectada } from "@/lib/financas/analise";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { hojeISO } from "@/lib/financas/datas";

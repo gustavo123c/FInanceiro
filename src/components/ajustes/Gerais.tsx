@@ -4,7 +4,7 @@ import { limparPaginasOffline } from "@/lib/fila-offline";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Download, FileSpreadsheet, KeyRound, LogOut, Monitor, Moon, Sun } from "lucide-react";
-import { sair } from "@/app/acoes";
+import { sair } from "@/app/acoes-sessao";
 import { exportarTudo, salvarCartao, salvarNome } from "@/app/acoes-ajustes";
 import { copiaCompleta } from "@/app/acoes-seguranca";
 import type { ModoCartao } from "@/lib/financas/tipos";
@@ -247,10 +247,10 @@ export function SecaoDados() {
   );
 }
 
-export function SecaoPerigo() {
+export function SecaoPerigo({ pedirSenha }: { pedirSenha: boolean }) {
   return (
     <Secao id="perigo" titulo="Zona de perigo" descricao="Apaga sua conta e todos os dados deste site, conforme a LGPD.">
-      <ExcluirConta />
+      <ExcluirConta pedirSenha={pedirSenha} />
     </Secao>
   );
 }

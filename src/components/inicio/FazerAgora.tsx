@@ -1,0 +1,137 @@
+"use client";
+
+import { useTransition } from "react";
+import Link from "next/link";
+import { Check, ChevronRight } from "lucide-react";
+import { darBaixa, desfazerBaixa, lancarRecorrencia } from "@/app/acoes-baixa";
+import { semQueda } from "@/lib/acao-cliente";
+import { formatarBRL } from "@/lib/financas/dinheiro";
+import { rotuloDiaLongo } from "@/lib/financas/periodo";
+import type { Tarefa } from "@/lib/financas/tarefas";
+import type { TransacaoVista } from "@/lib/tipos-app";
+import { BotaoBaixa } from "@/components/ListaTransacoes";
+import { useApp } from "@/components/app/contexto";
+
+const VISIVEIS = 6;
+
+/** Tudo o que pede uma ação, numa lista só: o que venceu, o que vence logo e o que está na espera. */
+export function FazerAgora({
+  tarefas,
+  hoje,
+  aprovar,
+  links,
+}: {
+  tarefas: Tarefa<TransacaoVista>[];
+  hoje: string;
+  aprovar: number;
+  links: { abertos: string; revisao: string; espera: string };
+}) {
+  const { toast, abrirEdicao, podeEditar } = useApp();
+  const [pendente, iniciar] = useTransition();
+  const vistas = tarefas.slice(0, VISIVEIS);
+  // Conta fixa entra com a data do vencimento, que pode ser depois de hoje: "Lançar", e não "Paguei".
+  const verbo = (t: Tarefa) => (t.acao?.tipo === "lancar" ? "Lançar" : t.entrada ? "Recebi" : "Paguei");
+
+  const pagar = (t: TransacaoVista) =>
+    iniciar(async () => {
+      const r = await semQueda(() => darBaixa(t.id, hoje));
+      if (!r.ok) return toast({ mensagem: "erro" in r ? r.erro : "Não foi possível salvar.", tipo: "erro" });
+      toast({
+        mensagem: `${t.descricao}: ${t.tipo === "entrada" ? "recebido" : "pago"} hoje`,
+        acao: {
+          rotulo: "Desfazer",
+          executar: async () => {
+            if (!(await semQueda(() => desfazerBaixa(t.id, r.antes))).ok) toast({ mensagem: "Não foi possível desfazer.", tipo: "erro" });
+          },
+        },
+      });
+    });
+  const lancar = (id: string, data: string) =>
+    iniciar(async () => {
+      const r = await semQueda(() => lancarRecorrencia(id, data));
+      toast(r.ok ? { mensagem: r.mensagem } : { mensagem: r.erro, tipo: "erro" });
+    });
+
+  return (
+    <section className="painel" aria-labelledby="titulo-fazer">
+      <h2 id="titulo-fazer" className="titulo-secao">
+        O que fazer agora
+      </h2>
+      {tarefas.length === 0 && aprovar === 0 ? (
+        <p className="text-texto-2 mt-2 text-[14px]">
+          Nada vence nos próximos 15 dias. Para ser lembrado de aluguel, internet e outras contas,{" "}
+          <Link href="/ajustes#recorrencias" className="underline">
+            cadastre suas contas fixas
+          </Link>
+          .
+        </p>
+      ) : (
+        <ul className="divide-borda mt-1 divide-y">
+          {aprovar > 0 && (
+            <li>
+              <Link href={links.revisao} className="toque flex min-h-14 items-center gap-3 py-2 text-[15px]">
+                <span className="flex-1 font-medium">
+                  {aprovar} {aprovar === 1 ? "lançamento espera" : "lançamentos esperam"} aprovação
+                </span>
+                <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
+              </Link>
+            </li>
+          )}
+          {vistas.map((t) => {
+            const lancamento = t.acao && "t" in t.acao ? t.acao.t : null;
+            const texto = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-medium">{t.descricao}</span>
+                  <span className={`block text-[13px] ${t.atrasada ? "text-perigo" : "text-texto-3"}`}>
+                    {t.data === null ? "Sem data certa" : `${t.atrasada ? "Venceu" : "Vence"} ${rotuloDiaLongo(t.data, hoje).toLowerCase()}`}
+                  </span>
+                </span>
+                {t.valorCentavos !== null && (
+                  <span className={`valor shrink-0 text-[15px] font-medium ${t.entrada ? "text-entrada" : ""}`}>
+                    {formatarBRL(t.valorCentavos, { sinal: t.entrada })}
+                  </span>
+                )}
+              </>
+            );
+            return (
+              <li key={t.chave} className="flex min-h-14 items-center gap-3 py-2">
+                {lancamento ? (
+                  <button type="button" className="toque flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" onClick={() => abrirEdicao(lancamento)}>
+                    {texto}
+                  </button>
+                ) : (
+                  <span className="flex min-w-0 flex-1 items-center gap-3">{texto}</span>
+                )}
+                {podeEditar && t.acao?.tipo === "espera" && <BotaoBaixa t={t.acao.t} />}
+                {podeEditar && t.acao && t.acao.tipo !== "espera" && (
+                  <button
+                    type="button"
+                    className="btn btn-secundario btn-sm botao-baixa"
+                    disabled={pendente}
+                    aria-label={`${verbo(t)}: ${t.descricao}`}
+                    onClick={() => (t.acao?.tipo === "baixa" ? pagar(t.acao.t) : t.acao?.tipo === "lancar" && lancar(t.acao.id, t.data!))}
+                  >
+                    <Check className="size-4" aria-hidden /> <span>{verbo(t)}</span>
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-x-5">
+        {tarefas.length > VISIVEIS && (
+          <Link href={links.abertos} className="text-marca flex min-h-11 items-center text-[14px] font-medium hover:underline">
+            Ver mais {tarefas.length - VISIVEIS}
+          </Link>
+        )}
+        {tarefas.some((t) => t.acao?.tipo === "espera") && (
+          <Link href={links.espera} className="text-marca flex min-h-11 items-center text-[14px] font-medium hover:underline">
+            Quem me deve
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}

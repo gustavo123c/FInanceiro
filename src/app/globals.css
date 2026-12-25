@@ -145,9 +145,8 @@ body {
 @layer components {
   /* Números: sempre tabulares e sem quebrar linha */
   .valor {
-    font-family: var(--font-mono), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
     white-space: nowrap;
   }
   .tabular {
@@ -156,9 +155,9 @@ body {
 
   /* Número que rola: só os algarismos que mudaram andam (ver Numero.tsx) */
   .numero {
-    font-family: var(--font-mono);
-    font-weight: 500;
-    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.035em;
     white-space: nowrap;
   }
   .numero-visor {
@@ -175,7 +174,7 @@ body {
   }
   .numero-fita {
     display: block;
-    transition: transform var(--rolar, 620ms) var(--sai);
+    transition: transform var(--rolar, 300ms) var(--sai);
   }
   .numero-fita > span {
     display: block;
@@ -315,6 +314,10 @@ body {
     height: 32px;
     padding: 0 10px;
     font-size: 13px;
+  }
+
+  .botao-baixa {
+    flex-shrink: 0;
   }
 
   .campo {
@@ -521,33 +524,7 @@ body {
   }
 
   /* ---------------------------------------------------------------- movimento
-     Curvas: saída rápida e pouso suave (--ease-saida); entradas em cascata. */
-  @keyframes subir {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-  }
-  /* A linha desdobra como papel, presa pela borda de cima. */
-  @keyframes desdobrar {
-    from {
-      opacity: 0;
-      transform: perspective(900px) rotateX(-38deg);
-    }
-  }
-  /* A janela chega deitada e assenta de frente. */
-  @keyframes assentar {
-    from {
-      opacity: 0;
-      transform: perspective(1200px) translateY(36px) rotateX(14deg);
-    }
-  }
-  @keyframes levantar {
-    to {
-      opacity: 0;
-      transform: perspective(1200px) translateY(18px) rotateX(7deg);
-    }
-  }
+     Curvas: saída rápida e pouso suave (--ease-saida); telas, listas e gráficos aparecem prontos; só anda o que muda de valor ou de lugar. */
   @keyframes descer-sair {
     to {
       opacity: 0;
@@ -571,30 +548,6 @@ body {
       transform: translateX(24px);
     }
   }
-  @keyframes crescer-x {
-    from {
-      transform: scaleX(0);
-    }
-  }
-  @keyframes crescer-y {
-    from {
-      transform: scaleY(0);
-    }
-  }
-  @keyframes desenhar {
-    from {
-      stroke-dashoffset: 1;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-  @keyframes girar-entrar {
-    from {
-      opacity: 0;
-      transform: rotate(-150deg) scale(0.85);
-    }
-  }
   @keyframes onda {
     from {
       transform: scale(1);
@@ -614,56 +567,6 @@ body {
       transform: scaleX(0.4);
       opacity: 0;
     }
-  }
-
-  /* Tela nova: cada bloco sobe em cascata curta (só os primeiros, para não atrasar o resto). */
-  #conteudo > * > *,
-  #conteudo > * > [class*="contents"] > * {
-    animation: subir 340ms var(--sai) backwards;
-  }
-  #conteudo > * > :nth-child(2) {
-    animation-delay: 40ms;
-  }
-  #conteudo > * > :nth-child(3) {
-    animation-delay: 80ms;
-  }
-  #conteudo > * > :nth-child(n + 4) {
-    animation-delay: 110ms;
-  }
-
-  .lista-entra > li {
-    transform-origin: top;
-    animation: desdobrar 420ms var(--sai) backwards;
-  }
-  .lista-entra > li:nth-child(2) {
-    animation-delay: 35ms;
-  }
-  .lista-entra > li:nth-child(3) {
-    animation-delay: 65ms;
-  }
-  .lista-entra > li:nth-child(4) {
-    animation-delay: 90ms;
-  }
-  .lista-entra > li:nth-child(n + 5) {
-    animation-delay: 110ms;
-  }
-
-  /* Gráficos e barras crescem ao aparecer */
-  .barra-cresce {
-    transform-origin: left center;
-    animation: crescer-x 700ms var(--ease-saida) 200ms backwards;
-  }
-  .barra-sobe {
-    transform-box: fill-box;
-    transform-origin: bottom;
-    animation: crescer-y 600ms var(--ease-saida) 150ms backwards;
-  }
-  .linha-desenha {
-    stroke-dasharray: 1;
-    animation: desenhar 900ms var(--ease-suave) 350ms backwards;
-  }
-  .rosca-gira {
-    animation: girar-entrar 700ms var(--ease-saida) 150ms backwards;
   }
 
   /* Linha excluída deslizando: some e o espaço fecha */
@@ -694,10 +597,10 @@ body {
     display: inline-block;
   }
   html[data-direcao="frente"] .mes-rotulo {
-    animation: mes-frente 320ms var(--ease-saida);
+    animation: mes-frente 200ms var(--ease-saida);
   }
   html[data-direcao="tras"] .mes-rotulo {
-    animation: mes-tras 320ms var(--ease-saida);
+    animation: mes-tras 200ms var(--ease-saida);
   }
   @keyframes mes-frente {
     from {
@@ -792,7 +695,7 @@ body {
   }
   @media (min-width: 768px) {
     dialog.folha-centro[data-fechando] {
-      animation: levantar 170ms var(--ease-suave) forwards;
+      animation: zoom-sair 150ms var(--ease-suave) forwards;
     }
     dialog.folha-topo[data-fechando] {
       animation: zoom-sair 140ms var(--ease-suave) forwards;
@@ -805,11 +708,7 @@ body {
   /* Movimento reduzido: vem do aparelho ou da opção "Animações" (ver preferencias.ts).
      Nada desliza, gira ou cresce; as coisas só esmaecem. */
   :root[data-movimento="reduzido"] {
-    #conteudo > * > *,
-    #conteudo > * > [class*="contents"] > *,
-    .lista-entra > li,
     .anim-baixo,
-    .rosca-gira,
     .menu,
     dialog.folha[open] {
       animation-name: aparecer !important;
@@ -819,9 +718,6 @@ body {
       animation-name: sumir !important;
     }
     .mes-rotulo,
-    .barra-cresce,
-    .barra-sobe,
-    .linha-desenha,
     .aba-pilula[data-ativa="true"],
     .esqueleto {
       animation: none !important;
@@ -899,7 +795,7 @@ body {
     }
     dialog.folha-centro[open] {
       transform-origin: bottom;
-      animation: assentar 320ms var(--sai);
+      animation: zoom-entrar 220ms var(--sai);
     }
     dialog.folha-lado {
       inset: 0 0 0 auto;
@@ -1105,6 +1001,14 @@ body {
     .btn-icone {
       width: 44px;
       padding: 0;
+    }
+    /* Só o visto no celular: a descrição da conta precisa do espaço (o nome da ação está no aria-label). */
+    .botao-baixa {
+      width: 44px;
+      padding: 0;
+    }
+    .botao-baixa > span {
+      display: none;
     }
     .campo {
       height: 44px;

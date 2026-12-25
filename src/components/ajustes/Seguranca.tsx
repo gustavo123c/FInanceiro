@@ -1,15 +1,54 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Bell, LogOut, ShieldCheck, ShieldOff } from "lucide-react";
-import { confirmarDuasEtapas, desativarDuasEtapas, iniciarDuasEtapas, sairDeTodos } from "@/app/acoes-seguranca";
+import { Bell, Copy, Download, LogOut, ShieldCheck, ShieldOff } from "lucide-react";
+import { confirmarDuasEtapas, desativarDuasEtapas, gerarCodigosRecuperacao, iniciarDuasEtapas, sairDeTodos } from "@/app/acoes-seguranca";
 import { useApp } from "@/components/app/contexto";
 import { Secao } from "./comum";
 import { semQueda } from "@/lib/acao-cliente";
 
-type Etapa = { tipo: "parado" } | { tipo: "lendo"; id: string; qr: string; segredo: string } | { tipo: "desligando" };
+type Etapa = { tipo: "parado" } | { tipo: "lendo"; id: string; qr: string; segredo: string } | { tipo: "desligando" } | { tipo: "codigos"; codigos: string[] };
 
-export function SecaoSeguranca({ duasEtapas }: { duasEtapas: boolean }) {
+/** Aparece uma vez só: o banco guarda apenas o resumo dos códigos. */
+function CodigosRecuperacao({ codigos, onGuardei }: { codigos: string[]; onGuardei: () => void }) {
+  const { toast } = useApp();
+  const texto = `Códigos de recuperação do Saldo\nCada lista vale até ser usada ou trocada. Um código só desliga as duas etapas.\n\n${codigos.join("\n")}\n`;
+  return (
+    <div className="border-borda mt-3 border-t pt-4">
+      <p className="font-medium">Guarde estes códigos agora</p>
+      <p className="text-texto-2 mt-1 text-[13px]">
+        Se você perder o celular, um deles permite entrar. Eles não aparecem de novo. Guarde fora do celular: no computador ou em um papel.
+      </p>
+      <ul className="valor mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-[15px] select-all">
+        {codigos.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-secundario"
+          onClick={() =>
+            void navigator.clipboard.writeText(texto).then(
+              () => toast({ mensagem: "Códigos copiados" }),
+              () => toast({ mensagem: "Não foi possível copiar. Selecione os códigos ou baixe o arquivo.", tipo: "erro" }),
+            )
+          }
+        >
+          <Copy className="size-4" aria-hidden /> Copiar
+        </button>
+        <a className="btn btn-secundario" download="saldo-codigos-de-recuperacao.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(texto)}`}>
+          <Download className="size-4" aria-hidden /> Baixar
+        </a>
+        <button type="button" className="btn btn-primario" onClick={onGuardei}>
+          Já guardei
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada }: { duasEtapas: boolean; temCodigos: boolean; recuperada: boolean }) {
   const { toast } = useApp();
   const [etapa, setEtapa] = useState<Etapa>({ tipo: "parado" });
   const [codigo, setCodigo] = useState("");
@@ -26,12 +65,27 @@ export function SecaoSeguranca({ duasEtapas }: { duasEtapas: boolean }) {
 
   const confirmar = () =>
     iniciar(async () => {
-      const r = etapa.tipo === "lendo" ? await semQueda(() => confirmarDuasEtapas(etapa.id, codigo)) : await semQueda(() => desativarDuasEtapas(codigo));
-      if (!r.ok) return setErro(r.erro);
-      toast({ mensagem: etapa.tipo === "lendo" ? "Verificação em duas etapas ativada" : "Verificação em duas etapas desativada" });
-      setEtapa({ tipo: "parado" });
+      if (etapa.tipo === "lendo") {
+        const r = await semQueda(() => confirmarDuasEtapas(etapa.id, codigo));
+        if (!r.ok) return setErro(r.erro);
+        toast({ mensagem: "Verificação em duas etapas ativada" });
+        setEtapa(r.codigos.length ? { tipo: "codigos", codigos: r.codigos } : { tipo: "parado" });
+      } else {
+        const r = await semQueda(() => desativarDuasEtapas(codigo));
+        if (!r.ok) return setErro(r.erro);
+        toast({ mensagem: "Verificação em duas etapas desativada" });
+        setEtapa({ tipo: "parado" });
+      }
       setCodigo("");
       setErro(null);
+    });
+
+  const gerar = () =>
+    iniciar(async () => {
+      if (temCodigos && !confirm("Gerar códigos novos? Os que você guardou antes deixam de valer.")) return;
+      const r = await semQueda(() => gerarCodigosRecuperacao());
+      if (r.ok) setEtapa({ tipo: "codigos", codigos: r.codigos });
+      else toast({ mensagem: r.erro, tipo: "erro" });
     });
 
   const campoCodigo = (
@@ -80,6 +134,11 @@ export function SecaoSeguranca({ duasEtapas }: { duasEtapas: boolean }) {
   return (
     <Secao id="seguranca" titulo="Segurança" descricao="Proteja a conta mesmo que alguém descubra sua senha.">
       <div className="space-y-5">
+        {recuperada && !duasEtapas && (
+          <p role="status" className="bg-alerta-suave rounded-lg px-3 py-2 text-[13px]">
+            Você entrou com um código de recuperação, e as duas etapas foram desligadas. Ative de novo com o app no celular novo.
+          </p>
+        )}
         <div>
           <p className="flex items-center gap-2 font-medium">
             {duasEtapas ? <ShieldCheck className="text-entrada size-4" aria-hidden /> : <ShieldOff className="text-texto-3 size-4" aria-hidden />}
@@ -93,9 +152,21 @@ export function SecaoSeguranca({ duasEtapas }: { duasEtapas: boolean }) {
 
           {etapa.tipo === "parado" &&
             (duasEtapas ? (
-              <button type="button" className="btn btn-secundario mt-3" onClick={() => setEtapa({ tipo: "desligando" })}>
-                Desativar
-              </button>
+              <>
+                {!temCodigos && (
+                  <p role="status" className="text-alerta mt-2 text-[13px]">
+                    Você ainda não tem códigos de recuperação. Sem eles, perder o celular é perder a conta.
+                  </p>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className={`btn ${temCodigos ? "btn-secundario" : "btn-primario"}`} onClick={gerar} disabled={pendente}>
+                    {temCodigos ? "Gerar códigos novos" : "Gerar códigos de recuperação"}
+                  </button>
+                  <button type="button" className="btn btn-secundario" onClick={() => setEtapa({ tipo: "desligando" })}>
+                    Desativar
+                  </button>
+                </div>
+              </>
             ) : (
               <button type="button" className="btn btn-primario mt-3" onClick={comecar} disabled={pendente}>
                 <ShieldCheck className="size-4" aria-hidden /> {pendente ? "Preparando…" : "Ativar"}
@@ -120,6 +191,8 @@ export function SecaoSeguranca({ duasEtapas }: { duasEtapas: boolean }) {
               {campoCodigo}
             </div>
           )}
+
+          {etapa.tipo === "codigos" && <CodigosRecuperacao codigos={etapa.codigos} onGuardei={() => setEtapa({ tipo: "parado" })} />}
 
           {etapa.tipo === "desligando" && (
             <div className="bg-superficie-2 mt-3 rounded-xl p-4">

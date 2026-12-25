@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
-import { criarConta } from "../acoes";
+import { criarConta } from "@/app/acoes-sessao";
 import { PADRAO_USUARIO } from "@/lib/login";
 import { forcaSenha } from "@/lib/senha";
 import { CampoSenha } from "./CampoSenha";

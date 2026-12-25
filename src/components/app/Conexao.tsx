@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { CloudUpload, WifiOff } from "lucide-react";
-import { criarLancamento } from "@/app/acoes";
-import { assinarFila, ehErroDeRede, envioDaFila, lerFila, marcarErroNaFila, tirarDaFila, type ItemFila } from "@/lib/fila-offline";
+import { criarLancamento } from "@/app/acoes-lancamentos";
+import { assinarFila, ehErroDeRede, envioDaFila, lerFila, limparSeMudouDePessoa, marcarErroNaFila, tirarDaFila, type ItemFila } from "@/lib/fila-offline";
 import { useApp } from "./contexto";
 
 const assinarRede = (aviso: () => void) => {
@@ -43,6 +43,8 @@ export function Conexao() {
   const fila = JSON.parse(filaJson) as ItemFila[];
   const [enviando, setEnviando] = useState(false);
   const ocupado = useRef(false);
+
+  useEffect(() => void limparSeMudouDePessoa(`${usuario}:${empresa}`), [usuario, empresa]);
 
   const enviar = useCallback(async () => {
     if (ocupado.current || !navigator.onLine) return;

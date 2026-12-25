@@ -1,55 +1,22 @@
 "use client";
 
-import { limparPaginasOffline } from "@/lib/fila-offline";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  BookUser,
-  CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  EyeOff,
-  Eye,
-  FileBarChart,
-  FileText,
-  Keyboard,
-  Landmark,
-  Link2,
-  ListChecks,
-  LogOut,
-  Plus,
-  Search,
-  Settings,
-  Sparkles,
-} from "lucide-react";
-import { sair } from "@/app/acoes";
+import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Menu, Plus, Search, Settings, Sparkles } from "lucide-react";
+import { sair } from "@/app/acoes-sessao";
+import { limparPaginasOffline } from "@/lib/fila-offline";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
-import { PAGINAS, estaAtivo, useMes } from "./navegacao";
-import { useDestino } from "./NavegacaoFluida";
-import { ItemAnimacoes } from "./ItemAnimacoes";
-import { useApp } from "./contexto";
 import { SimboloSaldo } from "@/components/ui/Marca";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
+import { useApp } from "./contexto";
+import { ItemAnimacoes } from "./ItemAnimacoes";
+import { Mais } from "./Mais";
+import { useMes } from "./navegacao";
+import { useTelas, type TelaPronta } from "./telas";
+import { useFora } from "./useFora";
 
 const nadaAssinar = () => () => {};
-
-function useFora(ref: React.RefObject<HTMLElement | null>, aberto: boolean, fechar: () => void) {
-  useEffect(() => {
-    if (!aberto) return;
-    const f = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) fechar();
-    };
-    const k = (e: KeyboardEvent) => e.key === "Escape" && fechar();
-    document.addEventListener("mousedown", f);
-    document.addEventListener("keydown", k);
-    return () => {
-      document.removeEventListener("mousedown", f);
-      document.removeEventListener("keydown", k);
-    };
-  }, [aberto, fechar, ref]);
-}
 
 export function SeletorMes({ compacto }: { compacto?: boolean }) {
   const { mes, anterior, proximo, irPara } = useMes();
@@ -163,7 +130,7 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
           <button
             type="button"
             role="menuitem"
-            className="menu-item"
+            className="menu-item max-md:hidden"
             onClick={() => {
               setAberto(false);
               onAtalhos();
@@ -173,31 +140,8 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
             <span className="flex-1">Atalhos de teclado</span>
             <kbd>?</kbd>
           </button>
-          <Link href="/relatorios" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <FileBarChart className="text-texto-2 size-4" /> Relatórios
-          </Link>
-          <Link href="/vencimentos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <CalendarClock className="text-texto-2 size-4" /> A pagar e a receber
-          </Link>
-          <Link href="/conciliacao" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <ListChecks className="text-texto-2 size-4" /> Conciliação
-          </Link>
-          {dados.bancos && (
-            <Link href="/bancos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-              <Link2 className="text-texto-2 size-4" /> Bancos
-            </Link>
-          )}
-          <Link href="/contas" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <Landmark className="text-texto-2 size-4" /> Contas
-          </Link>
-          <Link href="/documentos" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <FileText className="text-texto-2 size-4" /> Documentos
-          </Link>
-          <Link href="/cadastros" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <BookUser className="text-texto-2 size-4" /> Cadastros
-          </Link>
-          <Link href="/ajustes" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <Settings className="text-texto-2 size-4" /> Ajustes
+          <Link href="/ajustes#conta" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+            <Settings className="text-texto-2 size-4" /> Minha conta
           </Link>
           <div className="bg-borda my-1 h-px" />
           <form action={sair} onSubmit={() => void limparPaginasOffline()}>
@@ -262,13 +206,13 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   );
 }
 
+/** Barra do celular: as três telas de todo dia, lançar e "Mais", com todo o resto. */
 export function BarraInferior() {
-  const caminho = usePathname();
-  const { link } = useMes();
   const { abrirAdicionar, podeEditar } = useApp();
-  const [a, b, c, d] = PAGINAS;
-  const destino = useDestino();
-  const { caixa, indicador: pilula } = useIndicadorDeslizante<HTMLDivElement>(destino ?? caminho, true);
+  const [mais, setMais] = useState(false);
+  const [inicio, lancamentos, resumo] = useTelas()[0].telas;
+  const ativa = [inicio, lancamentos, resumo].find((t) => t.ativa)?.chave ?? "mais";
+  const { caixa, indicador: pilula } = useIndicadorDeslizante<HTMLDivElement>(ativa, true);
 
   return (
     <nav
@@ -278,8 +222,8 @@ export function BarraInferior() {
       <div ref={caixa} className="relative flex items-center px-1">
         {/* Uma pílula só, que desliza até a aba tocada */}
         <span ref={pilula} className="indicador-deslizante bg-marca-suave pointer-events-none absolute top-0 left-0 rounded-full opacity-0" aria-hidden />
-        <Aba p={a} caminho={caminho} href={link(a.href)} />
-        <Aba p={b} caminho={caminho} href={link(b.href)} />
+        <Aba t={inicio} rotulo="Início" />
+        <Aba t={lancamentos} />
         {podeEditar ? (
           <div className="flex flex-1 justify-center">
             <button
@@ -294,31 +238,33 @@ export function BarraInferior() {
         ) : (
           <div className="flex-1" />
         )}
-        <Aba p={c} caminho={caminho} href={link(c.href)} />
-        <Aba p={d} caminho={caminho} href={link(d.href)} />
+        <Aba t={resumo} rotulo="Resumo" />
+        <button type="button" aria-haspopup="dialog" aria-expanded={mais} onClick={() => setMais(true)} className={classeAba(ativa === "mais")}>
+          <Pilula Icone={Menu} ativa={ativa === "mais"} />
+          Mais
+        </button>
       </div>
+      <Mais aberta={mais} onFechar={() => setMais(false)} />
     </nav>
   );
 }
 
-function Aba({ p, caminho, href }: { p: (typeof PAGINAS)[number]; caminho: string; href: string }) {
-  // Acende na hora do toque, antes de a próxima tela chegar.
-  const destino = useDestino();
-  const ativo = estaAtivo(destino ? destino.split("?")[0] : caminho, p.href);
+const classeAba = (ativa: boolean) =>
+  `group flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium ${ativa ? "text-marca" : "text-texto-3"}`;
+
+function Pilula({ Icone, ativa }: { Icone: typeof Menu; ativa: boolean }) {
   return (
-    <Link
-      href={href}
-      aria-current={ativo ? "page" : undefined}
-      className={`group flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium ${ativo ? "text-marca" : "text-texto-3"}`}
-    >
-      <span
-        className="aba-pilula relative grid h-7 w-12 place-items-center rounded-full transition-transform duration-200 group-active:scale-90"
-        data-ativa={ativo}
-        data-alvo-ativo={ativo}
-      >
-        <p.Icone className="size-[22px]" strokeWidth={ativo ? 2.3 : 1.8} aria-hidden />
-      </span>
-      {p.rotulo}
+    <span className="aba-pilula relative grid h-7 w-12 place-items-center rounded-full" data-ativa={ativa} data-alvo-ativo={ativa}>
+      <Icone className="size-[22px]" strokeWidth={ativa ? 2.3 : 1.8} aria-hidden />
+    </span>
+  );
+}
+
+function Aba({ t, rotulo = t.rotulo }: { t: TelaPronta; rotulo?: string }) {
+  return (
+    <Link href={t.href} aria-current={t.ativa ? "page" : undefined} className={classeAba(t.ativa)}>
+      <Pilula Icone={t.Icone} ativa={t.ativa} />
+      {rotulo}
     </Link>
   );
 }

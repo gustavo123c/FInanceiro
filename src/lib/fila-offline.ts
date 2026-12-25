@@ -1,5 +1,5 @@
 // Lançamentos feitos sem internet: ficam guardados no aparelho (por usuário) e são enviados quando a conexão volta.
-import type { criarLancamento } from "@/app/acoes";
+import type { criarLancamento } from "@/app/acoes-lancamentos";
 
 export type DadosFila = Parameters<typeof criarLancamento>[0];
 
@@ -88,4 +88,12 @@ export function ehErroDeRede(e: unknown): boolean {
 export async function limparPaginasOffline() {
   if (typeof caches === "undefined") return;
   for (const k of await caches.keys()) if (k.includes("-paginas")) await caches.delete(k);
+}
+
+/** Outra pessoa (ou outra empresa) abriu o site neste aparelho sem a anterior sair: as telas guardadas não são dela. */
+export async function limparSeMudouDePessoa(dono: string) {
+  const antes = localStorage.getItem("saldo-dono");
+  if (antes === dono) return;
+  localStorage.setItem("saldo-dono", dono);
+  if (antes) await limparPaginasOffline();
 }

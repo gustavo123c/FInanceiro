@@ -141,7 +141,34 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Dia 31:** a conta fixa guarda o dia cadastrado. Em fevereiro cai no último dia e em março volta a ser 31.
 - **Envio único:** cada "Salvar" leva um código (`transacoes.envio_id`), e o banco aceita cada código uma vez por empresa. Repetir depois de uma queda não duplica.
 - **Fila offline:** nada sai da fila sozinho a não ser o que foi salvo. Recusados ficam no alto da tela com o motivo, para tentar de novo ou descartar; o que é de outra empresa espera ela ser aberta.
-- **Erro não é lista vazia:** as leituras passam por `semErro` (`src/lib/dados.ts`), e a tela mostra "Tentar de novo" (`error.tsx`). Login fora do ar não desconecta ninguém.
+- **Erro não é lista vazia:** as leituras passam por `semErro` (`src/lib/dados/sessao.ts`), e a tela mostra "Tentar de novo" (`error.tsx`). Login fora do ar não desconecta ninguém.
 - **Ações no navegador** passam por `semQueda` (`src/lib/acao-cliente.ts`): sem internet aparece um aviso, e a tela e o texto digitado continuam. O aviso manda conferir se salvou, porque a resposta pode ter se perdido depois de gravar.
 - **Bancos** some do site publicado enquanto só houver o provedor simulado: dados inventados não podem se misturar aos reais.
 - **Moeda:** a escolha saiu de Ajustes, porque o site inteiro só formata e calcula em real.
+
+# Reformulação (25/12/2026)
+
+## Arquitetura
+
+- **Leituras em `src/lib/dados/`**, um arquivo por assunto (sessão, transações, documentos, contas, conciliação, cadastros, casco). `index.ts` reexporta tudo. As ações viraram `acoes-lancamentos`, `acoes-baixa` e `acoes-sessao`.
+- **Uma ida ao banco para a moldura do site:** `dados_do_site()` junta o que antes eram várias consultas em toda página. Roda com a permissão de quem pede, então as regras de acesso continuam valendo.
+- **Visão geral:** `src/lib/inicio-dados.ts` calcula, `page.tsx` só desenha. O horizonte e a lista do que fazer são funções puras com teste (`horizonte.ts`, `tarefas.ts`).
+- **Telas num lugar só:** `src/components/app/telas.ts` alimenta a barra lateral, o "Mais" do celular e a busca. Tela nova entra ali.
+- **Banco:** toda chave estrangeira tem índice, e as políticas de escrita foram separadas da de leitura, para cada leitura avaliar uma regra só (`20261225000001`).
+
+## Conta e avisos
+
+- **Códigos de recuperação** das duas etapas: 8, de uso único, guardados só embaralhados. Usar um desliga as duas etapas e apaga os outros. 8 erros travam por 1 hora.
+- **Excluir a conta** pede a senha (ou uma entrada recente, para quem entrou sem senha).
+- **`/api/saude`** responde 503 quando o banco não atende. O GitHub confere a cada 3 horas (`vigia.yml`) e avisa por e-mail quando falha.
+- **Erros do servidor** vão para o registro da hospedagem com a rota e o código da tela de erro, sem o endereço completo.
+
+## Sistema de design
+
+- **Linhas, não caixas.** Bloco é um título e um fio em cima; repetição é lista com fio entre os itens. Caixa só para o que se preenche ou se toca.
+- **Neutros e um azul.** Verde é entrada, vermelho é problema, amarelo é atenção. Cor de categoria só no ícone e na barra dela.
+- **Uma letra só (Geist).** Números com algarismos de largura igual. Mono fica para códigos e chaves.
+- **Movimento só quando algo muda:** número que rola, parte do Anel que cresce, item que sai. Até 300 ms. Tela, lista e gráfico aparecem prontos. Nada inclinado nem girando.
+- **Ordem da Visão geral:** quanto sobrou, quanto dá para gastar, o que fazer, o que vem pela frente, para onde foi. Cada número aparece uma vez.
+- **"E se eu comprar?"** usa a mesma previsão do gráfico e não grava nada. A tela diz de que saldo parte e qual média diária usou.
+- **Celular:** alvo de toque de 44 px, e toda tela alcançável em dois toques (barra de baixo ou "Mais").

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { entrarComSenha } from "../acoes";
+import { entrarComSenha } from "@/app/acoes-sessao";
 import { CampoSenha } from "./CampoSenha";
 
 export function FormEntrar({ aoErrar }: { aoErrar: () => void }) {

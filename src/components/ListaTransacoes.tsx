@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Ban, Check, CheckCheck, Copy, Pencil, Repeat, Paperclip } from "lucide-react";
-import { desfazerRecebimento, receberDaEspera } from "@/app/acoes";
+import { desfazerRecebimento, receberDaEspera } from "@/app/acoes-baixa";
 import { Folha } from "@/components/ui/Folha";
 import { CampoValor } from "@/components/app/CamposLancamento";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -90,8 +90,8 @@ export function BotaoBaixa({ t }: { t: TransacaoVista }) {
 
   return (
     <>
-      <button type="button" onClick={abrir} className="btn btn-secundario btn-sm shrink-0" aria-label={`${rotulo}: ${t.descricao}`}>
-        <Check className="size-4" aria-hidden /> {rotulo}
+      <button type="button" onClick={abrir} className="btn btn-secundario btn-sm botao-baixa" aria-label={`${rotulo}: ${t.descricao}`}>
+        <Check className="size-4" aria-hidden /> <span>{rotulo}</span>
       </button>
       {/* A janela fica dentro da linha no React: os toques nela não podem chegar aos gestos da linha. */}
       <div
@@ -426,16 +426,20 @@ export function ListaTransacoes({
   deslizar?: boolean;
 }) {
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       {agruparPorDia(transacoes).map((g) => {
         const liquido = g.itens.reduce((s, t) => s + efeitoNoSaldo(t, modo), 0);
         return (
           <section key={g.dia ?? "sem-data"} aria-label={rotuloDiaLongo(g.dia, hoje)}>
-            <header className="flex items-baseline justify-between px-1 pb-2 md:px-2">
-              <h3 className="text-[15px] font-semibold tracking-tight">{rotuloDiaLongo(g.dia, hoje)}</h3>
-              {g.dia ? <ValorLiquido centavos={liquido} className="text-[13px]" /> : <span className="text-texto-3 text-[12px]">fora dos totais</span>}
+            <header className="flex items-baseline justify-between px-1 pb-1.5 md:px-2">
+              <h3 className="text-texto-2 text-[13px] font-medium">{rotuloDiaLongo(g.dia, hoje)}</h3>
+              {!g.dia ? (
+                <span className="text-texto-3 text-[12px]">fora dos totais</span>
+              ) : (
+                g.itens.length > 1 && <ValorLiquido centavos={liquido} className="text-[13px]" />
+              )}
             </header>
-            <ul className="lista-entra border-texto border-t-[1.5px] [&>li:first-child]:border-t-0">
+            <ul className="border-borda-forte border-t [&>li:first-child]:border-t-0">
               {g.itens.map((t) => (
                 <Linha
                   key={t.id}
