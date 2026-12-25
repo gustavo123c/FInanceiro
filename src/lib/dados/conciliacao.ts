@@ -1,7 +1,7 @@
 import "server-only";
 import { saldoNoInicio } from "@/lib/financas/conciliacao";
 import { somarDias } from "@/lib/financas/datas";
-import type { Extrato, ItemExtrato, Sincronizacao } from "@/lib/tipos-app";
+import type { ContaComSaldo, Extrato, ItemExtrato, Sincronizacao } from "@/lib/tipos-app";
 import { type LinhaTransacao, paraVista, SELECT_TRANSACAO } from "./transacoes";
 import { type Cliente, lerPaginado } from "./sessao";
 import { saldosDasContas } from "./contas";
@@ -62,9 +62,11 @@ export async function listarSincronizacoes(supabase: Cliente, filtro: { contaId?
   }));
 }
 
-export async function conciliacaoDaConta(supabase: Cliente, contaId: string) {
+/** Tudo da conciliação de uma conta. Quem já tem o saldo passa a conta pronta e poupa o recálculo. */
+export async function conciliacaoDaConta(supabase: Cliente, qual: string | ContaComSaldo) {
+  const contaId = typeof qual === "string" ? qual : qual.id;
   const [[conta], extratosDb, pendentes, conferidos, rejeicoes, historico] = await Promise.all([
-    saldosDasContas(supabase, contaId),
+    typeof qual === "string" ? saldosDasContas(supabase, contaId) : [qual],
     supabase
       .from("extratos")
       .select("id, nome_arquivo, conta_banco, inicio, fim, origem, saldo_centavos, saldo_data, criado_em")

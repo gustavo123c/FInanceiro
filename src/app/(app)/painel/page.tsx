@@ -32,23 +32,26 @@ function Indicador({ rotulo, valor, detalhe, tom = "" }: { rotulo: string; valor
 }
 
 function Vencimento({ titulo, c, href, alerta }: { titulo: string; c: Contas; href: string; alerta?: boolean }) {
+  if (!c.quantidade) return null;
   return (
     <Link href={href} className="toque flex min-h-14 items-center gap-3 py-2.5">
       <span className="min-w-0 flex-1">
         <span className="block text-[14px] font-medium">{titulo}</span>
         <span className="text-texto-3 text-[12.5px]">{contas(c.quantidade)}</span>
       </span>
-      <span className={`valor text-[15px] font-medium ${alerta && c.quantidade ? "text-alerta" : ""}`}>{formatarBRL(c.total)}</span>
+      <span className={`valor text-[15px] font-medium ${alerta ? "text-alerta" : ""}`}>{formatarBRL(c.total)}</span>
       <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
     </Link>
   );
 }
 
-function Folegos({ cenarios }: { cenarios: Folego[] }) {
+function Folegos({ cenarios, className = "" }: { cenarios: Folego[]; className?: string }) {
   const falta = cenarios.find((c) => c.negativoEm);
+  // Sem nada a receber, atraso de cliente não muda o caixa: três linhas iguais viram uma.
+  const semEfeito = cenarios.every((c) => c.menor === cenarios[0].menor && c.menorEm === cenarios[0].menorEm);
   const Icone = falta ? ShieldAlert : ShieldCheck;
   return (
-    <section aria-label="Fôlego do caixa" className="painel">
+    <section aria-label="Fôlego do caixa" className={`painel ${className}`}>
       <h2 className="titulo-secao flex items-center gap-2">
         <Icone className={`size-5 ${falta ? "text-alerta" : "text-entrada"}`} aria-hidden /> Fôlego do caixa
       </h2>
@@ -57,15 +60,19 @@ function Folegos({ cenarios }: { cenarios: Folego[] }) {
           ? `Com o que está previsto, falta dinheiro a partir de ${formatarData(cenarios[0].negativoEm)}.`
           : falta
             ? `O caixa aguenta os próximos ${DIAS_FOLEGO} dias, mas não se os clientes atrasarem ${falta.atraso} dias.`
-            : `O caixa aguenta os próximos ${DIAS_FOLEGO} dias, mesmo se os clientes atrasarem 30 dias.`}
+            : `O caixa aguenta os próximos ${DIAS_FOLEGO} dias${semEfeito ? "" : ", mesmo se os clientes atrasarem 30 dias"}.`}
       </p>
       <dl className="divide-borda mt-2 divide-y">
-        {cenarios.map((c) => (
+        {(semEfeito ? cenarios.slice(0, 1) : cenarios).map((c) => (
           <div key={c.atraso} className="flex min-h-14 items-center justify-between gap-3 py-2">
-            <dt className="text-[14px] font-medium">{c.atraso ? `Se atrasarem ${c.atraso} dias` : "Se todos pagarem em dia"}</dt>
+            <dt className="text-[14px] font-medium">
+              {semEfeito ? "Menor saldo previsto" : c.atraso ? `Se atrasarem ${c.atraso} dias` : "Se todos pagarem em dia"}
+            </dt>
             <dd className="text-right">
               <span className={`valor block text-[16px] font-semibold ${c.menor < 0 ? "text-perigo" : ""}`}>{formatarBRL(c.menor)}</span>
-              <span className="text-texto-3 text-[12px]">Menor saldo, em {formatarData(c.menorEm)}</span>
+              <span className="text-texto-3 text-[12px]">
+                {semEfeito ? "Em" : "Menor saldo, em"} {formatarData(c.menorEm)}
+              </span>
             </dd>
           </div>
         ))}
@@ -136,6 +143,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   };
   const nAntes = antes.pagar.quantidade + antes.receber.quantidade;
   const resultado = r.resultado.realizado;
+  const nVencem = [r.pagarVencidas, r.pagarAVencer, r.receberVencidas, r.receberAVencer].reduce((s, c) => s + c.quantidade, 0);
+  const porCentro = agrupar(d.linhas, "centro");
+  const temCentros = porCentro.some((g) => g.id);
 
   return (
     <div className="space-y-8">
@@ -177,6 +187,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
         </div>
         <section aria-label="Vencem no período" className="painel self-start">
           <h2 className="titulo-secao pb-2">Vencem no período</h2>
+          {nVencem === 0 && <p className="text-texto-2 pb-3 text-[13.5px]">Nenhuma conta em aberto vence no período.</p>}
           <div className="divide-borda divide-y">
             <Vencimento titulo="A pagar, vencidas" c={r.pagarVencidas} href={relatorio("pagar")} alerta />
             <Vencimento titulo="A pagar, a vencer" c={r.pagarAVencer} href={relatorio("pagar")} />
@@ -195,11 +206,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
         </section>
       </div>
 
-      {folego && <Folegos cenarios={folego} />}
-
-      <div className="grid gap-x-10 gap-y-9 md:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-9 md:grid-cols-2">
+        {folego && <Folegos cenarios={folego} className={temCentros ? "md:col-span-2" : ""} />}
         <Despesas titulo="Despesas por categoria" grupos={agrupar(d.linhas, "categoria")} href={relatorio("categorias")} />
-        <Despesas titulo="Despesas por centro de custo" grupos={agrupar(d.linhas, "centro")} href={relatorio("centros")} />
+        {/* Quem não usa centro de custo veria uma linha só, "Sem centro de custo". */}
+        {temCentros && <Despesas titulo="Despesas por centro de custo" grupos={porCentro} href={relatorio("centros")} />}
       </div>
     </div>
   );
