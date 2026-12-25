@@ -7,7 +7,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Atalho } from "@/lib/financas/atalhos";
 import { interpretarFala } from "@/lib/financas/fala";
 import { BotaoMicrofone, useVoz } from "./Voz";
-import type { ComprovanteLido } from "@/lib/financas/comprovante";
+import { lerComprovante, type ComprovanteLido } from "@/lib/financas/comprovante";
 
 /** Lançamento vindo de fora (comprovante compartilhado): abre preenchido para conferir. */
 export interface Preenchido {
@@ -81,7 +81,15 @@ export function ModalAdicionar({
       const l = preenchido?.lido;
       recomecar(estadoVazio(dados, tipoInicial, hoje));
       if (textoInicial) setTexto(textoInicial);
-      if (l) preencher({ tipo: l.tipo, valorCentavos: l.valorCentavos ?? 0, data: l.data, descricao: l.descricao, pessoa: l.pessoa ?? "" });
+      if (l)
+        preencher({
+          tipo: l.tipo,
+          valorCentavos: l.valorCentavos ?? 0,
+          data: l.data,
+          descricao: l.descricao,
+          pessoa: l.pessoa ?? "",
+          ...(l.formaPagamento && { formaPagamento: l.formaPagamento }),
+        });
       setArquivos([]);
       setErro(null);
       setDuplicata(null);
@@ -125,6 +133,7 @@ export function ModalAdicionar({
     setTexto("");
     setParcelasEscolhidas(null);
     setOuvido(null);
+    setAvisoFora(null);
     setChave((k) => k + 1);
   }
 
@@ -158,6 +167,26 @@ export function ModalAdicionar({
     setTexto(novo);
     // Apagou tudo: a leitura recomeça, sem o valor que tinha ficado de antes.
     if (!novo && !tocados.has("valorCentavos")) setBase((b) => ({ ...b, valorCentavos: 0 }));
+  }
+
+  /** Texto de comprovante (copiado do print ou do app do banco) preenche tudo; frase curta entra como digitada. */
+  function colar(e: React.ClipboardEvent<HTMLInputElement>) {
+    const colado = e.clipboardData.getData("text");
+    if (!/\n|comprovante|voc[eê] (enviou|recebeu|transferiu)|compra aprovada/i.test(colado.trim()) || !/r\$/i.test(colado)) return;
+    const l = lerComprovante(colado, hoje);
+    if (!l?.valorCentavos) return;
+    e.preventDefault();
+    setErro(null);
+    setDuplicata(null);
+    preencher({
+      tipo: l.tipo,
+      valorCentavos: l.valorCentavos,
+      data: l.data,
+      descricao: l.descricao,
+      pessoa: l.pessoa ?? "",
+      ...(l.formaPagamento && { formaPagamento: l.formaPagamento }),
+    });
+    setAvisoFora("Lido do texto que você colou. Confira e salve.");
   }
 
   function mudar(p: Partial<EstadoLancamento>) {
@@ -339,6 +368,7 @@ export function ModalAdicionar({
             <input
               key={chave}
               id="texto-lancamento"
+              onPaste={colar}
               autoFocus
               data-foco
               value={texto}
@@ -375,7 +405,7 @@ export function ModalAdicionar({
                     ? `Ouvi: “${ouvido}”. Confira e salve.`
                     : lida && lida.descricao && lida.descricao !== texto.trim()
                       ? `Fica como “${lida.descricao}”`
-                      : !texto && "Escreva junto o valor e, se quiser, o dia e como pagou."}
+                      : !texto && "Escreva junto o valor e o dia, ou cole o texto de um comprovante."}
               </p>
             )}
           </div>
