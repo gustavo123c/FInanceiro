@@ -157,7 +157,15 @@ export function SecaoTitulares({ titulares }: { titulares: TitularCadastro[] }) 
               </select>
             </Campo>
             <Campo rotulo="Nome">
-              <input className="campo mt-1" autoFocus required maxLength={80} value={ed.nome} onChange={(e) => setEd({ ...ed, nome: e.target.value })} />
+              <input
+                className="campo mt-1"
+                autoFocus
+                data-foco
+                required
+                maxLength={80}
+                value={ed.nome}
+                onChange={(e) => setEd({ ...ed, nome: e.target.value })}
+              />
             </Campo>
             <Campo rotulo={ed.tipo === "pj" ? "CNPJ" : "CPF"} opcional>
               <input
@@ -289,7 +297,15 @@ export function SecaoClientesFornecedores({ pessoas }: { pessoas: PessoaCadastro
             }}
           >
             <Campo rotulo="Nome">
-              <input className="campo mt-1" autoFocus required maxLength={60} value={ed.nome} onChange={(e) => setEd({ ...ed, nome: e.target.value })} />
+              <input
+                className="campo mt-1"
+                autoFocus
+                data-foco
+                required
+                maxLength={60}
+                value={ed.nome}
+                onChange={(e) => setEd({ ...ed, nome: e.target.value })}
+              />
             </Campo>
             <Campo rotulo="É">
               <select className="campo mt-1" value={ed.tipo} onChange={(e) => setEd({ ...ed, tipo: e.target.value as TipoPessoa })}>

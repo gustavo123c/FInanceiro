@@ -59,7 +59,7 @@ export function SaldoInicial({ conta, hoje, aberta, onFechar }: { conta: ContaCo
         <p className="text-texto-2 text-[14px]">Quanto {conta.nome} tinha no começo do dia. O que foi lançado antes dessa data não entra no saldo.</p>
         <label className="block">
           <span className="rotulo">Valor</span>
-          <input autoFocus inputMode="decimal" className="campo mt-1" placeholder="0,00" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <input autoFocus data-foco inputMode="decimal" className="campo mt-1" placeholder="0,00" value={texto} onChange={(e) => setTexto(e.target.value)} />
         </label>
         <label className="flex min-h-11 items-center gap-3 text-[14px]">
           <input type="checkbox" className="size-5 accent-[var(--marca)]" checked={negativo} onChange={(e) => setNegativo(e.target.checked)} />

@@ -179,6 +179,7 @@ export function SecaoAgrupador({ tabela }: { tabela: TabelaAgrupador }) {
                     maxLength={60}
                     aria-label={`Nome de ${c.nome}`}
                     autoFocus
+                    data-foco
                   />
                   <button className="btn btn-primario" disabled={pendente || !editando.nome.trim()}>
                     Salvar

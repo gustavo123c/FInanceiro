@@ -94,6 +94,7 @@ export function SeletorEmpresa({ aoTrocar }: { aoTrocar?: () => void }) {
             >
               <input
                 autoFocus
+                data-foco
                 className="campo h-8 text-[13px]"
                 placeholder="Nome da empresa"
                 aria-label="Nome da empresa"

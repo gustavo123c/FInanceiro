@@ -135,7 +135,14 @@ export function SecaoCategorias({ categorias }: { categorias: Categoria[] }) {
           >
             <label className="block">
               <span className="rotulo">Nome</span>
-              <input autoFocus className="campo mt-1" value={edicao.nome} maxLength={60} onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })} />
+              <input
+                autoFocus
+                data-foco
+                className="campo mt-1"
+                value={edicao.nome}
+                maxLength={60}
+                onChange={(e) => setEdicao({ ...edicao, nome: e.target.value })}
+              />
             </label>
             <fieldset>
               <legend className="rotulo mb-2">Cor</legend>
@@ -327,6 +334,7 @@ export function SecaoContas({ contas }: { contas: ContaAjustes[] }) {
               <span className="rotulo">Nome</span>
               <input
                 autoFocus
+                data-foco
                 className="campo mt-1"
                 value={ed.nome}
                 maxLength={60}
@@ -480,7 +488,7 @@ export function SecaoPessoas({ pessoas }: { pessoas: PessoaAjustes[] }) {
           <div className="px-5 pb-5 md:px-6">
             <label className="block">
               <span className="rotulo">Nome</span>
-              <input autoFocus className="campo mt-1" value={ed.nome} maxLength={60} onChange={(e) => setEd({ ...ed, nome: e.target.value })} />
+              <input autoFocus data-foco className="campo mt-1" value={ed.nome} maxLength={60} onChange={(e) => setEd({ ...ed, nome: e.target.value })} />
             </label>
           </div>
         )}

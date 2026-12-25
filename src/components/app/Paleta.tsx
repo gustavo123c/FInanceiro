@@ -104,6 +104,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
         <Search className="text-texto-3 size-5 shrink-0" aria-hidden />
         <input
           autoFocus
+          data-foco
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
