@@ -26,7 +26,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   const caminho = usePathname();
   const { vale: mesVale, anterior, proximo } = useMes();
   const [toasts, setToasts] = useState<ToastAtivo[]>([]);
-  const [adicionar, setAdicionar] = useState<{ aberta: boolean; tipo: TipoMovimento; voz?: boolean; preenchido?: Preenchido }>({
+  const [adicionar, setAdicionar] = useState<{ aberta: boolean; tipo: TipoMovimento; voz?: boolean; texto?: string; preenchido?: Preenchido }>({
     aberta: false,
     tipo: "saida",
   });
@@ -34,7 +34,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
   const [paleta, setPaleta] = useState(false);
   const [ajuda, setAjuda] = useState(false);
   const [compartilhar, setCompartilhar] = useState(false);
-  const [assistente, setAssistente] = useState(false);
+  const [assistente, setAssistente] = useState<{ aberto: boolean; pergunta?: { texto: string } }>({ aberto: false });
   const [racha, setRacha] = useState<TransacaoVista | null>(null);
   const [destacado, setDestacado] = useState<string | null>(null);
   const livre = useAparelhoLivre();
@@ -96,10 +96,11 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
       podeEditar: dados.papel !== "visualizador",
       membro: (id) => (id ? (dados.equipe.find((m) => m.id === id) ?? null) : null),
       abrirCompartilhar: () => setCompartilhar(true),
-      abrirAssistente: () => setAssistente(true),
+      abrirAssistente: () => setAssistente({ aberto: true }),
+      fazerPergunta: (texto) => setAssistente({ aberto: true, pergunta: { texto } }),
       abrirRacha: setRacha,
       toast,
-      abrirAdicionar: (o) => setAdicionar({ aberta: true, tipo: o?.tipo ?? "saida", voz: o?.voz }),
+      abrirAdicionar: (o) => setAdicionar({ aberta: true, tipo: o?.tipo ?? "saida", voz: o?.voz, texto: o?.texto }),
       abrirEdicao: setEdicao,
       destacado,
       destacar,
@@ -190,15 +191,18 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         <TransicaoMes />
         <PuxarAtualizar />
         {(livre || compartilhar) && <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />}
-        {(livre || assistente) && <Assistente aberta={assistente} onFechar={() => setAssistente(false)} />}
+        {(livre || assistente.aberto) && (
+          <Assistente aberta={assistente.aberto} pedido={assistente.pergunta} onFechar={() => setAssistente({ aberto: false })} />
+        )}
         {(livre || racha) && <Racha transacao={racha} onFechar={() => setRacha(null)} />}
         {(livre || adicionar.aberta) && (
           <ModalAdicionar
             aberta={adicionar.aberta}
             tipoInicial={adicionar.tipo}
             voz={adicionar.voz}
+            textoInicial={adicionar.texto}
             preenchido={adicionar.preenchido}
-            onFechar={() => setAdicionar((a) => ({ ...a, aberta: false, voz: false, preenchido: undefined }))}
+            onFechar={() => setAdicionar((a) => ({ ...a, aberta: false, voz: false, texto: undefined, preenchido: undefined }))}
           />
         )}
         {(livre || edicao) && <PainelEdicao transacao={edicao} onFechar={() => setEdicao(null)} />}

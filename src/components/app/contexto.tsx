@@ -19,10 +19,12 @@ export interface ContextoApp {
   abrirCompartilhar: () => void;
   /** Assistente "Pergunte" */
   abrirAssistente: () => void;
+  /** Abre o "Pergunte" já com esta pergunta feita */
+  fazerPergunta: (pergunta: string) => void;
   /** Rachar um gasto entre pessoas */
   abrirRacha: (t: TransacaoVista) => void;
   toast: (t: AvisoToast) => void;
-  abrirAdicionar: (opcoes?: { tipo?: TipoMovimento; voz?: boolean }) => void;
+  abrirAdicionar: (opcoes?: { tipo?: TipoMovimento; voz?: boolean; texto?: string }) => void;
   abrirEdicao: (t: TransacaoVista) => void;
   destacado: string | null;
   destacar: (id: string) => void;

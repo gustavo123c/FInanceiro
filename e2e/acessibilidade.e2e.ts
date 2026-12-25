@@ -26,12 +26,14 @@ const DE_DENTRO = [
 async function defeitos(page: Page, onde: string): Promise<string[]> {
   await expect(page.locator("h1").first()).toBeVisible();
   await expect(page.locator(".esqueleto")).toHaveCount(0);
+  // No meio de uma transição a cor medida não é a cor da tela.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished.catch(() => undefined))));
   await page.evaluate(axe.source);
   const r = (await page.evaluate(
     (regras) => (window as unknown as { axe: typeof axe }).axe.run(document, { runOnly: regras }),
     REGRAS,
   )) as unknown as AxeResults;
-  return r.violations.flatMap((v) => v.nodes.map((n) => `${onde}: ${v.id} em ${n.target.join(" ")}`));
+  return r.violations.flatMap((v) => v.nodes.map((n) => `${onde}: ${v.id} em ${n.target.join(" ")} ${n.any[0]?.message ?? ""}`));
 }
 
 test("acessibilidade das telas no claro e no escuro (WCAG 2.2 AA)", async ({ page }) => {

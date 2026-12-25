@@ -2,6 +2,7 @@
 // Cada palavra sublinhada na tela é uma escolha; aqui ficam só as regras, sem tela.
 import type { RegraCategorizacao } from "./categorias";
 import { formatarData, somarDias } from "./datas";
+import { normalizar } from "./texto";
 import { interpretarTexto, type LancamentoInterpretado } from "./texto-livre";
 import type { FormaPagamento, TipoMovimento } from "./tipos";
 
@@ -115,4 +116,19 @@ export function lerFrase(texto: string, tipoEscolhido: TipoMovimento, hoje: stri
     descricao: tipo !== r.tipo && r.descricao === "Gasto" ? "" : r.descricao,
     parcelas: tipo === "saida" ? parcelas : 1,
   };
+}
+
+const PERGUNTA =
+  /^(e )?(quant[oa]s?|qua(l|is)|quem|onde|como (estou|vou|posso|foi|esta|fechar?)|quando|posso|devo|da pra|em (que|qual)|(o )?que|por que|porque|gastei (mais|menos))\b/;
+
+/** "quanto gastei com uber" ou "posso gastar 200?" são perguntas, mesmo com um valor no meio. */
+export const ehPergunta = (texto: string): boolean => /\?\s*$/.test(texto) || PERGUNTA.test(normalizar(texto));
+
+/** O que a busca oferece fazer com o texto. Só números continuam sendo busca: podem ser um valor procurado. */
+export function intencaoDaBusca(texto: string, hoje: string, regras: RegraCategorizacao[] = []): { pergunta: true } | { lancar: FraseLida } | null {
+  const t = texto.trim();
+  if (t.length < 3 || !/\p{L}{2}/u.test(t)) return null;
+  if (ehPergunta(t)) return { pergunta: true };
+  const lida = lerFrase(t, "saida", hoje, regras);
+  return lida && { lancar: lida };
 }

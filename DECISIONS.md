@@ -194,6 +194,10 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Regras fora das telas:** `src/lib/lancamentos` (montar um lançamento), `src/lib/financas/lista.ts` (filtrar, somar, agrupar). O site e a API usam as mesmas.
 - **API v1** (`docs/API.md`): a chave só existe no banco como resumo sha256, e toda leitura ou gravação passa por funções `api_*` que filtram
   pela empresa dela. Não há chave de administrador no site. O autor é quem criou a chave; se a pessoa sai da empresa, a chave para.
+- **Um campo só.** A busca também lança ("uber 24,50 ontem") e pergunta ("quanto gastei?"): `intencaoDaBusca` decide, e nada é salvo
+  sem passar pela janela de lançar. Número solto continua sendo busca.
+- **O seletor de mês só aparece onde muda algo** (`mudaComOMes`).
+- **Tela vazia explica**, com o próximo passo; gráfico zerado não aparece.
 - **Mês em andamento contra o mesmo ponto do anterior.** 5 dias de dezembro se comparam com 5 de novembro (`intervaloAnterior` com `hoje`).
   A tela diz uma vez só com o que está comparando.
 - **Juntar categorias ou pessoas** é uma função só no banco (tudo ou nada) e leva também regras, metas e documentos.

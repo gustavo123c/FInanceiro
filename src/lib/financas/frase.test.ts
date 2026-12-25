@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dizerData, lerFrase, montarFrase, type EstadoFrase } from "./frase";
+import { dizerData, intencaoDaBusca, lerFrase, montarFrase, type EstadoFrase } from "./frase";
 
 const HOJE = "2026-12-25";
 const base: EstadoFrase = {
@@ -72,5 +72,23 @@ describe("lerFrase", () => {
     expect(lerFrase("cliente novo 500", "entrada", HOJE)).toMatchObject({ tipo: "entrada", categoria: null });
     expect(lerFrase("recebi 65 do caio", "saida", HOJE)).toMatchObject({ tipo: "entrada", pessoa: "Caio" });
     expect(lerFrase("500", "entrada", HOJE)).toMatchObject({ tipo: "entrada", descricao: "" });
+  });
+});
+
+describe("busca que também lança e pergunta", () => {
+  const de = (t: string) => {
+    const r = intencaoDaBusca(t, HOJE);
+    return r && ("pergunta" in r ? "pergunta" : r.lancar.valorCentavos);
+  };
+  it("um gasto com valor pode ser lançado", () => {
+    expect(["uber 24,50 ontem", "geladeira 3000 em 10x", "recebi 65 do caio"].map(de)).toEqual([2450, 300000, 6500]);
+  });
+  it("pergunta é pergunta, mesmo com um valor no meio", () => {
+    expect(["quanto gastei com uber", "posso gastar 200", "E quanto sobrou?", "Em que posso cortar", "qual meu maior gasto"].map(de)).toEqual(
+      Array(5).fill("pergunta"),
+    );
+  });
+  it("nome solto e número solto continuam sendo busca", () => {
+    expect(["uber", "24,50", "quantum", "comodato", "", "a 5"].map(de)).toEqual(Array(6).fill(null));
   });
 });

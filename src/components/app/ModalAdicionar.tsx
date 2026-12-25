@@ -42,12 +42,15 @@ export function ModalAdicionar({
   aberta,
   tipoInicial,
   voz: vozAoAbrir,
+  textoInicial,
   preenchido,
   onFechar,
 }: {
   aberta: boolean;
   tipoInicial: TipoMovimento;
   voz?: boolean;
+  /** Frase que já veio escrita da busca ("uber 24,50 ontem") */
+  textoInicial?: string;
   preenchido?: Preenchido;
   onFechar: () => void;
 }) {
@@ -77,6 +80,7 @@ export function ModalAdicionar({
     if (aberta) {
       const l = preenchido?.lido;
       recomecar(estadoVazio(dados, tipoInicial, hoje));
+      if (textoInicial) setTexto(textoInicial);
       if (l) preencher({ tipo: l.tipo, valorCentavos: l.valorCentavos ?? 0, data: l.data, descricao: l.descricao, pessoa: l.pessoa ?? "" });
       setArquivos([]);
       setErro(null);

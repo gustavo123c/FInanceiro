@@ -51,6 +51,25 @@ test("criar conta, lançar com a forma de pagamento, editar e desfazer", async (
   await expect(page.locator("main").getByRole("button", { name: /Uber/ }).first()).toBeVisible();
 });
 
+test("um campo só: busca, lança e pergunta", async ({ page }) => {
+  await criarConta(page, "gil");
+  const campo = janela(page).getByRole("combobox", { name: "Buscar, lançar ou perguntar" });
+
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await campo.fill("padaria 18,90 ontem");
+  await expect(janela(page).getByRole("option").first()).toContainText("Lançar gasto");
+  await campo.press("Enter");
+  await expect(janela(page).getByLabel("O que foi?")).toHaveValue("padaria 18,90 ontem");
+  await janela(page).getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(janela(page)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await campo.fill("quanto gastei com padaria?");
+  await expect(janela(page).getByRole("option").first()).toContainText("Perguntar");
+  await campo.press("Enter");
+  await expect(janela(page)).toContainText("18,90");
+});
+
 test("conta a pagar: criar, pagar e desfazer o pagamento", async ({ page }) => {
   await criarConta(page, "bia");
   await page.goto("/vencimentos");

@@ -125,7 +125,7 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
           <button type="button" role="menuitem" className="menu-item" onClick={() => setPrivado(alternarPrivado())}>
             {privado ? <Eye className="text-texto-2 size-4" /> : <EyeOff className="text-texto-2 size-4" />}
             <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
-            <kbd>⇧H</kbd>
+            <kbd className="max-lg:hidden">⇧H</kbd>
           </button>
           <ItemAnimacoes />
           <button

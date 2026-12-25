@@ -24,7 +24,7 @@ function gruposDeSugestoes(lugar: string): { titulo: string; Icone: LucideIcon; 
 }
 
 /** "Pergunte": perguntas em português sobre os próprios números, digitadas ou faladas. */
-export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
+export function Assistente({ aberta, pedido, onFechar }: { aberta: boolean; pedido?: { texto: string }; onFechar: () => void }) {
   const { toast, dados } = useApp();
   const [texto, setTexto] = useState("");
   const [conversa, setConversa] = useState<Troca[]>([]);
@@ -65,6 +65,14 @@ export function Assistente({ aberta, onFechar }: { aberta: boolean; onFechar: ()
     setTexto("");
     campo.current?.focus();
   }
+
+  // Pergunta escrita na busca: chega pronta e é feita uma vez só.
+  const atendido = useRef<typeof pedido>(undefined);
+  useEffect(() => {
+    if (!pedido || atendido.current === pedido) return;
+    atendido.current = pedido;
+    void enviar(pedido.texto);
+  });
 
   // A pergunta nova fica no alto, com a resposta inteira visível logo abaixo.
   useEffect(() => {

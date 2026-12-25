@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, EyeOff, FileSpreadsheet, Mic, PiggyBank, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, EyeOff, FileSpreadsheet, Mic, PiggyBank, Plus, Search, Sparkles, X, type LucideIcon } from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { buscarLancamentos, type ResultadoBusca } from "@/app/acoes-lancamentos";
 import { normalizar } from "@/lib/financas/texto";
-import { formatarData } from "@/lib/financas/datas";
+import { formatarData, hojeISO } from "@/lib/financas/datas";
+import { formatarBRL } from "@/lib/financas/dinheiro";
+import { dizerData, intencaoDaBusca, type FraseLida } from "@/lib/financas/frase";
 import { alternarPrivado } from "@/lib/preferencias";
 import { ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "./contexto";
@@ -15,15 +17,26 @@ import { useTelas } from "./telas";
 interface Comando {
   id: string;
   rotulo: string;
+  /** Segunda linha, com o que foi entendido do texto */
+  detalhe?: string;
   grupo: string;
   Icone: LucideIcon;
   tecla?: string;
   executar: () => void;
 }
 
+const VERBO = { saida: "Lançar gasto", entrada: "Lançar entrada", transferencia: "Lançar transferência", investimento: "Lançar investimento" };
+
+function resumoDaFrase(f: FraseLida, hoje: string): string {
+  return [f.descricao, `${formatarBRL(f.valorCentavos)}${f.parcelas > 1 ? ` em ${f.parcelas}x` : ""}`, f.categoria, dizerData(f.data, hoje)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Um campo só para tudo: busca, abre telas, lança ("uber 24,50") e pergunta ("quanto gastei?"). */
 export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
   const router = useRouter();
-  const { abrirAdicionar, abrirAssistente } = useApp();
+  const { dados, podeEditar, abrirAdicionar, abrirAssistente, fazerPergunta } = useApp();
   const telas = useTelas();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
@@ -56,7 +69,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
   }, [q]);
 
   const comandos: Comando[] = useMemo(() => {
-    return [
+    const lancar: Comando[] = [
       { id: "gasto", rotulo: "Adicionar gasto", grupo: "Ações", Icone: ArrowUpRight, tecla: "N", executar: () => abrirAdicionar({ tipo: "saida" }) },
       { id: "entrada", rotulo: "Adicionar entrada", grupo: "Ações", Icone: ArrowDownLeft, executar: () => abrirAdicionar({ tipo: "entrada" }) },
       {
@@ -67,18 +80,44 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
         executar: () => abrirAdicionar({ tipo: "transferencia" }),
       },
       { id: "invest", rotulo: "Adicionar investimento", grupo: "Ações", Icone: PiggyBank, executar: () => abrirAdicionar({ tipo: "investimento" }) },
-      { id: "falar", rotulo: "Falar um lançamento", grupo: "Ações", Icone: Mic, executar: () => abrirAdicionar({ tipo: "saida", voz: true }) },
-      { id: "perguntar", rotulo: "Perguntar sobre meus gastos", grupo: "Ações", Icone: Sparkles, executar: () => abrirAssistente() },
       { id: "importar", rotulo: "Importar planilha ou extrato", grupo: "Ações", Icone: FileSpreadsheet, executar: () => router.push("/adicionar/planilha") },
+      { id: "falar", rotulo: "Falar um lançamento", grupo: "Ações", Icone: Mic, executar: () => abrirAdicionar({ tipo: "saida", voz: true }) },
+    ];
+    return [
+      ...(podeEditar ? lancar : []),
+      { id: "perguntar", rotulo: "Perguntar sobre meus gastos", grupo: "Ações", Icone: Sparkles, executar: () => abrirAssistente() },
       { id: "privado", rotulo: "Esconder ou mostrar valores", grupo: "Ações", Icone: EyeOff, tecla: "⇧H", executar: () => alternarPrivado() },
       ...telas
         .flatMap((g) => g.telas)
         .map((t) => ({ id: `tela-${t.chave}`, rotulo: `Ir para ${t.rotulo}`, grupo: "Páginas", Icone: t.Icone, executar: () => router.push(t.href) })),
     ];
-  }, [router, telas, abrirAdicionar, abrirAssistente]);
+  }, [router, telas, podeEditar, abrirAdicionar, abrirAssistente]);
 
   const termo = normalizar(q);
-  const filtrados = termo ? comandos.filter((c) => normalizar(c.rotulo).includes(termo)) : comandos;
+  const hoje = hojeISO();
+  const intencao = intencaoDaBusca(q, hoje, dados.regras);
+  const achou = termo ? comandos.filter((c) => normalizar(c.rotulo).includes(termo)) : comandos;
+  const lancarTexto = (rotulo: string, detalhe: string): Comando => ({
+    id: "lancar-texto",
+    rotulo,
+    detalhe,
+    grupo: "Fazer agora",
+    Icone: Plus,
+    executar: () => abrirAdicionar({ texto: q.trim() }),
+  });
+  const perguntarTexto: Comando = {
+    id: "perguntar-texto",
+    rotulo: "Perguntar",
+    detalhe: q.trim(),
+    grupo: "Fazer agora",
+    Icone: Sparkles,
+    executar: () => fazerPergunta(q.trim()),
+  };
+  const agora: Comando[] = [];
+  if (intencao && "pergunta" in intencao) agora.push(perguntarTexto);
+  else if (intencao && podeEditar) agora.push(lancarTexto(VERBO[intencao.lancar.tipo], resumoDaFrase(intencao.lancar, hoje)));
+  else if (termo.length > 2 && !achou.length && !resultados.length) agora.push(perguntarTexto);
+  const filtrados = [...agora, ...achou];
   const itens: { chave: string; executar: () => void }[] = [
     ...filtrados.map((c) => ({ chave: c.id, executar: c.executar })),
     ...resultados.map((r) => ({
@@ -122,16 +161,24 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
               executar(atual);
             }
           }}
-          placeholder="Buscar transações ou digitar um comando…"
-          aria-label="Buscar"
+          placeholder="Busque, lance ou pergunte"
+          aria-label="Buscar, lançar ou perguntar"
           role="combobox"
           aria-expanded
           aria-controls="paleta-lista"
           aria-activedescendant={itens[atual] ? `paleta-${itens[atual].chave}` : undefined}
           className="placeholder:text-texto-3 h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none"
         />
-        <kbd>Esc</kbd>
+        <kbd className="max-lg:hidden">Esc</kbd>
+        <button type="button" onClick={onFechar} className="btn btn-fantasma btn-icone -mr-2 size-11 lg:hidden" aria-label="Fechar">
+          <X className="size-5" aria-hidden />
+        </button>
       </div>
+      {!termo && (
+        <p className="text-texto-2 border-borda border-b px-4 py-2.5 text-[13px]">
+          {podeEditar && <>“uber 24,50 ontem” lança. </>}“quanto gastei com mercado?” responde.
+        </p>
+      )}
       <div id="paleta-lista" role="listbox" className="max-h-[56vh] overflow-y-auto p-2">
         {grupos.map((g) => (
           <div key={g} className="mb-1">
@@ -150,11 +197,14 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
                     data-ativo={atual === i}
                     onMouseMove={() => setSel(i)}
                     onClick={() => executar(i)}
-                    className="menu-item"
+                    className={`menu-item ${c.detalhe ? "min-h-12" : ""}`}
                   >
                     <c.Icone className="text-texto-2 size-4" aria-hidden />
-                    <span className="flex-1">{c.rotulo}</span>
-                    {c.tecla && <kbd>{c.tecla}</kbd>}
+                    <span className="min-w-0 flex-1">
+                      <span className="block">{c.rotulo}</span>
+                      {c.detalhe && <span className="text-texto-2 block truncate text-[13px]">{c.detalhe}</span>}
+                    </span>
+                    {c.tecla && <kbd className="max-lg:hidden">{c.tecla}</kbd>}
                   </button>
                 );
               })}

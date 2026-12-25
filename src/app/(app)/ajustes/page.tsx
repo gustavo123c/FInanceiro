@@ -5,7 +5,7 @@ import { calcularResumo, filtrarPeriodo } from "@/lib/financas/calculos";
 import { detectarRecorrencias } from "@/lib/financas/analise";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { ENDERECO } from "@/lib/endereco";
-import { deslocarMes, limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo";
+import { deslocarMes, limitesDoMes, rotuloMes } from "@/lib/financas/periodo";
 import { comoTrocarSenha } from "@/lib/senha";
 import { AbasAjustes, type Aba } from "@/components/ajustes/Abas";
 import { EsqueletoPagina } from "@/components/Esqueleto";
@@ -24,7 +24,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
   const { supabase, perfil, id: eu } = await exigirUsuario();
   const hoje = hojeISO();
   const sp = await searchParams;
-  const mes = mesSelecionado(sp.mes, hoje);
+  const mes = hoje.slice(0, 7);
   const { inicio, fim } = limitesDoMes(mes);
 
   const [categorias, contas, pessoas, recorrencias, metas, historico, usos, cadastros, fatores, codigos, sessao, chaves] = await Promise.all([

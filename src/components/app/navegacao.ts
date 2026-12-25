@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { hojeISO } from "@/lib/financas/datas";
 import { deslocarMes, mesSelecionado } from "@/lib/financas/periodo";
 
-const COM_MES = ["/transacoes", "/resumo", "/vencimentos", "/painel", "/relatorios", "/ajustes"];
+const COM_MES = ["/transacoes", "/resumo", "/vencimentos", "/painel", "/relatorios"];
 
 /** Contas, cadastros e documentos são os de hoje, e as filas juntam todos os meses: ali o seletor não mudaria nada. */
 export const mudaComOMes = (caminho: string, fila: string | null) => (caminho === "/" || COM_MES.some((t) => caminho.startsWith(t))) && !fila;
