@@ -143,6 +143,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
         tipo={tipo}
         hoje={hoje}
         vazio={recorteAtivo(recorte) ? "Nenhuma conta com esses filtros" : situacao === "abertas" ? "Nada em aberto por aqui" : "Nenhuma conta nessa situação"}
+        explicar={!recorteAtivo(recorte) && situacao === "abertas"}
       />
     </div>
   );

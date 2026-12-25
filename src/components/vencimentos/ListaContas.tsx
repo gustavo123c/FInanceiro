@@ -43,7 +43,19 @@ export function BotaoNovaConta({ tipo, hoje }: { tipo: "saida" | "entrada"; hoje
   );
 }
 
-export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVista[]; tipo: "saida" | "entrada"; hoje: string; vazio: string }) {
+export function ListaContas({
+  contas,
+  tipo,
+  hoje,
+  vazio,
+  explicar,
+}: {
+  contas: TransacaoVista[];
+  tipo: "saida" | "entrada";
+  hoje: string;
+  vazio: string;
+  /** Lista vazia sem filtro: diz para que serve. */ explicar?: boolean;
+}) {
   const { podeEditar, abrirEdicao, cancelar, toast, destacado } = useApp();
   const [pagando, setPagando] = useState<TransacaoVista | null>(null);
   const [data, setData] = useState(hoje);
@@ -78,6 +90,13 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
           <CalendarClock className="size-5" aria-hidden />
         </span>
         <p className="font-medium">{vazio}</p>
+        {explicar && (
+          <p className="text-texto-2 max-w-sm text-[13px]">
+            {tipo === "saida"
+              ? "Anote boletos e contas com o dia do vencimento. Eles aparecem na Visão geral antes de vencer e entram na previsão do saldo."
+              : "Anote o que vão te pagar e quando. Aparece na Visão geral perto do dia e entra na previsão do saldo."}
+          </p>
+        )}
       </div>
     );
 

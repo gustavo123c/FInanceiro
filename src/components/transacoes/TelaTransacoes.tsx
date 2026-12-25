@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import Link from "next/link";
-import { Building2, CheckCheck, CircleDot, Download, Inbox, Layers, Search, SearchX, SlidersHorizontal, Tag, Ban, UserRound, X } from "lucide-react";
+import { Building2, CheckCheck, CircleDot, Download, Layers, Search, SlidersHorizontal, Tag, Ban, UserRound, X } from "lucide-react";
 import type { Agrupador, Prioridade, StatusLancamento } from "@/lib/tipos-app";
 import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS, nomeAgrupador } from "@/lib/atividade";
 import { NENHUM, type Recorte } from "@/lib/financas/recorte";
@@ -19,6 +19,7 @@ import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { useApp } from "@/components/app/contexto";
 import { FiltroOpcoes, FiltroValor, textoDoValor, type GrupoDeFiltro } from "./Filtro";
 import { FolhaFiltros } from "./FolhaFiltros";
+import { ListaVazia } from "./ListaVazia";
 import { QuemDeve } from "./QuemDeve";
 import { semQueda } from "@/lib/acao-cliente";
 
@@ -344,41 +345,7 @@ export function TelaTransacoes({
       {fila === "espera" && <QuemDeve itens={filtradas} />}
 
       {filtradas.length === 0 ? (
-        <div className="solta vazio">
-          <span className="vazio-icone">
-            {temFiltro ? (
-              <SearchX className="size-5" aria-hidden />
-            ) : fila ? (
-              <CheckCheck className="size-5" aria-hidden />
-            ) : (
-              <Inbox className="size-5" aria-hidden />
-            )}
-          </span>
-          <p className="font-medium">
-            {temFiltro ? "Nenhum lançamento com esses filtros" : fila ? "Fila zerada" : `Nada lançado em ${rotuloMes.toLowerCase()}`}
-          </p>
-          <p className="text-texto-2 max-w-sm text-[13px]">
-            {temFiltro
-              ? "Tente outro termo ou limpe os filtros."
-              : fila
-                ? "Nenhum lançamento esperando por alguém aqui. Bom trabalho da equipe."
-                : podeEditar
-                  ? "Registre o primeiro lançamento ou importe uma planilha/extrato do banco."
-                  : "Quando a equipe registrar lançamentos, eles aparecem aqui."}
-          </p>
-          {temFiltro ? (
-            <button type="button" onClick={limpar} className="btn btn-secundario btn-sm mt-3">
-              Limpar filtros
-            </button>
-          ) : (
-            !fila &&
-            podeEditar && (
-              <Link href="/adicionar/planilha" className="btn btn-secundario btn-sm mt-3">
-                Importar planilha ou OFX
-              </Link>
-            )
-          )}
-        </div>
+        <ListaVazia motivo={temFiltro ? "filtro" : fila ? "fila" : "mes"} rotuloMes={rotuloMes} aoLimpar={limpar} />
       ) : (
         <ListaTransacoes transacoes={visiveis} hoje={hoje} modo={modo} selecionadas={sel} alternar={alternar} deslizar />
       )}
