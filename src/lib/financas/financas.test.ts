@@ -152,6 +152,12 @@ describe("categorias", () => {
   it("sugere por palavra-chave e respeita o que o usuário ensinou", () => {
     expect(sugerirCategoria("Uber *trip")).toBe("Transporte");
     expect(sugerirCategoria("Posto Shell")).toBe("Combustível");
+    // Como aparecem no extrato e na fatura
+    expect(
+      ["MERCADO PAGO *LOJA", "MERCADO PAGO", "Uber* Eats", "POSTO DE SAUDE", "99APP *99App", "ASSAI ATACADISTA", "PAGUE MENOS 12"].map((n) =>
+        sugerirCategoria(n),
+      ),
+    ).toEqual(["Compras", null, "Alimentação", "Saúde", "Transporte", "Alimentação", "Saúde"]);
     expect(sugerirCategoria("Bar do Zé")).toBe("Lazer");
     expect(sugerirCategoria("Bar do Zé", [{ padrao: "bar do ze", categoria: "Alimentação" }])).toBe("Alimentação");
     expect(sugerirCategoria("Qualquer coisa")).toBeNull();
