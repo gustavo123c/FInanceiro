@@ -58,7 +58,8 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - name: Banco de teste
-        run: npx supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+        # Baixar as imagens às vezes falha por fora do projeto: tenta mais uma vez antes de reprovar.
+        run: npx supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor || (npx supabase stop --no-backup; sleep 10; npx supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor)
       - name: Build
         run: npm run build:local
       - name: Criar conta, lançar, pagar, desfazer e importar

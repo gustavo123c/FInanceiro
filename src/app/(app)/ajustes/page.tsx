@@ -1,6 +1,7 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { exigirUsuario, listarCategorias, listarRecorrencias, semErro, transacoesDoPeriodo } from "@/lib/dados";
+import { exigirComDados, listarCategorias, listarRecorrencias, semErro, transacoesDoPeriodo } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo } from "@/lib/financas/calculos";
 import { detectarRecorrencias } from "@/lib/financas/analise";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
@@ -21,30 +22,37 @@ import { SecaoMetas, SecaoRecorrencias, type MetaAjustes } from "@/components/aj
 export const metadata: Metadata = { title: "Ajustes" };
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">["searchParams"] }) {
-  const { supabase, perfil, id: eu } = await exigirUsuario();
-  const hoje = hojeISO();
   const sp = await searchParams;
+  await io(); // o relógio só vale depois daqui
+  const hoje = hojeISO();
   const mes = hoje.slice(0, 7);
   const { inicio, fim } = limitesDoMes(mes);
 
-  const [categorias, contas, pessoas, recorrencias, metas, historico, usos, cadastros, fatores, codigos, sessao, chaves] = await Promise.all([
-    listarCategorias(supabase, true),
-    supabase.from("contas").select("id, nome, tipo, dia_vencimento, titular_id, final_conta").eq("arquivada", false).order("criado_em"),
-    supabase.from("pessoas").select("id, nome").order("nome"),
-    listarRecorrencias(supabase),
-    supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos, prazo").order("criado_em"),
-    transacoesDoPeriodo(supabase, `${deslocarMes(mes, -5)}-01`, fim),
-    supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(1000),
-    supabase.rpc("usos_dos_cadastros"),
-    supabase.auth.mfa.listFactors(),
-    supabase.rpc("tem_codigos_recuperacao"),
-    supabase.auth.getClaims(),
-    supabase
-      .from("chaves_api")
-      .select("id, nome, inicio, pode_lancar, expira_em, usada_em, criada_por")
-      .is("revogada_em", null)
-      .order("criada_em", { ascending: false }),
-  ]);
+  // Tudo numa ida só: a sessão e os dados saem juntos.
+  const {
+    perfil,
+    id: eu,
+    dados: [categorias, contas, pessoas, recorrencias, metas, historico, usos, cadastros, fatores, codigos, sessao, chaves],
+  } = await exigirComDados(({ supabase }) =>
+    Promise.all([
+      listarCategorias(supabase, true),
+      supabase.from("contas").select("id, nome, tipo, dia_vencimento, titular_id, final_conta").eq("arquivada", false).order("criado_em"),
+      supabase.from("pessoas").select("id, nome").order("nome"),
+      listarRecorrencias(supabase),
+      supabase.from("metas").select("id, nome, tipo, categoria_id, valor_centavos, prazo").order("criado_em"),
+      transacoesDoPeriodo(supabase, `${deslocarMes(mes, -5)}-01`, fim),
+      supabase.from("transacoes").select("categoria_id").not("categoria_id", "is", null).order("criado_em", { ascending: false }).limit(1000),
+      supabase.rpc("usos_dos_cadastros"),
+      supabase.auth.mfa.listFactors(),
+      supabase.rpc("tem_codigos_recuperacao"),
+      supabase.auth.getClaims(),
+      supabase
+        .from("chaves_api")
+        .select("id, nome, inicio, pode_lancar, expira_em, usada_em, criada_por")
+        .is("revogada_em", null)
+        .order("criada_em", { ascending: false }),
+    ]),
+  );
   for (const x of [contas, pessoas, metas, usos, cadastros, chaves]) semErro(x, "ajustes");
   semErro(fatores, "duas etapas"); // dizer "Desligada" sem saber seria pior do que avisar
   const duasEtapas = (fatores.data?.all ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
