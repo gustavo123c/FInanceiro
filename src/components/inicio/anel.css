@@ -1,0 +1,129 @@
+/* O mês em um anel, direto no fundo da página. */
+.anel-area {
+  container-type: inline-size;
+}
+.anel {
+  position: relative;
+  container-type: inline-size;
+  width: min(272px, 100%);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.anel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+.anel circle {
+  fill: none;
+}
+.anel-trilho {
+  stroke: var(--superficie-3);
+  stroke-width: 4;
+}
+.anel-parte {
+  stroke-linecap: round;
+  transition:
+    stroke-dasharray 620ms var(--move),
+    stroke-dashoffset 620ms var(--move),
+    stroke-width 320ms var(--sai),
+    opacity 240ms ease;
+}
+.anel-meio {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+.anel-meio h2 {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--texto-2);
+}
+.anel-numero {
+  /* Encolhe para caber inteiro no miolo (--letras = quantos caracteres o valor tem). */
+  font-size: min(10.5cqi, calc(54cqi / (var(--letras) * 0.56)));
+}
+.anel-nota {
+  min-height: 24px;
+  line-height: 24px;
+  margin-top: 12px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--texto-2);
+}
+.anel-nota > * {
+  vertical-align: top;
+}
+.anel-legenda {
+  margin-top: 8px;
+}
+.anel-legenda button {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  border-top: 1px solid var(--borda);
+  text-align: left;
+  font-size: 15px;
+  color: var(--texto-2);
+  transition: color 160ms ease;
+}
+.anel-legenda button:first-child {
+  border-top: 0;
+}
+.anel-legenda i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.anel-legenda .valor {
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--texto);
+}
+.anel-legenda [aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--texto);
+}
+.anel-legenda button:active {
+  color: var(--texto);
+}
+@media (hover: hover) and (pointer: fine) {
+  .anel-legenda button:hover {
+    color: var(--texto);
+  }
+}
+
+/* No computador, o anel e a legenda ficam lado a lado. */
+@container (min-width: 540px) {
+  .anel-area > .anel {
+    float: left;
+    width: 300px;
+  }
+  .anel-lado {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 300px;
+    margin-left: 332px;
+  }
+  .anel-nota {
+    margin-top: 0;
+    font-size: 13px;
+    text-align: left;
+  }
+}
+
+:root[data-movimento="reduzido"] .anel-parte {
+  transition: none;
+}

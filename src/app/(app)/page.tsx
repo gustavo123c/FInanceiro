@@ -5,13 +5,13 @@ import Link from "next/link";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { exigirUsuario, listarRecorrencias, rotuloDoRecorte, saldosDasContas, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
 import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro, totaisPorPessoa } from "@/lib/financas/calculos";
-import { composicao, fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
+import { fraseComparacaoSaldo, fraseRitmo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { deslocarMes, diasNoMes, limitesDoMes, mesSelecionado, nomeMes, rotuloDiaLongo, rotuloMes } from "@/lib/financas/periodo";
 import type { TransacaoVista } from "@/lib/tipos-app";
-import { BlocoDoMes, type FolhaDoBloco } from "@/components/inicio/BlocoDoMes";
-import "@/components/inicio/bloco.css";
+import { AnelDoMes } from "@/components/inicio/AnelDoMes";
+import "@/components/inicio/anel.css";
 import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
 import { MetasDoMes, type MetaDoMes } from "@/components/inicio/MetasDoMes";
@@ -100,7 +100,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   const rAnt = doAnterior.length ? calcularResumo(doAnterior, modo) : null;
   const comparacao = fraseComparacaoSaldo(r.saldo, rAnt?.saldo ?? null, mesAnt);
   const subiu = rAnt ? r.saldo >= rAnt.saldo : true;
-  const comp = composicao(r);
   const anteriores = [1, 2, 3].map((n) => {
     const m = deslocarMes(mes, -n);
     const l = limitesDoMes(m);
@@ -121,18 +120,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   const previsao = mes === hoje.slice(0, 7) ? previsaoDoMes(ritmo, mes, r.saldo) : null;
   // Saldo do mês acumulado dia a dia até hoje (para a projeção e o "pode gastar por dia").
   const diaHoje = mes === hoje.slice(0, 7) ? Number(hoje.slice(8)) : 0;
-  // Até hoje no mês atual, o mês inteiro nos meses passados.
-  const diasDaLinha = diaHoje > 0 ? diaHoje : mes < hoje.slice(0, 7) ? diasNoMes(mes) : 0;
-  const ateDia = Array.from({ length: diasDaLinha }, (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo));
-  const saldoAteDia = diaHoje > 0 ? ateDia.map((d) => d.saldo) : [];
-  const folhas: FolhaDoBloco[] = (
-    [
-      ["saldo", "Saldo"],
-      ["entradas", "Entradas"],
-      ["saidas", "Gastos"],
-      ["investido", "Investido"],
-    ] as const
-  ).map(([chave, rotulo]) => ({ chave, rotulo, centavos: r[chave], serie: ateDia.map((d) => d[chave]) }));
+  const saldoAteDia = Array.from(
+    { length: diaHoje },
+    (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
+  );
   // Recorrências, metas, projeção e assinaturas são da empresa toda: com filtro, ficam de fora.
   const detetive = diaHoje > 0 && !filtrado ? detetiveDeAssinaturas(todas, recorrencias, hoje) : null;
   const projecao =
@@ -214,13 +205,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   // Só aparece depois que a pessoa informa o saldo de alguma conta: antes disso o número não quer dizer nada.
   const comSaldo = contas.filter((c) => c.saldoInicial.data && (c.tipo === "corrente" || c.tipo === "carteira"));
 
-  // As mesmas cores das folhas do bloco: saldo em cobalto, gastos em tinta.
-  const segmentos = [
-    { rotulo: "Gastos", fracao: comp.gasto, cor: "var(--tinta)" },
-    { rotulo: "Investido", fracao: comp.investido, cor: "var(--texto-3)" },
-    { rotulo: "Sobrou", fracao: comp.sobra, cor: "var(--marca)" },
-  ].filter((s) => s.fracao > 0);
-
   return (
     <div className="grid grid-cols-1 items-start gap-x-12 gap-y-9 lg:grid-cols-12">
       <div className="min-w-0 max-lg:contents lg:col-span-5">
@@ -262,48 +246,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
               />
             )}
           </ul>
-          {segmentos.length > 0 && (
-            <div className="mt-6">
-              <p className="text-texto-3 mb-2 text-[12px]">
-                {r.entradas > 0 ? "Para onde foi o que entrou" : "Sem entradas neste mês"}
-                {comp.excedente > 0 && (
-                  <>
-                    {" · "}
-                    <span className="text-alerta">gastou {formatarBRL(comp.excedente)} além do que entrou</span>
-                  </>
-                )}
-              </p>
-              <div
-                className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
-                role="img"
-                aria-label={segmentos.map((s) => `${s.rotulo} ${pct(s.fracao)}`).join(", ")}
-              >
-                {segmentos.map((s) => (
-                  <span key={s.rotulo} className="barra-cresce h-full" style={{ width: `${s.fracao * 100}%`, background: s.cor }} />
-                ))}
-              </div>
-              <ul className="text-texto-2 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
-                {segmentos.map((s) => (
-                  <li key={s.rotulo} className="flex items-center gap-1.5">
-                    <span className="size-2 rounded-full" style={{ background: s.cor }} aria-hidden />
-                    {s.rotulo} <span className="tabular text-texto">{pct(s.fracao)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </section>
       </div>
 
       <div className="min-w-0 max-lg:order-2 lg:col-span-7">
-        <BlocoDoMes key={mes} mes={mes} nomeMes={nomeMes(mes).toLowerCase()} dias={diasNoMes(mes)} folhas={folhas}>
+        <AnelDoMes nomeMes={nomeMes(mes).toLowerCase()} totais={r}>
           {comparacao && (
             <span className="valor inline-flex items-center gap-1.5">
               {subiu ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
               {comparacao}
             </span>
           )}
-        </BlocoDoMes>
+        </AnelDoMes>
       </div>
 
       <div className="min-w-0 space-y-9 max-lg:contents lg:col-span-5">

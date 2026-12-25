@@ -14,8 +14,8 @@ export function TransicaoMes() {
     anterior.current = mes;
     if (de === mes) return;
     const el = document.getElementById("conteudo");
-    // Na Visão geral quem vira é o bloco do mês.
-    if (!el || movimentoReduzido() || el.querySelector(".bloco")) return;
+    // Na Visão geral quem anda é o anel do mês.
+    if (!el || movimentoReduzido() || el.querySelector(".anel-area")) return;
     const lado = mes > de ? 1 : -1;
     el.animate(
       [

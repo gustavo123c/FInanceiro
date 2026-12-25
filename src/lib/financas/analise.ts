@@ -16,25 +16,6 @@ function gastoLiquidoPorId(movs: Movimento[], modo: ModoCartao): Map<string, num
   return m;
 }
 
-// ---------------------------------------------------------------- composição
-export interface Composicao {
-  gasto: number; // fração do recebido (0..1)
-  investido: number;
-  sobra: number;
-  excedente: number; // quanto o gasto+investido passou do recebido (centavos)
-}
-
-export function composicao(r: Resumo): Composicao {
-  if (r.entradas <= 0) return { gasto: 0, investido: 0, sobra: 0, excedente: Math.max(0, r.saidas + r.investido) };
-  const total = Math.max(r.entradas, r.saidas + r.investido);
-  return {
-    gasto: r.saidas / total,
-    investido: r.investido / total,
-    sobra: Math.max(0, r.entradas - r.saidas - r.investido) / total,
-    excedente: Math.max(0, r.saidas + r.investido - r.entradas),
-  };
-}
-
 // ---------------------------------------------------------------- gasto por dia
 /** Gasto (líquido) por dia do mês: índice 0 = dia 1. */
 export function gastoPorDia(movs: Movimento[], mes: string, modo: ModoCartao): number[] {
