@@ -1,4 +1,5 @@
 import { io } from "next/cache";
+import { TrilhoAbas } from "@/components/ui/TrilhoAbas";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -244,7 +245,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorios
           <BotaoImprimir />
         </div>
       </div>
-      <nav aria-label="Relatório" className="nao-imprimir trilho border-borda -mx-4 flex gap-5 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
+      <TrilhoAbas rotulo="Relatório" atual={rel} className="nao-imprimir trilho border-borda -mx-4 flex gap-5 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
         {Object.entries(RELATORIOS).map(([id, rotulo]) => (
           <Link
             key={id}
@@ -256,7 +257,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorios
             {rotulo}
           </Link>
         ))}
-      </nav>
+      </TrilhoAbas>
       <Filtros rota="/relatorios" lido={lido} manter={{ rel }} />
       <section aria-label={RELATORIOS[rel]} className="solta">
         <h2 className="titulo-secao pt-4 pb-4">{RELATORIOS[rel]}</h2>

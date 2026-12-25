@@ -133,7 +133,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
           {filtrados.length === 0 ? (
             <p className="text-texto-2 py-10 text-center text-[14px]">Nenhum documento com esses filtros.</p>
           ) : (
-            <ul className="solta divide-borda divide-y">
+            <ul className="solta divide-borda divide-y [&>li]:px-0">
               {filtrados.slice(0, limite).map((d) => (
                 <LinhaAnexo
                   key={d.id}

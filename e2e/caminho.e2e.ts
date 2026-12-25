@@ -21,7 +21,7 @@ async function criarConta(page: Page, nome: string) {
 }
 
 async function lancar(page: Page, texto: string) {
-  await page.getByRole("button", { name: "Adicionar lançamento", exact: true }).click();
+  await page.getByLabel("Adicionar lançamento", { exact: true }).click();
   await janela(page).getByLabel("Escrever rápido").fill(texto);
   await janela(page).getByRole("button", { name: "Preencher" }).click();
 }

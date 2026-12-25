@@ -1,3 +1,4 @@
+import { TrilhoAbas } from "@/components/ui/TrilhoAbas";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -97,7 +98,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
         </p>
       </div>
 
-      <nav aria-label="Filtrar por tipo" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+      <TrilhoAbas rotulo="Filtrar por tipo" atual={tipo ?? ""} className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {[
           undefined,
           "transacoes",
@@ -117,7 +118,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
             {t ? TABELAS[t] : "Tudo"}
           </Link>
         ))}
-      </nav>
+      </TrilhoAbas>
 
       {eventos.length === 0 ? (
         <div className="solta vazio">
