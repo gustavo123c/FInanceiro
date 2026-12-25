@@ -26,7 +26,7 @@ export default function Planilha() {
         <h1 className="text-[24px] font-semibold tracking-tight md:text-[32px]">Importar planilha ou extrato</h1>
         <p className="text-texto-2 text-[14px]">
           Excel (.xlsx), CSV ou OFX do seu banco, ou a planilha onde você já anota seus gastos. Você revisa tudo antes de salvar.{" "}
-          <Link href="/contas" className="text-marca font-medium hover:underline">
+          <Link href="/contas" className="text-marca font-medium underline underline-offset-2">
             Para conferir com o banco, use Contas.
           </Link>
         </p>

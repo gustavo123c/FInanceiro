@@ -38,6 +38,13 @@ export function AbasAjustes({ abas }: { abas: Aba[] }) {
     };
   }, [abas]);
 
+  // No celular as abas não cabem todas: a escolhida sempre fica à vista.
+  useEffect(() => {
+    const aba = document.getElementById(`aba-${ativa}`);
+    const trilho = aba?.parentElement;
+    if (aba && trilho) trilho.scrollLeft = aba.offsetLeft - (trilho.clientWidth - aba.offsetWidth) / 2;
+  }, [ativa]);
+
   function escolher(id: string) {
     setAtiva(id);
     history.replaceState(null, "", `#${id}`);
@@ -79,13 +86,18 @@ export function AbasAjustes({ abas }: { abas: Aba[] }) {
       </div>
       {abas.map((a) => (
         <div key={a.id} role="tabpanel" id={`painel-${a.id}`} aria-labelledby={`aba-${a.id}`} hidden={a.id !== ativa}>
-          <nav aria-label={`Seções de ${a.rotulo}`} className="trilho -mx-4 mt-4 mb-8 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
-            {a.secoes.map(([id, rotulo]) => (
-              <a key={id} href={`#${id}`} className="chip">
-                {rotulo}
-              </a>
-            ))}
-          </nav>
+          {/* Com até três seções, tudo já está perto: um segundo menu só atrapalha. */}
+          {a.secoes.length > 3 ? (
+            <nav aria-label={`Seções de ${a.rotulo}`} className="trilho -mx-4 mt-4 mb-8 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+              {a.secoes.map(([id, rotulo]) => (
+                <a key={id} href={`#${id}`} className="chip">
+                  {rotulo}
+                </a>
+              ))}
+            </nav>
+          ) : (
+            <div className="h-7" />
+          )}
           <div className="space-y-12">{a.conteudo}</div>
         </div>
       ))}

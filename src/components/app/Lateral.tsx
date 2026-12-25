@@ -159,18 +159,18 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
       <button
         type="button"
         onClick={onBuscar}
-        aria-label="Buscar ou executar"
+        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
         className="border-borda-forte text-texto-3 hover:bg-superficie-2 hover:text-texto-2 flex h-8 shrink-0 items-center gap-2 rounded-lg border px-2.5 text-[13px] whitespace-nowrap xl:w-[220px]"
       >
-        <Search className="size-3.5" aria-hidden /> <span className="hidden xl:inline">Buscar ou executar…</span>
-        <kbd className="ml-auto hidden xl:inline">{mac ? "⌘K" : "Ctrl K"}</kbd>
+        <Search className="size-3.5" aria-hidden /> <span className="max-xl:sr-only">Buscar ou executar…</span>
+        <kbd aria-hidden className="ml-auto hidden xl:inline">{mac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <button type="button" onClick={abrirAssistente} className="btn btn-secundario btn-sm gap-1.5" data-dica="Perguntar sobre seus gastos">
         <Sparkles className="size-3.5" aria-hidden /> Pergunte
       </button>
-      <button type="button" onClick={abrirCompartilhar} className="btn btn-secundario btn-sm gap-2" aria-label="Compartilhar e gerenciar acesso">
+      <button type="button" onClick={abrirCompartilhar} className="btn btn-secundario btn-sm gap-2">
         <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />
-        <Share2 className="size-3.5" aria-hidden /> <span className="hidden xl:inline">Compartilhar</span>
+        <Share2 className="size-3.5" aria-hidden /> <span className="max-xl:sr-only">Compartilhar</span>
       </button>
       {podeEditar && (
         <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario btn-sm" data-dica="Novo lançamento (N)">

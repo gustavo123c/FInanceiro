@@ -25,7 +25,6 @@
   --tinta-hover: #ffffff;
   --tinta-texto: #09090b;
   --marca: #7b93ff;
-  --marca-hover: #94a7ff;
   --marca-texto: #0a0f2b;
   --marca-suave: rgba(123, 147, 255, 0.13);
   --entrada: #3fcf8e;
@@ -35,9 +34,7 @@
   --perigo: #ff6369;
   --perigo-suave: rgba(255, 99, 105, 0.12);
   --info: #5eb0ef;
-  --info-suave: rgba(94, 176, 239, 0.12);
   --invest: #b18cff;
-  --invest-suave: rgba(177, 140, 255, 0.14);
   --sombra-flutuante: 0 16px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--borda-forte);
   --grade: rgba(255, 255, 255, 0.05);
   --serie-gasto: #8b8b95;
@@ -59,19 +56,16 @@
   --tinta-hover: #2c2c31;
   --tinta-texto: #ffffff;
   --marca: #3654e0;
-  --marca-hover: #2a45c4;
   --marca-texto: #ffffff;
   --marca-suave: rgba(54, 84, 224, 0.09);
-  --entrada: #13875a;
-  --entrada-suave: rgba(19, 135, 90, 0.09);
-  --alerta: #a86500;
+  --entrada: #128256;
+  --entrada-suave: rgba(18, 130, 86, 0.09);
+  --alerta: #a06000;
   --alerta-suave: rgba(196, 128, 0, 0.1);
   --perigo: #d4343b;
   --perigo-suave: rgba(212, 52, 59, 0.08);
   --info: #1f6fb2;
-  --info-suave: rgba(31, 111, 178, 0.09);
   --invest: #7047d6;
-  --invest-suave: rgba(112, 71, 214, 0.09);
   --sombra-flutuante: 0 16px 48px rgba(20, 20, 15, 0.12), 0 0 0 1px var(--borda-forte);
   --grade: rgba(20, 20, 15, 0.06);
   --serie-gasto: #6b6b73;
@@ -91,9 +85,7 @@
   --color-tinta: var(--tinta);
   --color-tinta-texto: var(--tinta-texto);
   --color-info: var(--info);
-  --color-info-suave: var(--info-suave);
   --color-marca: var(--marca);
-  --color-marca-hover: var(--marca-hover);
   --color-marca-texto: var(--marca-texto);
   --color-marca-suave: var(--marca-suave);
   --color-entrada: var(--entrada);
@@ -103,7 +95,6 @@
   --color-perigo: var(--perigo);
   --color-perigo-suave: var(--perigo-suave);
   --color-invest: var(--invest);
-  --color-invest-suave: var(--invest-suave);
   --color-serie-gasto: var(--serie-gasto);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -232,6 +223,24 @@ body {
   }
   .resumo-linhas > li + li {
     border-top: 1px solid var(--borda-forte);
+  }
+  @media (max-width: 63.99rem) {
+    .resumo-linhas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .resumo-linhas > li:not(.metade) {
+      grid-column: 1 / -1;
+    }
+    .resumo-linhas > .metade > .linha-resumo {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+    .resumo-linhas > .metade + .metade {
+      border-left: 1px solid var(--borda-forte);
+      padding-left: 16px;
+    }
   }
   /* Lista solta: pendurada numa linha forte, sem caixa em volta */
   .solta {
@@ -937,8 +946,7 @@ body {
     }
   }
 
-  kbd,
-  .tecla {
+  kbd {
     display: inline-grid;
     place-items: center;
     min-width: 20px;

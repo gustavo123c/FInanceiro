@@ -47,33 +47,10 @@ export function fimDoMes(iso: string): string {
   return deUTC(new Date(Date.UTC(a, m, 0)));
 }
 
-export function mesAnterior(iso: string): string {
-  const [a, m] = iso.split("-").map(Number);
-  return deUTC(new Date(Date.UTC(a, m - 2, 1)));
-}
-
 /** Última ocorrência do dia da semana até hoje (inclusive). */
 export function ultimoDiaDaSemana(hoje: string, alvo: number): string {
   const diff = (diaDaSemana(hoje) - alvo + 7) % 7;
   return somarDias(hoje, -diff);
-}
-
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-
-export function nomeDoMes(iso: string): string {
-  const [a, m] = iso.split("-").map(Number);
-  return `${MESES[m - 1]} de ${a}`;
-}
-
-const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-
-/** "Hoje", "Ontem" ou "sábado, 05/12" */
-export function rotuloDia(iso: string | null, hoje: string): string {
-  if (!iso) return "Sem data";
-  if (iso === hoje) return "Hoje";
-  if (iso === somarDias(hoje, -1)) return "Ontem";
-  const [, m, d] = iso.split("-");
-  return `${DIAS[diaDaSemana(iso)]}, ${d}/${m}`;
 }
 
 /** O prazo contado a partir de hoje: "hoje", "amanhã", "em 3 dias", "ontem", "há 4 dias". */

@@ -217,7 +217,7 @@ export function SecaoIntegracoes({ chaves, pedirSenha, site }: { chaves: ChaveVi
             <h3 className="font-medium">Em outro site ou programa</h3>
             <p className="text-texto-2 mt-1 text-[14px]">
               Dá para lançar, listar, cancelar e ver contas, categorias e o resumo do mês. A{" "}
-              <a className="text-marca underline-offset-2 hover:underline" href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
+              <a className="text-marca underline underline-offset-2" href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
                 documentação técnica
               </a>{" "}
               está no formato OpenAPI, que as ferramentas de programação já entendem. São até 120 pedidos por minuto.

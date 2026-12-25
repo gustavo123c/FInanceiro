@@ -34,7 +34,7 @@ export function PilhaAvatares({ membros, max = 4, tamanho = 24 }: { membros: Mem
   const visiveis = membros.slice(0, max);
   const resto = membros.length - visiveis.length;
   return (
-    <span className="flex items-center -space-x-1.5" aria-label={`${membros.length} pessoas na equipe`}>
+    <span className="flex items-center -space-x-1.5" role="img" aria-label={`${membros.length} ${membros.length === 1 ? "pessoa" : "pessoas"} na equipe`}>
       {visiveis.map((m) => (
         <span key={m.id} className="ring-fundo rounded-full ring-2">
           <Avatar membro={m} tamanho={tamanho} />

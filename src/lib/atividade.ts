@@ -127,7 +127,7 @@ export function iniciais(nome: string): string {
 
 /** Cor estável por pessoa (mesmo nome → mesma cor), escolhida entre tons sóbrios. */
 export function corDoAvatar(id: string): string {
-  const tons = ["#5b6cf0", "#0f9f8f", "#c2601e", "#8b5cf6", "#d0447a", "#2f8fd8", "#6f8a1f", "#a0662d"];
+  const tons = ["#5768e6", "#0c8275", "#b85b1c", "#8457ea", "#ca4276", "#2778b5", "#657e1c", "#a0662d"]; // todos com contraste de 4,5 com o branco
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return tons[h % tons.length];

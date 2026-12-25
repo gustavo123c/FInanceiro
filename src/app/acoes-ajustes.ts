@@ -96,14 +96,9 @@ export async function juntarCategorias(origemId: string, destinoId: string): Pro
   return comUsuario(async (u) => {
     const [o, d] = [uuid.parse(origemId), uuid.parse(destinoId)];
     if (o === d) throw new ErroVisivel("Escolha uma categoria diferente.");
-    // Se algo não mudou de lugar, para aqui: apagar a origem levaria junto regras e metas.
-    const { data, error } = await u.supabase.from("transacoes").update({ categoria_id: d }).eq("categoria_id", o).select("id");
+    const { data, error } = await u.supabase.rpc("juntar_categorias", { p_origem: o, p_destino: d });
     falhou(error);
-    falhou((await u.supabase.from("recorrencias").update({ categoria_id: d }).eq("categoria_id", o)).error);
-    falhou((await u.supabase.from("regras_categorizacao").update({ categoria_id: d }).eq("categoria_id", o)).error);
-    falhou((await u.supabase.from("metas").update({ categoria_id: d }).eq("categoria_id", o)).error);
-    falhou((await u.supabase.from("categorias").delete().eq("id", o)).error);
-    return { ok: true, movidas: data?.length ?? 0 } as const;
+    return { ok: true, movidas: Number(data) } as const;
   });
 }
 
@@ -163,9 +158,7 @@ export async function juntarPessoas(origemId: string, destinoId: string): Promis
   return comUsuario(async (u) => {
     const [o, d] = [uuid.parse(origemId), uuid.parse(destinoId)];
     if (o === d) throw new ErroVisivel("Escolha uma pessoa diferente.");
-    falhou((await u.supabase.from("transacoes").update({ pessoa_id: d }).eq("pessoa_id", o)).error);
-    falhou((await u.supabase.from("recorrencias").update({ pessoa_id: d }).eq("pessoa_id", o)).error);
-    falhou((await u.supabase.from("pessoas").delete().eq("id", o)).error);
+    falhou((await u.supabase.rpc("juntar_pessoas", { p_origem: o, p_destino: d })).error);
     return { ok: true } as const;
   });
 }

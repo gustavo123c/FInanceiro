@@ -33,7 +33,10 @@ export function BotaoNovaConta({ tipo, hoje }: { tipo: "saida" | "entrada"; hoje
   return (
     <>
       <button type="button" className="btn btn-primario" onClick={() => setAberta(true)}>
-        <Plus className="size-4" aria-hidden /> {tipo === "saida" ? "Nova conta a pagar" : "Nova conta a receber"}
+        <Plus className="size-4" aria-hidden />
+        <span>
+          Nova conta<span className="max-md:sr-only"> a {tipo === "saida" ? "pagar" : "receber"}</span>
+        </span>
       </button>
       <NovaConta tipo={tipo} hoje={hoje} aberta={aberta} onFechar={() => setAberta(false)} />
     </>
@@ -98,8 +101,8 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
           const situacao = situacaoDe(t, hoje);
           const ref = t.vencimento ?? dataReferencia(t);
           return (
-            <li key={t.id} className={`flex items-center gap-x-4 py-3 ${destacado === t.id ? "bg-marca-suave" : ""}`}>
-              <span className="w-[26px] shrink-0 self-start pt-1.5 md:w-10">
+            <li key={t.id} className={`flex items-center gap-x-3 py-2 md:gap-x-4 md:py-3 ${destacado === t.id ? "bg-marca-suave" : ""}`}>
+              <span className="w-[26px] shrink-0 md:w-10">
                 <Dia dia={ref} hoje={hoje} comMes tom={situacao === "vencida" ? "text-perigo" : ""} />
               </span>
               <button type="button" className="min-w-0 flex-1 py-1 text-left" onClick={() => abrirEdicao(t)}>
@@ -123,7 +126,7 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
                     .join(" · ")}
                 </span>
               </button>
-              <span className="flex shrink-0 flex-col items-end gap-x-4 gap-y-1.5 md:flex-row md:items-center">
+              <span className="flex shrink-0 items-center gap-3 md:gap-4">
                 <span className="valor text-[15px] font-medium">{formatarBRL(t.valorCentavos)}</span>
                 {podeEditar && (
                   <span className="flex items-center gap-1">
@@ -131,18 +134,19 @@ export function ListaContas({ contas, tipo, hoje, vazio }: { contas: TransacaoVi
                       <>
                         <button
                           type="button"
-                          className="btn btn-secundario btn-sm"
-                          aria-label={`Marcar ${t.descricao} como ${verbo}`}
+                          className="btn btn-secundario btn-sm botao-baixa"
+                          aria-label={`${tipo === "saida" ? "Paguei" : "Recebi"}: ${t.descricao}`}
                           onClick={() => {
                             setData(hoje);
                             setPagando(t);
                           }}
                         >
-                          <Check className="size-4" aria-hidden /> {tipo === "saida" ? "Paguei" : "Recebi"}
+                          <Check className="size-4" aria-hidden /> <span>{tipo === "saida" ? "Paguei" : "Recebi"}</span>
                         </button>
+                        {/* No celular, cancelar fica dentro do lançamento. */}
                         <button
                           type="button"
-                          className="btn btn-fantasma btn-icone size-11 md:size-8"
+                          className="btn btn-fantasma btn-icone size-8 max-md:hidden"
                           aria-label={`Cancelar ${t.descricao}`}
                           data-dica="Cancelar"
                           onClick={() => void cancelar([t.id])}

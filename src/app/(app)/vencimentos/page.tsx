@@ -58,7 +58,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
   const cartoes = [
     ["Vencidas", vencidas, vencidas.length > 0 ? "text-alerta" : ""],
     ["Até 7 dias", semana, ""],
-    ["Total em aberto", emAberto, ""],
+    ["Em aberto", emAberto, ""],
   ] as const;
 
   const link = (mudar: { tipo?: string; situacao?: string }) => {
@@ -80,11 +80,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
   const porMes = situacao !== "abertas" && situacao !== "vencidas";
 
   return (
-    <div className="mx-auto max-w-[1000px] space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-[1000px] space-y-4 md:space-y-5">
+      <div className="flex items-center justify-between gap-3 md:items-end">
         <div>
           <h1 className="titulo-pagina">A pagar e a receber</h1>
-          <p className="text-texto-2 text-[13px]">O que vence, o que já venceu e o que foi pago.</p>
+          <p className="text-texto-2 text-[13px] max-md:hidden">O que vence, o que já venceu e o que foi pago.</p>
         </div>
         <BotaoNovaConta tipo={tipo} hoje={hoje} />
       </div>
@@ -107,11 +107,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
         ))}
       </nav>
 
-      <section aria-label="Resumo" className="faixa grid grid-cols-2 sm:grid-cols-3">
+      <section aria-label="Resumo" className="faixa grid grid-cols-3 max-md:gap-x-3">
         {cartoes.map(([rotulo, ts, cor]) => (
-          <div key={rotulo} className="painel min-w-0 last:col-span-2 sm:last:col-span-1">
+          <div key={rotulo} className="painel min-w-0">
             <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-            <p className={`valor mt-1 text-[17px] font-medium md:text-[24px] ${cor}`}>{formatarBRL(total(ts))}</p>
+            <p className={`valor mt-1 text-[15px] font-medium md:text-[24px] ${cor}`}>{formatarBRL(total(ts))}</p>
             <p className="text-texto-3 text-[12px]">
               {ts.length} {ts.length === 1 ? "conta" : "contas"}
             </p>
@@ -135,7 +135,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
           ))}
         </nav>
         <FiltroRecorte campos={CAMPOS_GERENCIAIS} className="-mx-4 px-4 md:mx-0 md:px-0" />
-        <p className="text-texto-3 text-[12.5px]">{porMes ? `Mostrando ${rotuloMes(mes)}. Troque o mês no alto da página.` : "Mostrando todas as datas."}</p>
+        {porMes && <p className="text-texto-3 text-[13px]">Mostrando {rotuloMes(mes)}. Troque o mês no alto da página.</p>}
       </div>
 
       <ListaContas

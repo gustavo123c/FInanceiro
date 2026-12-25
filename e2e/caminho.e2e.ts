@@ -79,7 +79,7 @@ test("conta a pagar: criar, pagar e desfazer o pagamento", async ({ page }) => {
     .click();
   await expect(janela(page)).toHaveCount(0);
 
-  const pagar = page.getByRole("button", { name: "Marcar Aluguel da sala como paga" });
+  const pagar = page.getByRole("button", { name: "Paguei: Aluguel da sala" });
   await pagar.click();
   await janela(page).getByRole("button", { name: "Confirmar" }).click();
   await expect(aviso(page, "Aluguel da sala marcada como paga")).toBeVisible();

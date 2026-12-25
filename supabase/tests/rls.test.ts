@@ -1304,6 +1304,39 @@ describe("furos da auditoria de 25/12", () => {
     expect((await eu<{ u: { contas: object } }>(`select public.usos_dos_cadastros() u`, [], I))[0].u.contas).toEqual({});
   });
 
+  it("juntar: leva lançamentos, regras, metas e documentos de uma vez, e só dentro da empresa", async () => {
+    const id = async (sql: string, p: unknown[] = []) => (await eu<{ id: string }>(sql, p))[0].id;
+    const pessoa = (n: string) => id(`insert into public.pessoas (nome, nome_normalizado) values ($1, $1) returning id`, [n]);
+    const categoria = (n: string) =>
+      id(`insert into public.categorias (nome, nome_normalizado, cor, icone) values ($1, $1, '#112233', 'tag') returning id`, [n]);
+    const [ana, anna] = [await pessoa("ana j"), await pessoa("anna j")];
+    const [luz, energia] = [await categoria("luz j"), await categoria("energia j")];
+    const t = await id(
+      `insert into public.transacoes (tipo, valor_centavos, data, descricao, descricao_normalizada, chave_dedup, conta_id, categoria_id, pessoa_id)
+       values ('saida', 100, '2026-12-01', 'j', 'j', 'juntar', $1, $2, $3) returning id`,
+      [conta, luz, anna],
+    );
+    const regra = await id(`insert into public.regras_categorizacao (padrao, categoria_id, pessoa_id) values ('juntar', $1, $2) returning id`, [luz, anna]);
+    const meta = await id(`insert into public.metas (tipo, categoria_id, valor_centavos) values ('limite_categoria', $1, 100) returning id`, [luz]);
+    const doc = await id(
+      `insert into public.anexos (nome, tipo, tamanho, provedor, externo_id, pessoa_id) values ('a.pdf', 'application/pdf', 1, 'drive', 'x', $1) returning id`,
+      [anna],
+    );
+
+    await expect(eu(`select public.juntar_pessoas($1, $1)`, [ana])).rejects.toThrow(/Não encontrei/);
+    await expect(eu(`select public.juntar_pessoas($1, $2)`, [anna, ana], A)).rejects.toThrow(/Não encontrei/);
+    await expect(eu(`select public.juntar_categorias($1, $2)`, [luz, energia], A)).rejects.toThrow(/Não encontrei/);
+    await expect(comoAnon(() => db.query(`select public.juntar_pessoas($1, $2)`, [anna, ana]))).rejects.toThrow(/permission denied/);
+
+    expect(await eu(`select public.juntar_pessoas($1, $2) n`, [anna, ana])).toEqual([{ n: 1 }]);
+    expect(await eu(`select public.juntar_categorias($1, $2) n`, [luz, energia])).toEqual([{ n: 1 }]);
+    expect(await q(`select categoria_id c, pessoa_id p from public.transacoes where id = $1`, [t])).toEqual([{ c: energia, p: ana }]);
+    expect(await q(`select categoria_id c, pessoa_id p from public.regras_categorizacao where id = $1`, [regra])).toEqual([{ c: energia, p: ana }]);
+    expect(await q(`select categoria_id c from public.metas where id = $1`, [meta])).toEqual([{ c: energia }]);
+    expect(await q(`select pessoa_id p from public.anexos where id = $1`, [doc])).toEqual([{ p: ana }]);
+    expect(await q(`select id from public.pessoas where id = $1 union select id from public.categorias where id = $2`, [anna, luz])).toEqual([]);
+  });
+
   it("excluir a conta apaga também o histórico da empresa, e o dos outros fica", async () => {
     const total = async (e: string) => (await q<{ n: number }>(`select count(*)::int n from public.auditoria where empresa_id = $1`, [e]))[0].n;
     const antesA = await total(empresaA);

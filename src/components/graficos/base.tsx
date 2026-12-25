@@ -89,7 +89,7 @@ export function GraficoOuTabela({
   const [verTabela, setVerTabela] = useState(false);
   return (
     <div>
-      <div className="mb-3 flex items-start justify-between gap-3">
+      <div className="mb-1 flex items-center justify-between gap-3">
         <div className="min-w-0">{titulo}</div>
         <div className="flex shrink-0 items-center gap-1">
           {acoes}

@@ -92,9 +92,9 @@ export function Horizonte({ dias, origem, gastoPorDia }: { dias: DiaHorizonte[];
           ))}
         </select>
       </div>
-      <p aria-live="polite" className="mt-3 min-h-[3em] text-[14px] text-pretty">
+      <p aria-live="polite" className="mt-3 min-h-[1.5em] text-[14px] text-pretty">
         {!depois ? (
-          <span className="text-texto-2">Digite um valor para ver o efeito antes de gastar. Nada é salvo.</span>
+          <span className="text-texto-2">Veja o efeito antes de gastar. Nada é salvo.</span>
         ) : depois.negativo ? (
           <>
             Não cabe. O dinheiro acaba <b className="text-perigo font-semibold">{quando(depois.negativo.data)}</b>, e chega a faltar{" "}

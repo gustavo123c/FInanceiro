@@ -9,7 +9,6 @@ import { NENHUM, type Recorte } from "./recorte";
 import type { ModoCartao } from "./tipos";
 
 export type Situacao = "aberta" | "paga" | "vencida" | "cancelada";
-export const SITUACOES: Situacao[] = ["aberta", "vencida", "paga", "cancelada"];
 export const STATUS_ABERTOS: StatusLancamento[] = ["pendente", "em_revisao", "aprovado"];
 
 type ComDatas = Pick<TransacaoVista, "status" | "data" | "vencimento">;

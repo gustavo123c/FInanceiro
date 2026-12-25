@@ -22,19 +22,34 @@ import { MetasDoMes } from "@/components/inicio/MetasDoMes";
 export const metadata: Metadata = { title: "Visão geral" };
 
 /** Uma linha do resumo: o que é, o detalhe embaixo e o valor à direita. */
-function LinhaResumo({ rotulo, valor, contexto, href, tom = "" }: { rotulo: string; valor: string; contexto: string; href?: string; tom?: string }) {
+function LinhaResumo({
+  rotulo,
+  valor,
+  contexto,
+  href,
+  tom = "",
+  metade,
+}: {
+  rotulo: string;
+  valor: string;
+  contexto: string;
+  href?: string;
+  tom?: string;
+  /** No celular, divide a linha com a vizinha: o valor desce para baixo do nome. */
+  metade?: boolean;
+}) {
   const conteudo = (
     <>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-medium">{rotulo}</span>
-        <span className="text-texto-3 block text-[13px]">{contexto}</span>
+        <span className={`text-texto-3 block text-[13px] ${metade ? "max-lg:hidden" : ""}`}>{contexto}</span>
       </span>
       <span className={`valor text-[20px] font-medium ${tom}`}>{valor}</span>
-      {href && <ChevronRight className="text-texto-3 -mr-1 size-4 shrink-0" aria-hidden />}
+      {href && <ChevronRight className={`text-texto-3 -mr-1 size-4 shrink-0 ${metade ? "max-lg:hidden" : ""}`} aria-hidden />}
     </>
   );
   return (
-    <li>
+    <li className={metade ? "metade" : ""}>
       {href ? (
         <Link href={href} className="linha-resumo toque">
           {conteudo}
@@ -133,8 +148,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             {d.saldoContas !== null && (
               <LinhaResumo rotulo="Nas contas" valor={formatarBRL(d.saldoContas)} contexto={d.nomesContas.slice(0, 3).join(", ")} href="/contas" />
             )}
-            <LinhaResumo rotulo="A pagar" valor={formatarBRL(d.aPagar)} contexto="Tudo o que está em aberto" href="/vencimentos" />
-            <LinhaResumo rotulo="A receber" valor={formatarBRL(d.aReceber)} contexto="Tudo o que está em aberto" href="/vencimentos?tipo=receber" />
+            <LinhaResumo rotulo="A pagar" valor={formatarBRL(d.aPagar)} contexto="Tudo o que está em aberto" href="/vencimentos" metade />
+            <LinhaResumo rotulo="A receber" valor={formatarBRL(d.aReceber)} contexto="Tudo o que está em aberto" href="/vencimentos?tipo=receber" metade />
           </ul>
         </section>
       </div>

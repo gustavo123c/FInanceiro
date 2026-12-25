@@ -312,6 +312,7 @@ export function TelaTransacoes({
         onLimpar={quantosFiltros > 0 ? limparFiltros : null}
       />
 
+      <h2 className="sr-only">Lista de lançamentos</h2>
       <div className="text-texto-2 mb-2 flex items-center gap-x-4 gap-y-1 text-[13px] md:mb-3 md:flex-wrap md:px-3">
         <label className="flex items-center gap-2">
           <input

@@ -91,6 +91,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
               fill="transparent"
               onMouseEnter={() => setHover(i)}
               onFocus={() => setHover(i)}
+              role="img"
               tabIndex={0}
               aria-label={`${rotuloMes(x.mes)}: entradas ${formatarBRL(x.entradas)}, gastos ${formatarBRL(x.saidas)}, saldo ${formatarBRL(x.saldo)}`}
             />

@@ -39,8 +39,8 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
         aria-expanded={aberto}
         aria-haspopup="dialog"
         className={`hover:bg-superficie-2 alvo-44 h-9 rounded-lg px-2 text-[14px] font-semibold whitespace-nowrap max-[399px]:px-0 ${compacto ? "min-w-0" : "md:min-w-[132px]"}`}
-        aria-label={`Escolher mês: ${rotuloMes(mes)}`}
       >
+        <span className="sr-only">Escolher mês: </span>
         {/* Em telas estreitas o mês encurta ("Dez 2026") para o topo caber sem rolagem lateral. */}
         <span key={mes} className="mes-rotulo">
           <span className="max-[399px]:hidden">{rotuloMes(mes)}</span>

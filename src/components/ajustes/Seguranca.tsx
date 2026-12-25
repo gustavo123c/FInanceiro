@@ -259,7 +259,7 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada, pedirSenha 
           </p>
           <p className="text-texto-2 mt-1 text-[13px]">
             Toda vez que alguém entrar na sua conta, chega uma notificação nos aparelhos com notificações ligadas (veja{" "}
-            <a href="#notificacoes" className="text-marca underline-offset-2 hover:underline">
+            <a href="#notificacoes" className="text-marca underline underline-offset-2">
               Notificações
             </a>
             ), dizendo de onde e a que horas.
