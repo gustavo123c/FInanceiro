@@ -15,7 +15,7 @@ import { calcularResumo, contaComoSaida, filtrarPeriodo, riscoCartaoEmDobro } fr
 import { compararCategorias } from "@/lib/financas/comparativo";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { gastoDoDiaADia, montarHorizonte } from "@/lib/financas/horizonte";
-import { deslocarMes, diasNoMes, limitesDoMes, mesSelecionado } from "@/lib/financas/periodo";
+import { deslocarMes, mesmoDiaEm, limitesDoMes, mesSelecionado } from "@/lib/financas/periodo";
 import { projetarMes } from "@/lib/financas/projecao";
 import { lerRecorte, noRecorte, recorteAtivo } from "@/lib/financas/recorte";
 import { montarTarefas } from "@/lib/financas/tarefas";
@@ -68,7 +68,11 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     const l = limitesDoMes(m);
     return { mes: m, movs: doPeriodo(l.inicio, l.fim) };
   });
-  const rAnt = anteriores[0].movs.length ? calcularResumo(anteriores[0].movs, modo) : null;
+  // No mês corrente, o anterior vale só até o mesmo dia: comparar 5 dias com 30 não diz nada.
+  const ateNoAnterior = ehMesAtual && hoje < fim ? mesmoDiaEm(anteriores[0].mes, hoje) : null;
+  const rAnt = anteriores[0].movs.length
+    ? calcularResumo(filtrarPeriodo(anteriores[0].movs, `${anteriores[0].mes}-01`, ateNoAnterior ?? "9999-12-31"), modo)
+    : null;
 
   // Cada categoria contra a média dos 3 meses anteriores; no mês corrente, só até o mesmo dia (comparação justa).
   const top = r.porCategoria.slice(0, 4);
@@ -76,7 +80,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     top,
     anteriores.map(({ mes: m, movs }) => {
       const l = limitesDoMes(m);
-      const corte = ehMesAtual ? `${m}-${String(Math.min(Number(hoje.slice(8)), diasNoMes(m))).padStart(2, "0")}` : l.fim;
+      const corte = ehMesAtual ? mesmoDiaEm(m, hoje) : l.fim;
       return calcularResumo(filtrarPeriodo(movs, l.inicio, corte), modo).porCategoria;
     }),
   );
@@ -149,7 +153,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     doMes,
     vazio: !filtrado && doMes.length === 0 && naEspera.length === 0 && abertos.length === 0,
     resumo: r,
-    comparacao: fraseComparacaoSaldo(r.saldo, rAnt?.saldo ?? null, deslocarMes(mes, -1)),
+    comparacao: fraseComparacaoSaldo(r.saldo, rAnt?.saldo ?? null, deslocarMes(mes, -1), ateNoAnterior),
     subiu: rAnt ? r.saldo >= rAnt.saldo : true,
     top: top.map((c) => ({ ...c, cor: cores.get(c.categoria) ?? "var(--texto-3)", comparacao: comparacoes.get(c.categoria) ?? null })),
     risco: riscoCartaoEmDobro(doMes, modo),

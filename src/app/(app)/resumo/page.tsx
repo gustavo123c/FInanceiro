@@ -62,7 +62,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const filtrado = recorteAtivo(recorte);
 
   const atual = intervaloDoPeriodo(periodo, mes, de, ate);
-  const anterior = intervaloAnterior(atual);
+  const anterior = intervaloAnterior(atual, hoje);
   const mesesBarras =
     atual.meses.length >= 6 ? atual.meses.slice(-12) : Array.from({ length: 6 }, (_, i) => deslocarMes(atual.meses[atual.meses.length - 1], i - 5));
   const inicioBusca = [anterior.inicio, `${mesesBarras[0]}-01`].sort()[0];
@@ -89,7 +89,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
   const ra = calcularResumo(doAnterior, modo);
   const taxa = taxaDeEconomia(r);
   const taxaAnt = taxaDeEconomia(ra);
-  const rotuloAnt = periodo === "mes" ? nomeMes(anterior.meses[0]) : "o período anterior";
+  const rotuloAnt =
+    periodo === "mes" ? `${nomeMes(anterior.meses[0])}${anterior.ate ? ` até o dia ${Number(anterior.ate.slice(8))}` : ""}` : "o período anterior";
   const categorias = compararCategorias(r, ra);
   const cores = new Map(todas.filter((t) => t.categoria).map((t) => [t.categoria!, t.categoriaCor ?? "var(--texto-3)"]));
   const pessoas = totaisPorPessoa(doAtual).slice(0, 6);

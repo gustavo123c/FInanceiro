@@ -77,6 +77,7 @@ describe("Início", () => {
   it("frase de comparação do saldo", () => {
     expect(fraseComparacaoSaldo(114475, 102475, "2026-11")).toBe("R$ 120,00 a mais que novembro");
     expect(fraseComparacaoSaldo(100, 200, "2026-11")).toBe("R$ 1,00 a menos que novembro");
+    expect(fraseComparacaoSaldo(100, 200, "2026-11", "2026-11-05")).toBe("R$ 1,00 a menos que novembro até o dia 5");
     expect(fraseComparacaoSaldo(100, null, "2026-11")).toBeNull();
   });
 });

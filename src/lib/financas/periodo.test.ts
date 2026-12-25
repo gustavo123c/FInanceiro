@@ -49,3 +49,25 @@ describe("exportação CSV", () => {
     expect(csv).toContain('03/12/2026;;"Uber; ""centro""";Gasto;Transporte;;Conta principal;;;;-24,50;');
   });
 });
+
+describe("comparação de um período em andamento", () => {
+  const anterior = (i: Parameters<typeof intervaloAnterior>[0], hoje: string) => {
+    const { inicio, fim, ate } = intervaloAnterior(i, hoje);
+    return [inicio, fim, ate];
+  };
+  it("vai só até o mesmo dia do mês anterior, e 31 vira o último dia", () => {
+    expect(anterior(intervaloDoPeriodo("mes", "2026-12"), "2026-12-05")).toEqual(["2026-11-01", "2026-11-05", "2026-11-05"]);
+    expect(anterior(intervaloDoPeriodo("mes", "2027-03"), "2027-03-30")).toEqual(["2027-02-01", "2027-02-28", "2027-02-28"]);
+  });
+  it("período terminado, ou no último dia, compara inteiro", () => {
+    expect(anterior(intervaloDoPeriodo("mes", "2026-11"), "2026-12-05")).toEqual(["2026-10-01", "2026-10-31", null]);
+    expect(anterior(intervaloDoPeriodo("mes", "2026-12"), "2026-12-31")).toEqual(["2026-11-01", "2026-11-30", null]);
+  });
+  it("período livre: a mesma quantidade de dias", () => {
+    expect(anterior(intervaloDoPeriodo("personalizado", "2026-12", "2026-12-11", "2026-12-20"), "2026-12-13")).toEqual([
+      "2026-12-01",
+      "2026-12-03",
+      "2026-12-03",
+    ]);
+  });
+});

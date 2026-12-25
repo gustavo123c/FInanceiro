@@ -196,12 +196,13 @@ export function gerarInsights(movs: Movimento[], anteriores: Movimento[], modo: 
   return out.slice(0, 3);
 }
 
-/** Variação "↑ R$ 120 a mais que novembro". */
-export function fraseComparacaoSaldo(atual: number, anterior: number | null, mesAnterior: string): string | null {
+/** "R$ 120,00 a mais que novembro", ou "que novembro até o dia 25" com o mês em andamento. */
+export function fraseComparacaoSaldo(atual: number, anterior: number | null, mesAnterior: string, ate: string | null = null): string | null {
   if (anterior === null) return null;
   const dif = atual - anterior;
-  if (dif === 0) return `Igual a ${nomeMes(mesAnterior)}`;
-  return `${formatarBRL(Math.abs(dif))} ${dif > 0 ? "a mais" : "a menos"} que ${nomeMes(mesAnterior)}`;
+  const quando = `${nomeMes(mesAnterior)}${ate ? ` até o dia ${Number(ate.slice(8))}` : ""}`;
+  if (dif === 0) return `Igual a ${quando}`;
+  return `${formatarBRL(Math.abs(dif))} ${dif > 0 ? "a mais" : "a menos"} que ${quando}`;
 }
 
 // ---------------------------------------------------------------- recorrências detectadas

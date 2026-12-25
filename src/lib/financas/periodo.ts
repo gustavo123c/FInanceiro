@@ -95,16 +95,27 @@ export function intervaloDoPeriodo(periodo: Periodo, mes: string, de?: string, a
   return { inicio, fim, meses: mesesEntre(inicio, fim) };
 }
 
-/** Período anterior de mesmo tamanho (para comparação). */
-export function intervaloAnterior(i: Intervalo): Intervalo {
+/** O dia `hoje` transportado para o mês `mes`: 31 vira o último dia dos meses mais curtos. */
+export function mesmoDiaEm(mes: string, hoje: string): string {
+  return `${mes}-${String(Math.min(Number(hoje.slice(8)), diasNoMes(mes))).padStart(2, "0")}`;
+}
+
+/**
+ * Período anterior de mesmo tamanho (para comparação). Com `hoje`, um período ainda em andamento é comparado só até o mesmo
+ * ponto do anterior: 5 dias de dezembro contra 5 de novembro, e não contra o mês inteiro. `ate` diz onde parou.
+ */
+export function intervaloAnterior(i: Intervalo, hoje?: string): Intervalo & { ate: string | null } {
+  const emAndamento = hoje !== undefined && i.inicio <= hoje && hoje < i.fim;
   if (i.meses.length && i.inicio.endsWith("-01") && i.fim === limitesDoMes(i.meses[i.meses.length - 1]).fim) {
     const n = i.meses.length;
     const primeiro = deslocarMes(i.meses[0], -n);
     const ultimo = deslocarMes(i.meses[0], -1);
-    return { inicio: `${primeiro}-01`, fim: limitesDoMes(ultimo).fim, meses: mesesEntre(`${primeiro}-01`, `${ultimo}-01`) };
+    const ate = emAndamento ? mesmoDiaEm(ultimo, hoje) : null;
+    return { inicio: `${primeiro}-01`, fim: ate ?? limitesDoMes(ultimo).fim, meses: mesesEntre(`${primeiro}-01`, `${ultimo}-01`), ate };
   }
   const dias = Math.round((Date.parse(i.fim) - Date.parse(i.inicio)) / 86400000) + 1;
   const fim = somarDias(i.inicio, -1);
   const inicio = somarDias(fim, -(dias - 1));
-  return { inicio, fim, meses: mesesEntre(inicio, fim) };
+  const ate = emAndamento ? somarDias(inicio, Math.round((Date.parse(hoje) - Date.parse(i.inicio)) / 86400000)) : null;
+  return { inicio, fim: ate ?? fim, meses: mesesEntre(inicio, ate ?? fim), ate };
 }
