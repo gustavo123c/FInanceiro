@@ -7,6 +7,13 @@ export function hojeISO(agora: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(agora);
 }
 
+/** O dia existe no calendário? "2026-02-31" tem o formato certo e não existe. */
+export function dataReal(iso: string | null | undefined): iso is string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < "1990") return false;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso);
+}
+
 export function formatarData(iso: string | null | undefined): string {
   if (!iso) return "sem data";
   const [a, m, d] = iso.split("-");

@@ -16,8 +16,7 @@ import {
   type Folego,
   type LinhaGerencial,
 } from "@/lib/financas/gerencial";
-import { formatarData, somarDias } from "@/lib/financas/datas";
-import { dataReal } from "@/lib/financas/extrato";
+import { dataReal, formatarData, somarDias } from "@/lib/financas/datas";
 import { PERIODOS, ehMes, intervaloDoPeriodo, mesSelecionado, rotuloMes, type Periodo } from "@/lib/financas/periodo";
 import { CAMPOS_GERENCIAIS, lerRecorte, paramsDoRecorte, type Recorte } from "@/lib/financas/recorte";
 import type { ModoCartao } from "@/lib/financas/tipos";

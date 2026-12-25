@@ -13,7 +13,7 @@ const cor = z.string().regex(/^#[0-9a-f]{6}$/i);
 const dia = z.number().int().min(1).max(31).nullable();
 /** O mesmo teto dos lançamentos; o banco repete. */
 const valor = z.number().int().positive("Digite o valor").max(100_000_000_00, "Valor alto demais");
-const dataISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const dataISO = z.iso.date();
 
 type R = { ok: true } | { ok: false; erro: string };
 

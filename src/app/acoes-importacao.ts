@@ -10,10 +10,7 @@ import { contaPadrao } from "@/lib/lancamentos/servico";
 import { MAX_LINHAS, porTamanho, TAMANHO_LOTE } from "@/lib/importar-lotes";
 
 const item = z.object({
-  data: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .nullable(),
+  data: z.iso.date().nullable(),
   descricao: z.string().trim().min(1).max(120),
   valorCentavos: z.number().int().positive().max(100_000_000_00),
   tipo: z.enum(["entrada", "saida", "investimento", "transferencia"]),

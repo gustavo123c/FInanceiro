@@ -1,4 +1,5 @@
 // Formato único das transações do banco. OFX, CSV e provedores bancários viram isto antes de qualquer regra.
+import { dataReal } from "./datas";
 import { adivinharColunas, lerData, lerValor, pareceFatura, type Celula } from "./planilha";
 import { normalizar } from "./texto";
 
@@ -30,12 +31,6 @@ export interface ExtratoLido {
 
 export const MAX_ITENS_EXTRATO = 5000;
 const LIMITE_VALOR = 100_000_000_00;
-
-export function dataReal(iso: string | null | undefined): iso is string {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < "1990") return false;
-  const d = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso);
-}
 
 /** Confere e padroniza uma transação, venha de onde vier. Devolve o motivo quando não serve. */
 export function normalizarTransacao(t: {

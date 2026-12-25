@@ -1,4 +1,5 @@
 // Texto de comprovante compartilhado por app de banco ("Pix enviado R$ 50,00 Para: Fulano...").
+import { dataReal } from "./datas";
 import { parseValorBR } from "./dinheiro";
 import { MESES } from "./periodo";
 import type { FormaPagamento } from "./tipos";
@@ -37,7 +38,7 @@ function acharData(linhas: string[], hoje: string): string | null {
       const ano = m[3]?.length === 2 ? `20${m[3]}` : (m[3] ?? hoje.slice(0, 4));
       let iso = `${ano}-${dd(mes)}-${dd(m[1])}`;
       if (!m[3] && iso > hoje) iso = `${Number(ano) - 1}${iso.slice(4)}`;
-      if (iso <= hoje && !Number.isNaN(Date.parse(iso))) return iso;
+      if (iso <= hoje && dataReal(iso)) return iso;
     }
   }
   return null;

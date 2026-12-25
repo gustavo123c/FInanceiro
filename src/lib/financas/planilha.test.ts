@@ -32,6 +32,7 @@ describe("valores e datas", () => {
     expect(lerData(46360, HOJE)).toBe("2026-12-04"); // série do Excel
     expect(lerData(new Date(Date.UTC(2026, 11, 4)), HOJE)).toBe("2026-12-04");
     expect(lerData("Uber", HOJE)).toBeNull();
+    for (const d of ["31/02/2026", "31/11", "2026-02-30", "20260431"]) expect(lerData(d, HOJE)).toBeNull();
   });
 });
 

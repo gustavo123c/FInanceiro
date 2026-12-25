@@ -2,7 +2,7 @@
 // Recebe as células já lidas (matriz de linhas) e devolve lançamentos para revisão.
 import type { TipoMovimento } from "./tipos";
 import { parseValorBR } from "./dinheiro";
-import { somarDias } from "./datas";
+import { dataReal, somarDias } from "./datas";
 import { ehPagamentoDeFatura, padronizarCategoria, sugerirCategoria, CATEGORIA_CARTAO, CATEGORIA_PESSOAS, type RegraCategorizacao } from "./categorias";
 import { capitalizar, chaveDuplicata, normalizar } from "./texto";
 
@@ -147,7 +147,10 @@ export function lerData(c: Celula, hoje: string): string | null {
   }
   const s = String(c).trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? s.match(/^(20\d{2})(0[1-9]|1[0-2])([0-3]\d)$/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m) {
+    const iso = `${m[1]}-${m[2]}-${m[3]}`;
+    return dataReal(iso) ? iso : null;
+  }
   m = s.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?(?:\s|$)/);
   if (m) {
     const dia = Number(m[1]),
@@ -159,7 +162,7 @@ export function lerData(c: Celula, hoje: string): string | null {
       ano -= 1;
       iso = `${ano}${iso.slice(4)}`;
     }
-    return iso;
+    return dataReal(iso) ? iso : null;
   }
   return null;
 }
