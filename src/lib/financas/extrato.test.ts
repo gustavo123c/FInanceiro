@@ -44,6 +44,12 @@ describe("extrato em CSV", () => {
     expect(e.itens.map((i) => i.valorCentavos)).toEqual([-1000, 10000, -500]);
     expect(e.saldo).toEqual({ centavos: 9000, data: "2026-12-05" });
   });
+  it("arquivo de um dia só: a ordem sai da conta do saldo", () => {
+    const novoPrimeiro = ler("Data,Descrição,Valor,Saldo\n05/12/2026,B,-10.00,90.00\n05/12/2026,A,100.00,100.00")!;
+    const velhoPrimeiro = ler("Data,Descrição,Valor,Saldo\n05/12/2026,A,100.00,100.00\n05/12/2026,B,-10.00,90.00")!;
+    expect(novoPrimeiro.saldo?.centavos).toBe(9000);
+    expect(velhoPrimeiro.saldo?.centavos).toBe(9000);
+  });
   it("relata os erros com o número da linha e segue com o resto", () => {
     const e = ler("Data;Descrição;Valor\n31/02/2026;A;-1,00\n03/12/2026;B;abc\n04/12/2026;C;-2,00\n\n05/12/2026;D;0,00")!;
     expect(e.itens).toHaveLength(1);
@@ -65,6 +71,10 @@ describe("extrato em CSV", () => {
 });
 
 describe("erros no OFX", () => {
+  it("lê letras escritas como código e não quebra com um código que não existe", () => {
+    const [o] = lerExtratos("<OFX><STMTRS><STMTTRN><DTPOSTED>20261204<TRNAMT>-1.00<MEMO>A&#231;a&#xED; &#99999999;</STMTTRN></STMTRS></OFX>");
+    expect(o.itens[0].descricao).toBe("Açaí &#99999999;");
+  });
   it("aponta a linha do arquivo em que o lançamento começa", () => {
     const [e] = lerExtratos(
       "OFXHEADER:100\n\n<OFX>\n<STMTRS>\n<STMTTRN>\n<DTPOSTED>20261204\n<TRNAMT>-1.00\n</STMTTRN>\n<STMTTRN>\n<DTPOSTED>20261399\n<TRNAMT>-1.00\n</STMTTRN>\n</STMTRS>\n</OFX>",

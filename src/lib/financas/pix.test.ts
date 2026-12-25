@@ -25,5 +25,13 @@ describe("pix", () => {
     expect(normalizarChave("111.111.111-11")).toBeNull();
     expect(normalizarChave("12.345.678/0001-95")?.tipo).toBe("cnpj");
     expect(normalizarChave("abc")).toBeNull();
+    // Exemplo da Receita para o CNPJ com letras
+    expect(normalizarChave("12.ABC.345/01DE-35")).toEqual({ chave: "12ABC34501DE35", tipo: "cnpj" });
+    expect(normalizarChave("12.345.678/0001-90")).toBeNull();
+  });
+  it("chave longa com descrição longa cabe no campo", () => {
+    const p = payloadPix({ chave: "123e4567-e12b-12d1-a456-426655440000", nome: "Fulano", cidade: "Recife", descricao: "x".repeat(60) });
+    expect(p.slice(6, 10)).toBe("2699");
+    expect(p.slice(109, 117)).toBe("52040000");
   });
 });

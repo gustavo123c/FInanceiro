@@ -10,7 +10,11 @@ function tag(bloco: string, nome: string): string | null {
   const m = bloco.match(new RegExp(`<${nome}>([^<\\r\\n]*)`, "i"));
   if (!m) return null;
   return m[1]
-    .replace(/&(#\d+|\w+);/g, (tudo, e: string) => (e[0] === "#" ? String.fromCodePoint(Number(e.slice(1))) : (ENTIDADES[e.toLowerCase()] ?? tudo)))
+    .replace(/&(#x?[\da-f]+|\w+);/gi, (tudo, e: string) => {
+      if (e[0] !== "#") return ENTIDADES[e.toLowerCase()] ?? tudo;
+      const codigo = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+      return codigo <= 0x10ffff ? String.fromCodePoint(codigo) : tudo;
+    })
     .trim();
 }
 

@@ -114,7 +114,7 @@ export function lerExtratoCSV(linhas: Celula[][], o: { mapa: MapaCSV; linhaCabec
   const celula = (l: Celula[], campo: CampoCSV) => (mapa[campo] === undefined ? null : l[mapa[campo]!]);
   const itens: TransacaoExtrato[] = [];
   const erros: ErroLinha[] = [];
-  const saldos: { data: string; centavos: number; linha: number }[] = [];
+  const saldos: { data: string; centavos: number; valor: number }[] = [];
   const cabecalho = o.linhaCabecalho >= 0 ? linhas[o.linhaCabecalho].join("|") : null;
 
   for (let i = o.linhaCabecalho + 1; i < linhas.length; i++) {
@@ -156,13 +156,17 @@ export function lerExtratoCSV(linhas: Celula[][], o: { mapa: MapaCSV; linhaCabec
     }
     itens.push(t);
     const saldo = lerValor(celula(l, "saldo"));
-    if (saldo !== null) saldos.push({ data: t.data, centavos: saldo, linha: i });
+    if (saldo !== null) saldos.push({ data: t.data, centavos: saldo, valor: t.valorCentavos });
   }
   if (!itens.length) return { itens, inicio: o.hoje, fim: o.hoje, saldo: null, contaBanco: null, erros };
   const dias = itens.map((i) => i.data).sort();
   // Saldo do fim do período: a última linha do último dia (ou a primeira, se o arquivo vem do mais novo para o mais velho).
   const doFim = saldos.filter((s) => s.data === dias.at(-1));
-  const decrescente = itens[0].data > itens.at(-1)!.data;
+  // Num dia só, a data não diz a ordem; o saldo diz: do mais novo para o mais velho, cada linha é a de baixo mais o valor dela.
+  const decrescente =
+    itens[0].data === itens.at(-1)!.data
+      ? doFim.length > 1 && doFim.every((s, i) => i === doFim.length - 1 || s.centavos === doFim[i + 1].centavos + s.valor)
+      : itens[0].data > itens.at(-1)!.data;
   const ultimo = decrescente ? doFim[0] : doFim.at(-1);
   return {
     itens,

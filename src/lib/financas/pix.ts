@@ -1,6 +1,8 @@
 // Pix "copia e cola" estático (BR Code / EMV), gerado no próprio app — sem serviço externo.
 // Padrão do Banco Central: campos ID (2 dígitos) + tamanho (2 dígitos) + valor, e CRC16 no fim.
 
+import { limparDocumento, problemaDoDocumento } from "./documento";
+
 export interface DadosPix {
   chave: string;
   nome: string; // quem recebe
@@ -43,29 +45,22 @@ export function normalizarChave(chave: string): { chave: string; tipo: TipoChave
   if (c.includes("@")) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) ? { chave: c.toLowerCase(), tipo: "email" } : null;
   const digitos = c.replace(/\D/g, "");
   if (c.startsWith("+")) return digitos.length >= 12 && digitos.length <= 13 ? { chave: `+${digitos}`, tipo: "telefone" } : null;
-  if (/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/.test(c) && cpfValido(digitos)) return { chave: digitos, tipo: "cpf" };
-  if (digitos.length === 14 && /^[\d./-]+$/.test(c)) return { chave: digitos, tipo: "cnpj" };
+  if (/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/.test(c) && !problemaDoDocumento(digitos, "pf")) return { chave: digitos, tipo: "cpf" };
+  // O CNPJ pode ter letras desde julho de 2026.
+  const documento = limparDocumento(c);
+  if (documento.length === 14 && /^[\dA-Z./-]+$/i.test(c) && !problemaDoDocumento(documento, "pj")) return { chave: documento, tipo: "cnpj" };
   if (/^[\d\s()+-]+$/.test(c) && (digitos.length === 10 || digitos.length === 11)) return { chave: `+55${digitos}`, tipo: "telefone" };
   if (/^[\d\s()+-]+$/.test(c) && (digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55"))
     return { chave: `+${digitos}`, tipo: "telefone" };
   return null;
 }
 
-function cpfValido(d: string) {
-  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
-  const dv = (n: number) => {
-    let s = 0;
-    for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i);
-    const r = (s * 10) % 11;
-    return r === 10 ? 0 : r;
-  };
-  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
-}
-
 /** Monta o "Pix copia e cola". A chave já deve vir normalizada (ver `normalizarChave`). */
 export function payloadPix({ chave, nome, cidade, valorCentavos, descricao }: DadosPix): string {
-  const desc = descricao ? ascii(descricao, 40) : "";
-  const conta = campo("00", "br.gov.bcb.pix") + campo("01", chave) + (desc ? campo("02", desc) : "");
+  const quem = campo("00", "br.gov.bcb.pix") + campo("01", chave);
+  // O tamanho de um campo tem 2 dígitos: chave e descrição juntas não passam de 99, senão o banco recusa o código.
+  const desc = descricao ? ascii(descricao, Math.max(0, Math.min(40, 99 - quem.length - 4))) : "";
+  const conta = quem + (desc ? campo("02", desc) : "");
   const corpo =
     campo("00", "01") +
     campo("26", conta) +
