@@ -14,13 +14,20 @@ export const metadata: Metadata = { title: "Bancos" };
 
 const quando = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: FUSO });
 
-type LinhaConexao = { id: string; provedor: string; instituicao: string; externo_id: string; sincronizacoes: { terminada_em: string }[] };
+type LinhaConexao = {
+  id: string;
+  provedor: string;
+  instituicao: string;
+  externo_id: string;
+  lancar_desde: string | null;
+  sincronizacoes: { terminada_em: string }[];
+};
 
 async function carregar(supabase: Cliente, provedor: ProvedorBancario, empresaId: string) {
   const [conexoes, contas, historico, instituicoes] = await Promise.all([
     supabase
       .from("conexoes_bancarias")
-      .select("id, provedor, instituicao, externo_id, sincronizacoes(terminada_em)")
+      .select("id, provedor, instituicao, externo_id, lancar_desde, sincronizacoes(terminada_em)")
       .eq("situacao", "ativa")
       .order("criado_em")
       .order("terminada_em", { referencedTable: "sincronizacoes", ascending: false })
@@ -33,7 +40,12 @@ async function carregar(supabase: Cliente, provedor: ProvedorBancario, empresaId
   if (conexoes.error || contas.error) throw new Error("Não foi possível carregar os bancos.");
   const vistas = await Promise.all(
     conexoes.data.map(async (c): Promise<ConexaoVista> => {
-      const base = { id: c.id, instituicao: c.instituicao, ultima: c.sincronizacoes[0] ? quando.format(new Date(c.sincronizacoes[0].terminada_em)) : null };
+      const base = {
+        id: c.id,
+        instituicao: c.instituicao,
+        lancaSozinho: !!c.lancar_desde,
+        ultima: c.sincronizacoes[0] ? quando.format(new Date(c.sincronizacoes[0].terminada_em)) : null,
+      };
       try {
         const api = obterProvedor(c.provedor, empresaId);
         const lista = await api.contas(c.externo_id);

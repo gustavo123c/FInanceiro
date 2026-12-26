@@ -11,6 +11,7 @@ import type { DadosConciliacao } from "@/lib/dados";
 import { sugerirCategoria, categoriaDaLista } from "@/lib/financas/categorias";
 import { efeitoNaConta, sugerirPares, tipoProvavel } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
+import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
 import { EnviarExtrato } from "./EnviarExtrato";
@@ -85,7 +86,7 @@ export function Conciliacao({
   const edicao = (i: ItemExtrato): Edicao => ({
     marcado: true,
     tipo: tipoProvavel(i.valorCentavos, i.descricao),
-    descricao: i.descricao,
+    descricao: descricaoLimpa(i.descricao),
     categoriaId: sugerida(i.descricao),
     outraContaId: null,
     ...edicoes[i.id],

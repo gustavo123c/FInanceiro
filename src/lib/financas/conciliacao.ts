@@ -47,7 +47,7 @@ const distancia = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(
 
 // Palavras que aparecem em quase todo extrato e não dizem com quem foi.
 const COMUNS = new Set(
-  "pix enviado recebido transf transferencia ted doc compra cartao debito credito pagto pagamento pag boleto conta para com ltda sa me eireli de do da dos das em no na".split(
+  "pix enviado recebido enviada recebida pelo via transf transferencia ted doc compra cartao debito credito pagto pagamento pag boleto conta para com ltda sa me eireli de do da dos das em no na".split(
     " ",
   ),
 );

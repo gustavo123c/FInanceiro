@@ -760,6 +760,19 @@ describe("importação de extratos", () => {
     await expect(como(D, () => db.query(`delete from public.sincronizacoes`))).rejects.toThrow(/permission denied/);
   });
 
+  it("lançar sozinho: quem edita liga na conexão da sua empresa, e mais ninguém", async () => {
+    const [{ id }] = (
+      await como(D, () =>
+        db.query<{ id: string }>(`insert into public.conexoes_bancarias (provedor, instituicao, externo_id) values ('pluggy', 'X', 'x') returning id`),
+      )
+    ).rows;
+    const ligar = (quem: string) =>
+      como(quem, () => db.query(`update public.conexoes_bancarias set lancar_desde = '2026-12-26' where id = $1 returning id`, [id])).then(
+        (r) => r.rows.length,
+      );
+    expect([await ligar(C), await ligar(E), await ligar(D)]).toEqual([0, 0, 1]);
+  });
+
   it("consulta e outra empresa não importam nem registram falha", async () => {
     await expect(importar([it1()], {}, C)).rejects.toThrow(/não autorizado/);
     await expect(importar([it1()], {}, E)).rejects.toThrow(/Conta não encontrada/);

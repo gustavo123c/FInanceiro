@@ -10,8 +10,8 @@ import { usuarioAtual } from "@/lib/supabase/server";
 import { itensNaConta, semOsDeOutraFonte } from "@/lib/bancos/fontes";
 import { importarNaConta, type ResultadoImportacao } from "@/lib/bancos/importar";
 import { MAX_ITENS_EXTRATO } from "@/lib/financas/extrato";
-import { ehPagamentoDeFatura } from "@/lib/financas/categorias";
-import { chaveDuplicata, normalizar } from "@/lib/financas/texto";
+import { linhaDoExtrato } from "@/lib/financas/do-extrato";
+import { normalizar } from "@/lib/financas/texto";
 import { aprenderCategorias } from "@/lib/lancamentos/servico";
 import { ErroVisivel, mensagemSegura } from "@/lib/seguranca";
 
@@ -193,22 +193,7 @@ export async function lancarDoExtrato(entrada: z.infer<typeof esquemaLancar>): P
       const valor = Number(i.valor_centavos);
       const entrou = valor > 0;
       if (p.tipo !== "transferencia" && (p.tipo === "entrada") !== entrou) throw new ErroVisivel(`“${p.descricao}” está com o tipo trocado.`);
-      const transferencia = p.tipo === "transferencia";
-      const outra = transferencia && p.outraContaId !== i.conta_id ? p.outraContaId : null;
-      const contaId = transferencia && entrou ? outra : i.conta_id;
-      return {
-        id: randomUUID() as string,
-        tipo: p.tipo,
-        valor_centavos: Math.abs(valor),
-        data: i.data,
-        descricao: p.descricao,
-        descricao_normalizada: normalizar(p.descricao),
-        conta_id: contaId,
-        conta_destino_id: transferencia ? (entrou ? i.conta_id : outra) : null,
-        categoria_id: p.tipo === "saida" ? p.categoriaId : null,
-        eh_pagamento_fatura: p.tipo === "saida" && ehPagamentoDeFatura(p.descricao),
-        chave_dedup: chaveDuplicata({ data: i.data, valorCentavos: Math.abs(valor), descricao: p.descricao, contaId }),
-      };
+      return linhaDoExtrato(randomUUID(), { id: i.id, contaId: i.conta_id, data: i.data, valorCentavos: valor }, p);
     });
     const { error } = await u.supabase.rpc("lancar_do_extrato", {
       p_linhas: linhas,

@@ -51,7 +51,7 @@ describe("sincronização", () => {
   const supabase = {
     rpc: (nome: string, args: Record<string, unknown>) => {
       chamadas.push({ nome, args });
-      return Promise.resolve({ data: { importadas: 3, ignoradas: 1, com_erro: 1 }, error: null });
+      return Promise.resolve({ data: { extrato: "x", importadas: 3, ignoradas: 1, com_erro: 1 }, error: null });
     },
   } as unknown as Parameters<typeof sincronizarConta>[0];
   const conta = { conexaoId: "cx", externoId: "sim-aurora-1", contaExterna: "aurora-cc", contaId: "c1", contaBanco: "final 1001" };
@@ -74,7 +74,7 @@ describe("sincronização", () => {
       }),
     };
     const r = await sincronizarConta(supabase, outro, conta, null, HOJE);
-    expect(r).toEqual({ ok: true, resultado: { importadas: 3, ignoradas: 1, comErro: 1 } });
+    expect(r).toEqual({ ok: true, resultado: { importadas: 3, ignoradas: 1, comErro: 1, extrato: "x" } });
     const p = chamadas.at(-1)!.args.p as { itens: { externo_id: string }[]; erros: unknown[]; origem: string };
     expect(p.origem).toBe("outro");
     expect(p.itens.map((i) => i.externo_id)).toEqual(["1"]);

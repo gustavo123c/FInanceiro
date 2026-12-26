@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { atualizarBancos } from "@/app/acoes-bancos";
 import { semQueda } from "@/lib/acao-cliente";
+import { resumoDoBanco } from "@/lib/bancos/resumo";
 import { useApp } from "./contexto";
 
 /** Espera a tela abrir antes de ir ao banco. */
@@ -30,9 +31,10 @@ export function BancosEmDia() {
       if (!r.ok) return; // ninguém pediu esta busca: sem internet, fica para a próxima
       if (r.falhas.length) toast({ mensagem: `Bancos: ${r.falhas[0]}`, tipo: "erro", duracao: 9000 });
       if (r.importadas) {
+        const espera = r.importadas - r.lancadas;
         toast({
-          mensagem: r.importadas === 1 ? "Chegou 1 transação nova do banco" : `Chegaram ${r.importadas} transações novas do banco`,
-          acao: { rotulo: "Conferir", executar: () => router.push("/conciliacao") },
+          mensagem: resumoDoBanco(r.importadas, r.lancadas),
+          acao: espera ? { rotulo: "Conferir", executar: () => router.push("/conciliacao") } : { rotulo: "Ver", executar: () => router.push("/transacoes") },
         });
       }
     }, ESPERA);

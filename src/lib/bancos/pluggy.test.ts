@@ -163,7 +163,7 @@ describe("Pluggy", () => {
 
   it("volta 60 dias a cada vez, porque a compra no cartão só fecha com a fatura", async () => {
     const { provedor, pedidos } = pluggy({ transacoes: { "": { results: [tx({})] } } });
-    const supabase = { rpc: async () => ({ data: { importadas: 1, ignoradas: 0, com_erro: 0 }, error: null }) } as unknown as Parameters<
+    const supabase = { rpc: async () => ({ data: { extrato: "x", importadas: 1, ignoradas: 0, com_erro: 0 }, error: null }) } as unknown as Parameters<
       typeof sincronizarConta
     >[0];
     const alvo = { conexaoId: "c", externoId: ITEM, contaExterna: CORRENTE, contaId: "k", contaBanco: "x" };
@@ -174,7 +174,7 @@ describe("Pluggy", () => {
     });
     expect(pedido).toEqual(["2026-10-26", HOJE]);
     expect(pedidos.find((p) => p.url.pathname === "/v2/transactions")!.url.searchParams.get("dateFrom")).toBe("2026-10-25");
-    expect(r).toEqual({ ok: true, resultado: { importadas: 1, ignoradas: 1, comErro: 0 } });
+    expect(r).toEqual({ ok: true, resultado: { importadas: 1, ignoradas: 1, comErro: 0, extrato: "x" } });
   });
 });
 

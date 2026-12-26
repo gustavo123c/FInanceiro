@@ -220,3 +220,9 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Autorização vencida:** a Pluggy devolve listas vazias, sem erro. O site confere a situação da conexão antes, para não dizer "nada novo".
 - **Busca automática ao abrir o site** (no máximo a cada 8 horas), com o acesso da própria pessoa. Uma tarefa agendada precisaria de uma função que gravasse sem ninguém conectado.
 - **Arquivo e sincronização na mesma conta:** os textos são diferentes, então o que já veio pelo outro caminho é reconhecido por dia e valor, um para um.
+
+## Gastos do banco que viram lançamento sozinhos
+
+- **Ligado por conexão** (`lancar_desde`), do dia em que a pessoa liga em diante, e só para o que chega naquela busca. O que já estava na Conciliação, foi separado ou cancelado não é lançado de novo.
+- **Só gastos sem nada parecido.** Mesmo valor a até 20 dias de um lançamento, de uma conta em aberto ou de uma conta fixa, em qualquer conta: espera a pessoa. Também esperam entradas, faturas, investimentos e transferências para o próprio nome. Melhor pedir uma conferência a mais do que contar um gasto duas vezes.
+- **Categoria pelo nome da loja, sem IA:** nada do extrato sai do site para isso. Do texto do banco vale só o nome de quem recebeu; o que a pessoa já corrigiu vem primeiro. Sem pista, fica sem categoria.

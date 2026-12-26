@@ -8,10 +8,12 @@ import {
   consultarTransacoes,
   desconectarInstituicao,
   desligarContaDoBanco,
+  lancarSozinho,
   ligarContaDoBanco,
   sincronizarConexao,
 } from "@/app/acoes-bancos";
 import type { ContaBancaria, Instituicao, TransacaoDoBanco } from "@/lib/bancos/tipos";
+import { resumoDoBanco } from "@/lib/bancos/resumo";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { Folha } from "@/components/ui/Folha";
@@ -31,6 +33,8 @@ export interface ConexaoVista {
   contas: ContaDaConexao[];
   erro: string | null;
   ultima: string | null;
+  /** Gastos novos viram lançamento sem esperar a conciliação */
+  lancaSozinho: boolean;
 }
 
 export function AvisoSimulado({ className = "" }: { className?: string }) {
@@ -168,6 +172,7 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
       const r = await semQueda(() => sincronizarConexao(c.id));
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       if (r.falhas.length) return toast({ mensagem: r.falhas.join(" · "), tipo: "erro", duracao: 9000 });
+      if (r.lancadas) return toast({ mensagem: resumoDoBanco(r.importadas, r.lancadas) });
       toast({
         mensagem: `${r.importadas} ${r.importadas === 1 ? "transação nova" : "transações novas"}, ${r.ignoradas} já ${r.ignoradas === 1 ? "estava" : "estavam"} aqui${r.comErro ? `, ${r.comErro} com erro` : ""}`,
       });
@@ -252,6 +257,31 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
           </li>
         ))}
       </ul>
+
+      {podeEditar && ligadas > 0 && (
+        <label className="border-borda flex min-h-11 cursor-pointer items-center justify-between gap-4 border-t py-3">
+          <span>
+            <span className="block text-[14px] font-medium">Lançar gastos novos sozinho</span>
+            <span className="text-texto-2 block text-[13px]">
+              Entram já com a categoria sugerida. O que parecer repetido e o dinheiro que entrar esperam na Conciliação.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="size-5 shrink-0 accent-[var(--marca)]"
+            checked={c.lancaSozinho}
+            disabled={pendente || sincronizando}
+            onChange={(e) => {
+              const ligar = e.target.checked;
+              rodar(
+                () => lancarSozinho(c.id, ligar),
+                ligar ? "Ligado. Vale para os gastos de hoje em diante" : "Desligado. Tudo volta a esperar na Conciliação",
+              );
+            }}
+          />
+        </label>
+      )}
 
       <Folha aberta={!!ligando} onFechar={() => setLigando(null)} titulo="Ligar conta">
         {ligando && (

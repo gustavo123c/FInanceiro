@@ -19,7 +19,7 @@ async function Conteudo() {
     <div className="mx-auto max-w-[900px] space-y-5">
       <div>
         <h1 className="titulo-pagina">Conciliação</h1>
-        <p className="text-texto-2 text-[13px]">O que veio do banco e ainda não foi ligado a um lançamento. Nada é conciliado sem você confirmar.</p>
+        <p className="text-texto-2 text-[13px]">O que veio do banco e ainda não foi ligado a um lançamento. Nada daqui é conciliado sem você confirmar.</p>
       </div>
       {pendencias.length === 0 ? (
         <div className="solta vazio">

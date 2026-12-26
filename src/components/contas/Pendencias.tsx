@@ -9,6 +9,7 @@ import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
 import { efeitoNaConta, sugerirPares } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
+import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import { LinhaPar } from "./LinhaPar";
 import { semQueda } from "@/lib/acao-cliente";
 
@@ -77,7 +78,7 @@ export function PendenciasDaConta({ conta, pendentes, candidatos, negados }: Pic
         ))}
         {soltos.slice(0, MOSTRAR).map((i) => (
           <li key={i.id} className="flex flex-wrap items-baseline gap-x-3 py-3 text-[14px]">
-            <span className="min-w-0 flex-1 truncate">{i.descricao}</span>
+            <span className="min-w-0 flex-1 truncate">{descricaoLimpa(i.descricao)}</span>
             <ValorLiquido centavos={i.valorCentavos} className="font-medium" />
             <span className="text-texto-3 w-full text-[12.5px]">{formatarData(i.data)} · Sem lançamento parecido</span>
           </li>

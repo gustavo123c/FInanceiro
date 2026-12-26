@@ -6,6 +6,8 @@ export interface ResultadoImportacao {
   importadas: number;
   ignoradas: number;
   comErro: number;
+  /** O extrato que guarda os itens novos */
+  extrato: string;
 }
 
 /** Quantos erros ficam detalhados no histórico. O total vai sempre. */
@@ -33,6 +35,6 @@ export async function importarNaConta(
     },
   });
   if (error) return { ok: false, error };
-  const r = data as { importadas: number; ignoradas: number; com_erro: number };
-  return { ok: true, resultado: { importadas: r.importadas, ignoradas: r.ignoradas, comErro: r.com_erro } };
+  const r = data as { extrato: string; importadas: number; ignoradas: number; com_erro: number };
+  return { ok: true, resultado: { importadas: r.importadas, ignoradas: r.ignoradas, comErro: r.com_erro, extrato: r.extrato } };
 }

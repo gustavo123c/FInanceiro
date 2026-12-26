@@ -6,6 +6,7 @@ import { ValorLiquido } from "@/components/ui/Valor";
 import { STATUS } from "@/lib/atividade";
 import type { sugerirPares } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
+import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
 
 export type Par = ReturnType<typeof sugerirPares>[number];
@@ -32,7 +33,7 @@ export function LinhaPar({
       <div className="min-w-0 flex-1 basis-64">
         <p className="flex items-baseline justify-between gap-3 text-[14px]">
           <span className="min-w-0 truncate" title={i.descricao}>
-            {i.descricao}
+            {descricaoLimpa(i.descricao)}
           </span>
           <ValorLiquido centavos={i.valorCentavos} className="shrink-0 font-medium" />
         </p>
