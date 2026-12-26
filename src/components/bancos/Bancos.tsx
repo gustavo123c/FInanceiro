@@ -291,7 +291,10 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
               e.preventDefault();
               rodar(
                 () => ligarContaDoBanco(c.id, ligando.conta.id, ligando.destino || null),
-                "Conta ligada. Sincronize para trazer as transações",
+                (r) =>
+                  r.porCompra
+                    ? "Cartão ligado. Cada compra passa a contar, e a fatura não conta de novo. Agora sincronize"
+                    : "Conta ligada. Sincronize para trazer as transações",
                 () => setLigando(null),
               );
             }}
@@ -311,6 +314,11 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
                 ))}
               </select>
             </label>
+            {ligando.conta.tipo === "cartao" && (
+              <p className="text-texto-2 text-[13px]">
+                Seus gastos passam a contar cada compra do cartão. O pagamento da fatura não conta de novo. Dá para mudar em Ajustes.
+              </p>
+            )}
             <div className="flex justify-end gap-2">
               <button type="button" className="btn btn-secundario" onClick={() => setLigando(null)}>
                 Voltar

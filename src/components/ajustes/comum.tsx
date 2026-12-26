@@ -33,18 +33,20 @@ export function Secao({
   );
 }
 
-type Res = { ok: true } | { ok: false; erro: string };
-
 /** Roda uma ação do servidor e mostra o aviso de sucesso ou erro. */
 export function useAcao() {
   const { toast } = useApp();
   const [pendente, iniciar] = useTransition();
-  function rodar(f: () => Promise<Res>, sucesso?: string, depois?: () => void) {
+  function rodar<T extends object>(
+    f: () => Promise<({ ok: true } & T) | { ok: false; erro: string }>,
+    sucesso?: string | ((r: T) => string),
+    depois?: () => void,
+  ) {
     iniciar(async () => {
       const r = await semQueda(f);
       if (!r.ok) toast({ mensagem: r.erro, tipo: "erro" });
       else {
-        if (sucesso) toast({ mensagem: sucesso });
+        if (sucesso) toast({ mensagem: typeof sucesso === "string" ? sucesso : sucesso(r) });
         depois?.();
       }
     });

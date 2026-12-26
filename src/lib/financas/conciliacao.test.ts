@@ -122,6 +122,11 @@ describe("tipo provável e saldo inicial", () => {
     expect(tipoProvavel(100, "PIX RECEBIDO")).toBe("entrada");
     expect(tipoProvavel(-100, "TED MESMA TITULARIDADE")).toBe("transferencia");
   });
+  it("pagamento da fatura visto do cartão não é dinheiro que entrou; estorno é", () => {
+    expect(tipoProvavel(100, "Pagamento recebido", true)).toBe("transferencia");
+    expect(tipoProvavel(100, "Estorno de compra", true)).toBe("entrada");
+    expect(tipoProvavel(100, "Pagamento recebido")).toBe("entrada");
+  });
   it("volta do saldo do banco até o começo do período", () => {
     const e = { itens: [{ valorCentavos: -2000 }, { valorCentavos: 500 }], inicio: "2026-12-01", fim: "2026-12-10" };
     expect(saldoNoInicio({ ...e, saldo: { centavos: 10000, data: "2026-12-10" } })).toEqual({ centavos: 11500, data: "2026-12-01" });

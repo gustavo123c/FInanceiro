@@ -85,7 +85,7 @@ export function Conciliacao({
   const sugerida = (descricao: string) => catPorNome.get(categoriaDaLista(sugerirCategoria(descricao, dados.regras), [...catPorNome.keys()]) ?? "") ?? null;
   const edicao = (i: ItemExtrato): Edicao => ({
     marcado: true,
-    tipo: tipoProvavel(i.valorCentavos, i.descricao),
+    tipo: tipoProvavel(i.valorCentavos, i.descricao, conta.tipo === "cartao"),
     descricao: descricaoLimpa(i.descricao),
     categoriaId: sugerida(i.descricao),
     outraContaId: null,

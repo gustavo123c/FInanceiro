@@ -82,18 +82,26 @@ export async function conectarInstituicao(instituicaoId: string): Promise<R> {
   });
 }
 
+/** Com as compras do cartão chegando uma a uma, contar também a fatura somaria o mesmo gasto duas vezes. */
+async function contarPorCompra(u: Sessao): Promise<boolean> {
+  const { data, error } = await u.supabase.from("usuarios").update({ modo_cartao: "por_compra" }).eq("id", u.id).eq("modo_cartao", "so_fatura").select("id");
+  if (error) throw new Error(error.code);
+  return data.length > 0;
+}
+
 /** Liga uma conta do banco a uma conta do Saldo. contaId null cria a conta. */
-export async function ligarContaDoBanco(conexaoId: string, contaExterna: string, contaId: string | null): Promise<R> {
+export async function ligarContaDoBanco(conexaoId: string, contaExterna: string, contaId: string | null): Promise<R<{ porCompra: boolean }>> {
   return executar(true, async (u) => {
     const conexao = await conexaoAtiva(u, conexaoId);
     const doBanco = (await conexao.api.contas(conexao.externo_id)).find((c) => c.id === externa.parse(contaExterna));
     if (!doBanco) throw new ErroVisivel("O banco não encontrou essa conta.");
     const ligacao = { conexao_id: conexao.id, conta_externa: doBanco.id };
+    const ligada = async () => ({ ok: true as const, porCompra: doBanco.tipo === "cartao" && (await contarPorCompra(u)) });
     if (contaId === null) {
       const nome = `${doBanco.nome} · ${conexao.instituicao}`.slice(0, 60);
       const { error } = await u.supabase.from("contas").insert({ nome, tipo: doBanco.tipo, final_conta: doBanco.final || null, ...ligacao });
       if (error) throw error.code === "23505" ? new ErroVisivel("Essa conta do banco já está ligada.") : new Error(error.code);
-      return { ok: true };
+      return ligada();
     }
     const { data, error } = await u.supabase
       .from("contas")
@@ -104,7 +112,7 @@ export async function ligarContaDoBanco(conexaoId: string, contaExterna: string,
       .select("id");
     if (error) throw error.code === "23505" ? new ErroVisivel("Essa conta do banco já está ligada.") : new Error(error.code);
     if (!data.length) throw new ErroVisivel("Essa conta já está ligada a um banco ou foi arquivada.");
-    return { ok: true };
+    return ligada();
   });
 }
 

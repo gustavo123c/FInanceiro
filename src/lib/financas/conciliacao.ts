@@ -131,8 +131,10 @@ export function sugerirPares(itens: ItemParaCasar[], candidatos: Candidato[], ne
 }
 
 /** Tipo provável de um item que ainda não foi lançado (a pessoa confere antes de salvar). */
-export function tipoProvavel(valorCentavos: number, descricao: string): TipoMovimento {
+export function tipoProvavel(valorCentavos: number, descricao: string, noCartao = false): TipoMovimento {
   const d = normalizar(descricao);
+  // Na conta do cartão, "Pagamento recebido" é a própria pessoa pagando a fatura.
+  if (noCartao && valorCentavos > 0 && /\b(pagamento|pagto|pgto)\b/.test(d)) return "transferencia";
   if (/\b(mesma titularidade|entre contas|contas proprias)\b/.test(d)) return "transferencia";
   if (valorCentavos < 0) return /\b(aplicacao|aplic|cdb|rdb|lci|lca|tesouro direto|investimento)\b/.test(d) ? "investimento" : "saida";
   return /\b(resgate|resg)\b/.test(d) ? "transferencia" : "entrada";

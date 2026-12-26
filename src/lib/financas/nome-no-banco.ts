@@ -12,8 +12,32 @@ const COMPRA =
 const TRANSFERENCIA =
   /^(?:transfer[eê]ncia|transf\.?|pix|ted|doc)\s*(?:pix\s*)?[-–]?\s*(?:enviad[ao]|realizad[ao]|recebid[ao])(?:\s+(?:pelo|via|por)\s+pix)?(?:\s+para)?[\s|:–-]+/i;
 /** "PAG*", "MP *", "RP3*": a maquininha ou o meio de pagamento. Os que dizem qual é a loja ficam. */
-const MAQUININHA = /^([a-z0-9. ]{2,14}?)\s*\*\s*/i;
-const LOJAS_NO_CODIGO: Record<string, string> = { ifd: "iFood", ifood: "iFood", htm: "Hotmart", uber: "Uber", "99": "99", "99app": "99", zig: "Zig" };
+const MAQUININHA = /^((?=[^*]*[a-z]|99)[a-z0-9. ]{2,14}?)\s*\*\s*/i;
+/** No cartão, o 99 escreve só a hora da corrida: "Pop 10dez 00h09min". */
+const CORRIDA_99 = /^pop\s+\d{1,2}\s?[a-z]{3}\s+\d{1,2}h\d{2}/i;
+const LOJAS_NO_CODIGO: Record<string, string> = {
+  ifd: "iFood",
+  ifood: "iFood",
+  htm: "Hotmart",
+  uber: "Uber",
+  "uber uber": "Uber",
+  "99": "99",
+  "99app": "99",
+  "99food": "99Food",
+  zig: "Zig",
+};
+
+/** "IFD*Sushi" vira "iFood Sushi"; "PAG*Loja" vira "Loja". null sem código de maquininha. */
+function semCodigo(nome: string): string | null {
+  const codigo = MAQUININHA.exec(nome);
+  if (!codigo) return null;
+  const resto = nome.slice(codigo[0].length).trim();
+  if (/^uber ?rides?$/i.test(resto)) return "Uber";
+  const loja = LOJAS_NO_CODIGO[normalizar(codigo[1])];
+  if (!loja) return resto || codigo[1];
+  // "Uber *Trip Help.U" e "99food *99food" não dizem mais nada.
+  return !resto || normalizar(resto) === normalizar(loja) || (loja === "Uber" && /^trip\b/i.test(resto)) ? loja : `${loja} ${resto}`;
+}
 
 /** null quando o texto não é de banco: foi a pessoa que escreveu. */
 export function nomeNoBanco(descricao: string): NomeNoBanco | null {
@@ -22,19 +46,17 @@ export function nomeNoBanco(descricao: string): NomeNoBanco | null {
     ["transferencia", TRANSFERENCIA],
   ] as const) {
     if (!inicio.test(descricao)) continue;
-    let nome = descricao
+    const nome = descricao
       .replace(inicio, "")
       .replace(/^\d{2}\/\d{2}(?:\/\d{2,4})?\s*(?:\d{2}:\d{2})?\s*/, "")
       .trim();
-    const codigo = MAQUININHA.exec(nome);
-    if (codigo) {
-      const loja = LOJAS_NO_CODIGO[normalizar(codigo[1])];
-      const resto = nome.slice(codigo[0].length).trim();
-      nome = loja ? `${loja} ${resto}`.trim() : resto || codigo[1];
-    }
-    return normalizar(nome) ? { forma, nome } : null;
+    const limpo = semCodigo(nome) ?? nome;
+    return normalizar(limpo) ? { forma, nome: limpo } : null;
   }
-  return null;
+  // No extrato do cartão vem só a loja, sem "Compra no crédito".
+  if (CORRIDA_99.test(descricao)) return { forma: "compra", nome: "99 Pop" };
+  const doCartao = semCodigo(descricao.trim());
+  return doCartao && normalizar(doCartao) ? { forma: "compra", nome: doCartao } : null;
 }
 
 /** O texto que vai para o lançamento: "COXINHA E CIA" vira "Coxinha e Cia". */
