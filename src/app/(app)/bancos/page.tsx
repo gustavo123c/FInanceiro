@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Landmark } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
-import { AvisoSimulado, Conexao, NovaConexao, type ConexaoVista } from "@/components/bancos/Bancos";
+import { AvisoSimulado, Conexao, NovaConexao, NovaPorCodigo, type ConexaoVista } from "@/components/bancos/Bancos";
 import { HistoricoSincronizacoes } from "@/components/contas/Historico";
-import { bancosDisponiveis, obterProvedor, provedorAtual } from "@/lib/bancos/indice";
-import { ErroProvedor } from "@/lib/bancos/tipos";
+import { obterProvedor, provedorAtual } from "@/lib/bancos/indice";
+import { ErroProvedor, type ProvedorBancario } from "@/lib/bancos/tipos";
 import { exigirUsuario, listarSincronizacoes, type Cliente } from "@/lib/dados";
 import { FUSO } from "@/lib/financas/datas";
 
@@ -16,8 +16,7 @@ const quando = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle:
 
 type LinhaConexao = { id: string; provedor: string; instituicao: string; externo_id: string; sincronizacoes: { terminada_em: string }[] };
 
-async function carregar(supabase: Cliente) {
-  const provedor = provedorAtual();
+async function carregar(supabase: Cliente, provedor: ProvedorBancario, empresaId: string) {
   const [conexoes, contas, historico, instituicoes] = await Promise.all([
     supabase
       .from("conexoes_bancarias")
@@ -36,7 +35,7 @@ async function carregar(supabase: Cliente) {
     conexoes.data.map(async (c): Promise<ConexaoVista> => {
       const base = { id: c.id, instituicao: c.instituicao, ultima: c.sincronizacoes[0] ? quando.format(new Date(c.sincronizacoes[0].terminada_em)) : null };
       try {
-        const api = obterProvedor(c.provedor);
+        const api = obterProvedor(c.provedor, empresaId);
         const lista = await api.contas(c.externo_id);
         let erro: string | null = null;
         // O banco fora do ar não derruba a página: a conta aparece sem saldo.
@@ -66,9 +65,10 @@ async function carregar(supabase: Cliente) {
 }
 
 async function Conteudo() {
-  const { supabase } = await exigirUsuario();
-  if (!bancosDisponiveis()) notFound();
-  const { vistas, historico, simulado, livres, instituicoes } = await carregar(supabase);
+  const { supabase, empresa } = await exigirUsuario();
+  const provedor = provedorAtual(empresa.id);
+  if (!provedor) notFound();
+  const { vistas, historico, simulado, livres, instituicoes } = await carregar(supabase, provedor, empresa.id);
   return (
     <div className="mx-auto max-w-[900px] space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -76,7 +76,7 @@ async function Conteudo() {
           <h1 className="titulo-pagina">Bancos</h1>
           <p className="text-texto-2 text-[13px]">Conecte uma instituição, ligue as contas e traga as transações para conciliar.</p>
         </div>
-        <NovaConexao instituicoes={instituicoes} />
+        {provedor.porCodigo ? <NovaPorCodigo /> : <NovaConexao instituicoes={instituicoes} />}
       </div>
       {simulado && <AvisoSimulado />}
       {vistas.length === 0 ? (

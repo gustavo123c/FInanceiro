@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
+import { itensNaConta, semOsDeOutraFonte } from "@/lib/bancos/fontes";
 import { importarNaConta, type ResultadoImportacao } from "@/lib/bancos/importar";
 import { MAX_ITENS_EXTRATO } from "@/lib/financas/extrato";
 import { ehPagamentoDeFatura } from "@/lib/financas/categorias";
@@ -85,9 +86,11 @@ export async function enviarExtrato(entrada: z.infer<typeof esquemaExtrato>): Pr
   return editar(async (u) => {
     const iniciadaEm = new Date().toISOString();
     const e = esquemaExtrato.parse(entrada);
-    const r = await importarNaConta(u.supabase, { ...e, iniciadaEm });
+    // Numa conta que também sincroniza com o banco, o que já veio por lá não entra de novo pelo arquivo.
+    const itens = semOsDeOutraFonte(e.itens, await itensNaConta(u.supabase, e.contaId, e.origem, e.inicio, e.fim));
+    const r = await importarNaConta(u.supabase, { ...e, itens, iniciadaEm });
     if (!r.ok) falhou(r.error);
-    return { ok: true, ...r.resultado! };
+    return { ok: true, ...r.resultado!, ignoradas: r.resultado!.ignoradas + e.itens.length - itens.length };
   });
 }
 

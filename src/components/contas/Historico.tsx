@@ -10,7 +10,7 @@ const quando = new Intl.DateTimeFormat("pt-BR", {
   second: "2-digit",
   timeZone: "America/Sao_Paulo",
 });
-const ORIGENS: Record<string, string> = { ofx: "Arquivo OFX", csv: "Arquivo CSV", simulado: "Banco simulado" };
+const ORIGENS: Record<string, string> = { ofx: "Arquivo OFX", csv: "Arquivo CSV", pluggy: "Banco, pela Pluggy", simulado: "Banco simulado" };
 const SITUACOES = {
   concluida: { rotulo: "Concluída", tom: "ok" },
   com_erros: { rotulo: "Com erros", tom: "alerta" },

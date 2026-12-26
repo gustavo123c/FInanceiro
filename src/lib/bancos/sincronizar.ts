@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { somarDias } from "../financas/datas";
 import { MAX_ITENS_EXTRATO, normalizarTransacao, type ErroLinha, type ExtratoLido } from "../financas/extrato";
+import { semOsDeOutraFonte, type ItemNaConta } from "./fontes";
 import { importarNaConta, type ResultadoImportacao } from "./importar";
 import { ErroProvedor, type ProvedorBancario } from "./tipos";
 
@@ -11,8 +12,8 @@ export const DIAS_NA_PRIMEIRA = 90;
 export const DIAS_DE_FOLGA = 7;
 const MAX_PAGINAS = 500;
 
-export const inicioDaBusca = (ultimoFim: string | null, hoje: string) =>
-  ultimoFim ? somarDias(ultimoFim < hoje ? ultimoFim : hoje, -DIAS_DE_FOLGA) : somarDias(hoje, -DIAS_NA_PRIMEIRA);
+export const inicioDaBusca = (ultimoFim: string | null, hoje: string, folga = DIAS_DE_FOLGA) =>
+  ultimoFim ? somarDias(ultimoFim < hoje ? ultimoFim : hoje, -folga) : somarDias(hoje, -DIAS_NA_PRIMEIRA);
 
 /** Lê todas as páginas e padroniza. A linha do erro é a posição da transação na resposta do banco. */
 export async function lerDoProvedor(
@@ -29,7 +30,7 @@ export async function lerDoProvedor(
     const r = await provedor.transacoes(alvo.externoId, alvo.contaId, { ...periodo, cursor });
     for (const bruta of r.itens) {
       linha += 1;
-      const t = normalizarTransacao({ ...bruta, externoId: bruta.id });
+      const t = normalizarTransacao({ ...bruta, externoId: bruta.idMuda ? null : bruta.id });
       if (typeof t === "string") erros.push({ linha, motivo: t });
       else itens.push(t);
     }
@@ -50,24 +51,28 @@ export async function sincronizarConta(
   alvo: { conexaoId: string; externoId: string; contaExterna: string; contaId: string; contaBanco: string },
   ultimoFim: string | null,
   hoje: string,
+  /** O que já está na conta nesse período, para não repetir o que veio de um arquivo */
+  jaNaConta?: (de: string, ate: string) => Promise<ItemNaConta[]>,
 ): Promise<{ ok: true; resultado: ResultadoImportacao } | { ok: false; erro: string }> {
   const iniciadaEm = new Date().toISOString();
   let erro: string;
   try {
-    const lido = await lerDoProvedor(
-      provedor,
-      { externoId: alvo.externoId, contaId: alvo.contaExterna, contaBanco: alvo.contaBanco },
-      { de: inicioDaBusca(ultimoFim, hoje), ate: hoje },
-    );
+    const periodo = { de: inicioDaBusca(ultimoFim, hoje, provedor.folga), ate: hoje };
+    const [lido, existentes] = await Promise.all([
+      lerDoProvedor(provedor, { externoId: alvo.externoId, contaId: alvo.contaExterna, contaBanco: alvo.contaBanco }, periodo),
+      jaNaConta?.(periodo.de, periodo.ate) ?? [],
+    ]);
+    const itens = semOsDeOutraFonte(lido.itens, existentes);
     const r = await importarNaConta(supabase, {
       ...lido,
+      itens,
       contaId: alvo.contaId,
       conexaoId: alvo.conexaoId,
       origem: provedor.id,
       nomeArquivo: `Sincronização ${provedor.nome}`,
       iniciadaEm,
     });
-    if (r.ok) return r;
+    if (r.ok) return { ok: true, resultado: { ...r.resultado, ignoradas: r.resultado.ignoradas + lido.itens.length - itens.length } };
     erro = r.error.code === "P0001" && r.error.message ? r.error.message : "Não foi possível gravar as transações.";
   } catch (e) {
     erro = e instanceof ErroProvedor ? e.message : "Não foi possível falar com o banco.";

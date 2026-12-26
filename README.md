@@ -125,7 +125,7 @@ sessão, e o PDF anexado abriu como PDF.
 | Relatórios               | `/relatorios`   | Fluxo de caixa, a pagar, a receber, lançamentos, por categoria, centro de custo e empreendimento; CSV |
 | A pagar e a receber      | `/vencimentos`  | Contas com vencimento, situação (aberta, paga/recebida, vencida, cancelada), baixa e parcelas |
 | Conciliação              | `/conciliacao`  | Pendências de todas as contas, com sugestões para confirmar ou recusar                      |
-| Bancos                   | `/bancos`       | Conectar, consultar, sincronizar e desconectar a instituição simulada, histórico de sincronizações |
+| Bancos                   | `/bancos`       | Conectar, consultar, sincronizar e desconectar bancos (Pluggy ou simulado), histórico de sincronizações |
 | Contas                   | `/contas/[id]`  | Importar extrato OFX ou CSV com prévia, conciliar, desfazer, saldo do site e do banco        |
 | Documentos               | `/documentos`   | Todos os arquivos, com busca e filtros; também dentro de cada lançamento e cadastro          |
 | Cadastros                | `/cadastros`    | Empresas e titulares (PF e PJ), clientes e fornecedores, atalhos para contas, categorias, centros de custo e empreendimentos |
@@ -156,10 +156,17 @@ mesmo extrato de novo não duplica, e duas compras iguais no mesmo dia continuam
 sincronização fica registrada com início, fim, origem e quantidades importada, ignorada e com erro.
 
 A interface de provedor está em `src/lib/bancos/tipos.ts` (`ProvedorBancario`: listar instituições e contas, saldos,
-transações paginadas, desconectar). Hoje só existe o **provedor simulado** (`src/lib/bancos/simulado.ts`), com dados
-inventados e o aviso "Ambiente simulado" nas telas. Para incluir um provedor real, crie outra implementação da mesma
-interface e registre em `src/lib/bancos/indice.ts`. Telas, sincronização e regras não mudam. Enquanto só houver o
-simulado, a tela Bancos fica escondida em produção; `BANCOS_SIMULADOS=1` a mostra na demonstração em Docker.
+transações paginadas, desconectar). Há dois provedores, registrados em `src/lib/bancos/indice.ts`:
+
+- **Pluggy** (`src/lib/bancos/pluggy.ts`): Open Finance, só leitura, com o acesso pessoal gratuito do Pluggy Passport.
+  Precisa de `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_EMPRESA` no servidor. Vale **só para a empresa de
+  `PLUGGY_EMPRESA`**; para as outras, a tela Bancos não existe. O Client Secret vence em 180 dias. O site busca novidades
+  ao abrir, no máximo a cada 8 horas.
+- **Simulado** (`src/lib/bancos/simulado.ts`): dados inventados e o aviso "Ambiente simulado". Fica escondido em
+  produção; `BANCOS_SIMULADOS=1` o mostra na demonstração em Docker.
+
+Se a mesma conta recebe arquivos e a sincronização, `src/lib/bancos/fontes.ts` compara por dia e valor para nada entrar
+duas vezes.
 
 ## Documentos
 

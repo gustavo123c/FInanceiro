@@ -14,6 +14,7 @@ import type { Preenchido } from "./ModalAdicionar";
 import { useMes } from "./navegacao";
 import { BarraTopo, Lateral } from "./Lateral";
 import { NavegacaoFluida } from "./NavegacaoFluida";
+import { BancosEmDia } from "./BancosEmDia";
 import { Conexao } from "./Conexao";
 import { TransicaoMes } from "./TransicaoMes";
 import { PuxarAtualizar } from "./PuxarAtualizar";
@@ -190,6 +191,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         <BarraInferior />
         <TransicaoMes />
         <PuxarAtualizar />
+        <BancosEmDia />
         {(livre || compartilhar) && <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />}
         {(livre || assistente.aberto) && (
           <Assistente aberta={assistente.aberto} pedido={assistente.pergunta} onFechar={() => setAssistente({ aberto: false })} />

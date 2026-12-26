@@ -5,7 +5,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
-import { bancosDisponiveis, obterProvedor, provedorAtual } from "@/lib/bancos/indice";
+import { obterProvedor, provedorAtual } from "@/lib/bancos/indice";
+import { itensNaConta } from "@/lib/bancos/fontes";
 import { sincronizarConta } from "@/lib/bancos/sincronizar";
 import { ErroProvedor, type TransacaoDoBanco } from "@/lib/bancos/tipos";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -18,7 +19,7 @@ const uuid = z.uuid();
 const externa = z.string().min(1).max(200);
 const GENERICA = "Não foi possível concluir agora. Tente de novo.";
 
-async function executar<T extends object>(exigeEditar: boolean, f: (u: Sessao) => Promise<{ ok: true } & T>): Promise<R<T>> {
+async function executar<T extends object>(exigeEditar: boolean | "sem recarregar", f: (u: Sessao) => Promise<{ ok: true } & T>): Promise<R<T>> {
   const u = await usuarioAtual();
   if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
   try {
@@ -27,7 +28,7 @@ async function executar<T extends object>(exigeEditar: boolean, f: (u: Sessao) =
       if (!pode) throw new ErroVisivel("Seu acesso é só de consulta.");
     }
     const r = await f(u);
-    if (exigeEditar) revalidatePath("/", "layout");
+    if (exigeEditar === true) revalidatePath("/", "layout");
     return r;
   } catch (e) {
     if (e instanceof ErroProvedor) return { ok: false, erro: e.message };
@@ -35,27 +36,37 @@ async function executar<T extends object>(exigeEditar: boolean, f: (u: Sessao) =
   }
 }
 
-async function conexaoAtiva(u: Sessao, id: string) {
-  const { data } = await u.supabase
-    .from("conexoes_bancarias")
-    .select("id, provedor, instituicao, externo_id")
-    .eq("id", uuid.parse(id))
-    .eq("situacao", "ativa")
-    .maybeSingle<{ id: string; provedor: string; instituicao: string; externo_id: string }>();
-  if (!data) throw new ErroVisivel("Essa conexão foi desfeita. Atualize a página.");
-  return { ...data, api: obterProvedor(data.provedor) };
+async function empresaAtual(u: Sessao): Promise<string> {
+  const { data } = await u.supabase.rpc("empresa_atual");
+  if (!data) throw new ErroVisivel("Sua sessão expirou. Entre de novo.");
+  return data as string;
 }
 
+async function conexaoAtiva(u: Sessao, id: string) {
+  const [{ data }, empresa] = await Promise.all([
+    u.supabase
+      .from("conexoes_bancarias")
+      .select("id, provedor, instituicao, externo_id")
+      .eq("id", uuid.parse(id))
+      .eq("situacao", "ativa")
+      .maybeSingle<{ id: string; provedor: string; instituicao: string; externo_id: string }>(),
+    empresaAtual(u),
+  ]);
+  if (!data) throw new ErroVisivel("Essa conexão foi desfeita. Atualize a página.");
+  return { ...data, api: obterProvedor(data.provedor, empresa) };
+}
+
+/** instituicaoId é a da lista ou, nos provedores que pedem, o código da conexão. */
 export async function conectarInstituicao(instituicaoId: string): Promise<R> {
   return executar(true, async (u) => {
-    if (!bancosDisponiveis()) throw new ErroVisivel("A conexão com bancos ainda não está disponível.");
-    const provedor = provedorAtual();
+    const provedor = provedorAtual(await empresaAtual(u));
+    if (!provedor) throw new ErroVisivel("A conexão com bancos ainda não está disponível.");
     const { externoId, instituicao } = await provedor.conectar(externa.parse(instituicaoId));
     const { data: jaTem } = await u.supabase
       .from("conexoes_bancarias")
       .select("id")
       .eq("provedor", provedor.id)
-      .eq("instituicao", instituicao)
+      .eq(provedor.porCodigo ? "externo_id" : "instituicao", provedor.porCodigo ? externoId : instituicao)
       .eq("situacao", "ativa")
       .limit(1);
     const { error } = jaTem?.length
@@ -79,7 +90,7 @@ export async function ligarContaDoBanco(conexaoId: string, contaExterna: string,
     const ligacao = { conexao_id: conexao.id, conta_externa: doBanco.id };
     if (contaId === null) {
       const nome = `${doBanco.nome} · ${conexao.instituicao}`.slice(0, 60);
-      const { error } = await u.supabase.from("contas").insert({ nome, tipo: doBanco.tipo, final_conta: doBanco.final, ...ligacao });
+      const { error } = await u.supabase.from("contas").insert({ nome, tipo: doBanco.tipo, final_conta: doBanco.final || null, ...ligacao });
       if (error) throw error.code === "23505" ? new ErroVisivel("Essa conta do banco já está ligada.") : new Error(error.code);
       return { ok: true };
     }
@@ -104,48 +115,80 @@ export async function desligarContaDoBanco(contaId: string): Promise<R> {
   });
 }
 
+type Total = { importadas: number; ignoradas: number; comErro: number; falhas: string[] };
+
 /** Busca as transações novas de todas as contas ligadas. Uma conta com erro não impede as outras. */
-export async function sincronizarConexao(conexaoId: string): Promise<R<{ importadas: number; ignoradas: number; comErro: number; falhas: string[] }>> {
-  return executar(true, async (u) => {
-    const conexao = await conexaoAtiva(u, conexaoId);
-    const { data: contas, error } = await u.supabase
-      .from("contas")
-      .select("id, nome, conta_externa, final_conta")
-      .eq("conexao_id", conexao.id)
-      .order("criado_em")
-      .returns<{ id: string; nome: string; conta_externa: string; final_conta: string | null }[]>();
+async function trazerNovas(u: Sessao, conexao: Awaited<ReturnType<typeof conexaoAtiva>>): Promise<Total> {
+  const { data: contas, error } = await u.supabase
+    .from("contas")
+    .select("id, nome, conta_externa, final_conta")
+    .eq("conexao_id", conexao.id)
+    .order("criado_em")
+    .returns<{ id: string; nome: string; conta_externa: string; final_conta: string | null }[]>();
+  if (error) throw new Error(error.code);
+  if (!contas.length) throw new ErroVisivel("Ligue pelo menos uma conta antes de sincronizar.");
+  const total = { importadas: 0, ignoradas: 0, comErro: 0, falhas: [] as string[] };
+  for (const c of contas) {
+    const { data: ultimo } = await u.supabase
+      .from("extratos")
+      .select("fim")
+      .eq("conta_id", c.id)
+      .eq("origem", conexao.provedor)
+      .is("cancelado_em", null)
+      .order("fim", { ascending: false })
+      .limit(1)
+      .maybeSingle<{ fim: string }>();
+    const r = await sincronizarConta(
+      u.supabase,
+      conexao.api,
+      {
+        conexaoId: conexao.id,
+        externoId: conexao.externo_id,
+        contaExterna: c.conta_externa,
+        contaId: c.id,
+        contaBanco: `${conexao.instituicao}${c.final_conta ? ` · final ${c.final_conta}` : ""}`.slice(0, 40),
+      },
+      ultimo?.fim ?? null,
+      hojeISO(),
+      (de, ate) => itensNaConta(u.supabase, c.id, conexao.provedor, de, ate),
+    );
+    if (r.ok) {
+      total.importadas += r.resultado.importadas;
+      total.ignoradas += r.resultado.ignoradas;
+      total.comErro += r.resultado.comErro;
+    } else total.falhas.push(`${c.nome}: ${r.erro}`);
+  }
+  return total;
+}
+
+export async function sincronizarConexao(conexaoId: string): Promise<R<Total>> {
+  return executar(true, async (u) => ({ ok: true, ...(await trazerNovas(u, await conexaoAtiva(u, conexaoId))) }));
+}
+
+/** De quanto em quanto tempo o site procura novidades sozinho. */
+const HORAS_ENTRE_BUSCAS = 8;
+
+/** Chamada quando o site abre: atualiza as conexões de verdade que estão há horas sem sincronizar. */
+export async function atualizarBancos(): Promise<R<{ importadas: number; falhas: string[] }>> {
+  return executar("sem recarregar", async (u) => {
+    const { data, error } = await u.supabase
+      .from("conexoes_bancarias")
+      .select("id, contas(id), sincronizacoes(terminada_em)")
+      .eq("situacao", "ativa")
+      .neq("provedor", "simulado")
+      .order("terminada_em", { referencedTable: "sincronizacoes", ascending: false })
+      .limit(1, { referencedTable: "sincronizacoes" })
+      .returns<{ id: string; contas: { id: string }[]; sincronizacoes: { terminada_em: string }[] }[]>();
     if (error) throw new Error(error.code);
-    if (!contas.length) throw new ErroVisivel("Ligue pelo menos uma conta antes de sincronizar.");
-    const total = { importadas: 0, ignoradas: 0, comErro: 0, falhas: [] as string[] };
-    for (const c of contas) {
-      const { data: ultimo } = await u.supabase
-        .from("extratos")
-        .select("fim")
-        .eq("conta_id", c.id)
-        .eq("origem", conexao.provedor)
-        .is("cancelado_em", null)
-        .order("fim", { ascending: false })
-        .limit(1)
-        .maybeSingle<{ fim: string }>();
-      const r = await sincronizarConta(
-        u.supabase,
-        conexao.api,
-        {
-          conexaoId: conexao.id,
-          externoId: conexao.externo_id,
-          contaExterna: c.conta_externa,
-          contaId: c.id,
-          contaBanco: `${conexao.instituicao}${c.final_conta ? ` · final ${c.final_conta}` : ""}`.slice(0, 40),
-        },
-        ultimo?.fim ?? null,
-        hojeISO(),
-      );
-      if (r.ok) {
-        total.importadas += r.resultado.importadas;
-        total.ignoradas += r.resultado.ignoradas;
-        total.comErro += r.resultado.comErro;
-      } else total.falhas.push(`${c.nome}: ${r.erro}`);
+    const limite = Date.now() - HORAS_ENTRE_BUSCAS * 3600_000;
+    const atrasadas = data.filter((c) => c.contas.length && !(c.sincronizacoes[0] && Date.parse(c.sincronizacoes[0].terminada_em) > limite));
+    const total = { importadas: 0, falhas: [] as string[] };
+    for (const c of atrasadas) {
+      const r = await trazerNovas(u, await conexaoAtiva(u, c.id));
+      total.importadas += r.importadas;
+      total.falhas.push(...r.falhas);
     }
+    if (total.importadas) revalidatePath("/", "layout");
     return { ok: true, ...total };
   });
 }

@@ -210,3 +210,13 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - "transferi 200 para poupança" vira transferência só quando a conta existe no site. Sem ela, guardar é investimento e tirar de lá é entrada, nunca gasto.
 - "Beleza", "Pets", "Impostos e taxas" e "Doações" são reconhecidas, mas só aparecem para quem criou uma categoria assim. O site não cria categoria nova sozinho.
 - No "Pergunte", gasto e entrada são só o que já foi pago; o que está em aberto aparece à parte ("Fora R$ 350,00 de contas ainda não pagas"). As metas seguem a Visão geral: o mês inteiro.
+
+## Ligação com o banco (Pluggy)
+
+- **Só para uma empresa.** O acesso gratuito da Pluggy é pessoal: lê as contas de quem o criou, sem saber quem está pedindo. Por isso o servidor compara a empresa com `PLUGGY_EMPRESA` em toda ação, também numa conexão gravada direto pela API do banco de dados. Sem essa variável, fica desligado.
+- **Código da conexão colado à mão:** o acesso pessoal não lista as conexões da pessoa.
+- **Códigos das transações:** o da Pluggy pode mudar quando a fatura fecha. Vale o do próprio banco (`providerId`); sem ele, data, valor e descrição.
+- **Cartão:** a compra da fatura aberta entra na hora se tiver o código do banco; se não, só quando a fatura fecha. Por isso cada busca volta 60 dias. O saldo não é mostrado, porque o que vem é o limite usado, com parcelas futuras.
+- **Autorização vencida:** a Pluggy devolve listas vazias, sem erro. O site confere a situação da conexão antes, para não dizer "nada novo".
+- **Busca automática ao abrir o site** (no máximo a cada 8 horas), com o acesso da própria pessoa. Uma tarefa agendada precisaria de uma função que gravasse sem ninguém conectado.
+- **Arquivo e sincronização na mesma conta:** os textos são diferentes, então o que já veio pelo outro caminho é reconhecido por dia e valor, um para um.

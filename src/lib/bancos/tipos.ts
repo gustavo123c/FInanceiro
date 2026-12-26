@@ -18,6 +18,8 @@ export interface ContaBancaria {
 /** Como o provedor manda, antes de conferir e padronizar (normalizarTransacao). */
 export interface TransacaoDoBanco {
   id: string;
+  /** O código não é estável: reconhece a transação pela data, valor e descrição */
+  idMuda?: boolean;
   data: string;
   /** centavos: positivo entrou, negativo saiu */
   valorCentavos: number | null;
@@ -35,11 +37,16 @@ export interface ProvedorBancario {
   nome: string;
   /** Dados inventados: as telas mostram o aviso "Ambiente simulado" */
   simulado: boolean;
+  /** A pessoa conecta colando o código da conexão, em vez de escolher numa lista */
+  porCodigo?: boolean;
+  /** Quantos dias voltar a cada sincronização, se o padrão não bastar */
+  folga?: number;
   instituicoes(): Promise<Instituicao[]>;
   /** Cria a conexão no provedor. externoId identifica a conexão nas outras chamadas. */
   conectar(instituicaoId: string): Promise<{ externoId: string; instituicao: string }>;
   contas(externoId: string): Promise<ContaBancaria[]>;
-  saldo(externoId: string, contaId: string): Promise<{ centavos: number; data: string }>;
+  /** null quando o banco não informa um saldo que dê para comparar (cartão) */
+  saldo(externoId: string, contaId: string): Promise<{ centavos: number; data: string } | null>;
   transacoes(externoId: string, contaId: string, filtro: { de: string; ate: string; cursor?: string | null }): Promise<PaginaDeTransacoes>;
   desconectar(externoId: string): Promise<void>;
 }

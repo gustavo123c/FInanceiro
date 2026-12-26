@@ -56,7 +56,7 @@ export async function carregarDadosApp(): Promise<DadosApp> {
     ),
     atalhos: atalhosFrequentes(d.recentes),
     pix: d.pix,
-    bancos: bancosDisponiveis(),
+    bancos: bancosDisponiveis(empresa.id),
     ia: iaDisponivel(),
   };
 }

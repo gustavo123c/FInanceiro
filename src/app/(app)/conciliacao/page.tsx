@@ -10,7 +10,7 @@ import { conciliacaoDaConta, exigirComDados, saldosDasContas, type DadosConcilia
 export const metadata: Metadata = { title: "Conciliação" };
 
 async function Conteudo() {
-  const { dados: pendencias } = await exigirComDados(async ({ supabase }) => {
+  const { dados: pendencias, empresa } = await exigirComDados(async ({ supabase }) => {
     const contas = (await saldosDasContas(supabase, undefined, { arquivadas: true })).filter((c) => c.aConferir > 0);
     const telas = await Promise.all(contas.map((c) => conciliacaoDaConta(supabase, c)));
     return telas.filter((d): d is DadosConciliacao => !!d);
@@ -32,7 +32,7 @@ async function Conteudo() {
             <Link href="/contas" className="btn btn-secundario btn-sm">
               Ver contas
             </Link>
-            {bancosDisponiveis() && (
+            {bancosDisponiveis(empresa.id) && (
               <Link href="/bancos" className="btn btn-secundario btn-sm">
                 Sincronizar bancos
               </Link>
