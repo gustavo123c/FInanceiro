@@ -14,6 +14,22 @@ export function efeitoNaConta(
   return t.tipo === "entrada" ? t.valorCentavos : -t.valorCentavos;
 }
 
+/**
+ * O que o lançamento vale como par nesta conta. No cartão, também serve a compra que a pessoa anotou noutra conta:
+ * ao confirmar, ela passa para o cartão (função conciliar).
+ */
+export function efeitoNoPar(t: Parameters<typeof efeitoNaConta>[0] & { anotadaFora?: boolean }, contaId: string): number {
+  return t.anotadaFora ? -t.valorCentavos : efeitoNaConta(t, contaId);
+}
+
+/** O banco de onde a compra foi anotada também mostra um gasto igual por perto: pode ser dele, e não do cartão. */
+export function disputada(
+  t: { data: string | null; valorCentavos: number; contaId?: string | null },
+  doOutroBanco: { contaId: string; data: string; valorCentavos: number }[],
+): boolean {
+  return doOutroBanco.some((i) => i.contaId === t.contaId && i.valorCentavos === -t.valorCentavos && !!t.data && distancia(i.data, t.data) <= 3);
+}
+
 export interface ItemParaCasar {
   id: string;
   data: string;
@@ -30,6 +46,8 @@ export interface Candidato {
   pessoa?: string | null;
   /** com sinal, já visto do lado desta conta */
   efeito: number;
+  /** Pode ser de outra conta: nunca é certo sozinho */
+  disputada?: boolean;
 }
 
 export interface Par {
@@ -90,7 +108,7 @@ export function sugerirPares(itens: ItemParaCasar[], candidatos: Candidato[], ne
       const mesmoRamo = !nome && ramo !== null && ramo === c.ramo;
       const custo = (dias ?? 6) * 10 + (aberto ? 5 : 0) - (nome ? 25 : mesmoRamo ? 15 : 0);
       const perto = dias !== null && (dias <= 3 || (nome && dias <= (aberto ? 10 : 5)));
-      return [{ item: i.id, transacao: c.id, dias, nome, mesmoRamo, perto, custo, texto: normalizar(c.descricao) }];
+      return [{ item: i.id, transacao: c.id, dias, nome, mesmoRamo, perto: perto && !c.disputada, custo, texto: normalizar(c.descricao) }];
     });
   });
   opcoes.sort((a, b) => a.custo - b.custo || a.item.localeCompare(b.item) || a.transacao.localeCompare(b.transacao));

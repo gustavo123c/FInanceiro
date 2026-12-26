@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { efeitoNaConta, saldoNoInicio, sugerirPares, tipoProvavel, type Candidato, type ItemParaCasar } from "./conciliacao";
+import { disputada, efeitoNaConta, efeitoNoPar, saldoNoInicio, sugerirPares, tipoProvavel, type Candidato, type ItemParaCasar } from "./conciliacao";
 import { lerExtratos, lerOFX } from "./ofx";
 
 const cabecalho = "OFXHEADER:100\nDATA:OFXSGML\n";
@@ -111,6 +111,31 @@ describe("sugestão de pares", () => {
   it("palavras genéricas do extrato não contam como nome parecido", () => {
     const p = sugerirPares([item("i", "2026-12-09", -100, "COMPRA CARTAO DEBITO")], [cand("t", "2026-12-04", -100, { descricao: "Compra no cartão" })]);
     expect(p).toMatchObject([{ dias: 5, certeza: false }]);
+  });
+});
+
+describe("compra do cartão anotada noutra conta", () => {
+  const t = { tipo: "saida" as const, valorCentavos: 900, contaId: "corrente", data: "2026-12-10" };
+  it("serve de par no cartão; sem a marca, não", () => {
+    expect([efeitoNoPar({ ...t, anotadaFora: true }, "cartao"), efeitoNoPar(t, "cartao"), efeitoNoPar(t, "corrente")]).toEqual(
+      [-900, -0, -900].map((v) => v || 0),
+    );
+  });
+  it("com um gasto igual por perto no outro banco, sugere sem certeza", () => {
+    const i = (data: string, contaId = "corrente", valorCentavos = -900) => [{ data, contaId, valorCentavos }];
+    expect([i("2026-12-12"), i("2026-12-20"), i("2026-12-10", "outra"), i("2026-12-10", "corrente", -901), []].map((l) => disputada(t, l))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    const par = (disputada: boolean) =>
+      sugerirPares(
+        [{ id: "i", data: "2026-12-10", valorCentavos: -900, descricao: "LANCHES MODELO" }],
+        [{ id: "t", data: "2026-12-10", status: "pago", efeito: -900, descricao: "lanche", disputada }],
+      );
+    expect([par(false), par(true)].map(([p]) => p.certeza)).toEqual([true, false]);
   });
 });
 

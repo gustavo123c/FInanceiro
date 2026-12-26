@@ -7,7 +7,7 @@ import { conciliarPares, reabrirItens, rejeitarSugestao, voltarSugestao } from "
 import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
-import { efeitoNaConta, sugerirPares } from "@/lib/financas/conciliacao";
+import { efeitoNoPar, sugerirPares } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
 import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import { LinhaPar } from "./LinhaPar";
@@ -23,7 +23,7 @@ export function PendenciasDaConta({ conta, pendentes, candidatos, negados }: Pic
     () =>
       sugerirPares(
         pendentes,
-        candidatos.map((t) => ({ ...t, efeito: efeitoNaConta(t, conta.id) })),
+        candidatos.map((t) => ({ ...t, efeito: efeitoNoPar(t, conta.id) })),
         new Set(negados),
       ),
     [pendentes, candidatos, negados, conta.id],

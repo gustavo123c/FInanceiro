@@ -9,7 +9,7 @@ import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
 import { sugerirCategoria, categoriaDaLista } from "@/lib/financas/categorias";
-import { efeitoNaConta, sugerirPares, tipoProvavel } from "@/lib/financas/conciliacao";
+import { efeitoNaConta, efeitoNoPar, sugerirPares, tipoProvavel } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
 import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -47,7 +47,7 @@ export function Conciliacao({
     () =>
       sugerirPares(
         pendentes,
-        candidatos.map((t) => ({ ...t, efeito: efeitoNaConta(t, conta.id) })),
+        candidatos.map((t) => ({ ...t, efeito: efeitoNoPar(t, conta.id) })),
         negados,
       ),
     [pendentes, candidatos, conta.id, negados],

@@ -612,6 +612,54 @@ describe("saldo por conta e conciliação", () => {
     await expect(conciliar([par(j, certo)])).rejects.toThrow(/extrato_itens_transacao/);
   });
 
+  it("compra do cartão anotada na conta corrente passa para o cartão ao confirmar, e volta ao separar", async () => {
+    const cartao = (await um(`insert into public.contas (nome, tipo) values ('Cartão', 'cartao') returning id`)).id as string;
+    const ex = (
+      await db.query<{ id: string }>(
+        `insert into public.extratos (empresa_id, conta_id, nome_arquivo, inicio, fim) values ($1, $2, 'c.ofx', '2026-12-01', '2026-12-20') returning id`,
+        [empresaA, cartao],
+      )
+    ).rows[0].id;
+    const compra = async (valor: number, chave: string) =>
+      (
+        await db.query<{ id: string }>(
+          `insert into public.extrato_itens (empresa_id, extrato_id, conta_id, data, valor_centavos, descricao, chave) values ($1, $2, $3, '2026-12-08', $4, 'LOJA', $5) returning id`,
+          [empresaA, ex, cartao, valor, chave],
+        )
+      ).rows[0].id;
+    const dele = (id: string) => um(`select conta_id, valor_centavos::int v, status, data::text from public.transacoes where id = $1`, [id]);
+    const i = await compra(-4321, "cc1");
+    const t = await lancar("saida", 4321, "2026-12-08");
+    await conciliar([{ item: i, transacao: t }]);
+    expect(await dele(t)).toEqual({ conta_id: cartao, v: 4321, status: "pago", data: "2026-12-08" });
+    await um(`update public.extrato_itens set transacao_id = null where id = $1 returning id`, [i]);
+    expect((await dele(t)).conta_id).toBe(conta);
+    // Mudar a conta à mão depois de confirmar vale mais do que a de antes.
+    await conciliar([{ item: i, transacao: t }]);
+    await um(`update public.transacoes set conta_id = $2 where id = $1 returning id`, [t, outra]);
+    expect((await dele(t)).conta_id).toBe(outra);
+    expect((await um(`select transacao_id from public.extrato_itens where id = $1`, [i])).transacao_id).toBeNull();
+
+    // Valor diferente, entrada, conta em aberto ou já confirmada por outro banco: nada muda de conta.
+    const j = await compra(-777, "cc2");
+    for (const id of [
+      await lancar("saida", 778, "2026-12-08"),
+      await lancar("entrada", 777, "2026-12-08"),
+      await lancar("saida", 777, "2026-12-08", { status: "aprovado" }),
+    ]) {
+      await expect(conciliar([{ item: j, transacao: id }])).rejects.toThrow(/mudou enquanto/);
+      expect((await dele(id)).conta_id).toBe(conta);
+    }
+    const ligada = await lancar("saida", 777, "2026-12-08");
+    const k = await item("2026-12-08", -777, "cc3");
+    await conciliar([{ item: k, transacao: ligada }]);
+    await expect(conciliar([{ item: j, transacao: ligada }])).rejects.toThrow(/mudou enquanto/);
+    await db.query(`delete from public.extrato_itens where id = any($1)`, [[i, j, k]]);
+    await db.query(`delete from public.extratos where id = $1`, [ex]);
+    await db.query(`delete from public.transacoes where valor_centavos in (777, 778, 4321)`);
+    await db.query(`delete from public.contas where id = $1`, [cartao]);
+  });
+
   it("conta em aberto vira paga na data do banco; separar devolve a situação de antes; cancelar solta o item", async () => {
     const aberta = await lancar("saida", 2000, "2026-11-20", { status: "aprovado", vencimento: "2026-12-06" });
     const j = (await um(`select id from public.extrato_itens where chave = 'b'`)).id as string;

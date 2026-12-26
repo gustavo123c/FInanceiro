@@ -1,7 +1,7 @@
 import "server-only";
-import { saldoNoInicio } from "@/lib/financas/conciliacao";
+import { disputada, saldoNoInicio } from "@/lib/financas/conciliacao";
 import { somarDias } from "@/lib/financas/datas";
-import type { ContaComSaldo, Extrato, ItemExtrato, Sincronizacao } from "@/lib/tipos-app";
+import type { ContaComSaldo, Extrato, ItemExtrato, Sincronizacao, TransacaoVista } from "@/lib/tipos-app";
 import { type LinhaTransacao, paraVista, SELECT_TRANSACAO } from "./transacoes";
 import { type Cliente, lerPaginado } from "./sessao";
 import { saldosDasContas } from "./contas";
@@ -60,6 +60,59 @@ export async function listarSincronizacoes(supabase: Cliente, filtro: { contaId?
     mensagem: s.mensagem,
     periodo: s.extrato,
   }));
+}
+
+/** Um lançamento que pode ser o par de um item do extrato. */
+export type CandidatoVisto = TransacaoVista & {
+  /** Compra do cartão que a pessoa anotou noutra conta */
+  anotadaFora?: boolean;
+  disputada?: boolean;
+};
+
+/** Gastos anotados em contas que não são cartão e que nenhum banco confirmou: podem ser compras deste cartão. */
+async function anotadasFora(supabase: Cliente, cartaoId: string, de: string, ate: string): Promise<CandidatoVisto[]> {
+  type Linha = LinhaTransacao & { itens: { conta_id: string }[] };
+  const contas = await supabase.from("contas").select("id").neq("tipo", "cartao").neq("id", cartaoId).returns<{ id: string }[]>();
+  if (contas.error) throw new Error("Não foi possível carregar as contas.");
+  const ids = contas.data.map((c) => c.id);
+  if (!ids.length) return [];
+  const [lancadas, itens] = await Promise.all([
+    lerPaginado<Linha>((a, b) =>
+      supabase
+        .from("transacoes")
+        .select(`${SELECT_TRANSACAO}, itens:extrato_itens(conta_id)`)
+        .in("conta_id", ids)
+        .eq("tipo", "saida")
+        .eq("status", "pago")
+        .gte("data", de)
+        .lte("data", ate)
+        .order("data", { ascending: false })
+        .order("id")
+        .range(a, b)
+        .returns<Linha[]>(),
+    ),
+    lerPaginado<{ conta_id: string; data: string; valor_centavos: number }>((a, b) =>
+      supabase
+        .from("extrato_itens")
+        .select("conta_id, data, valor_centavos")
+        .in("conta_id", ids)
+        .is("transacao_id", null)
+        .eq("ignorado", false)
+        .eq("cancelado", false)
+        .lt("valor_centavos", 0)
+        .gte("data", de)
+        .lte("data", ate)
+        .order("id")
+        .range(a, b),
+    ),
+  ]);
+  const doOutroBanco = itens.map((i) => ({ contaId: i.conta_id, data: i.data, valorCentavos: Number(i.valor_centavos) }));
+  return lancadas
+    .filter((t) => !t.itens.length && !t.eh_pagamento_fatura)
+    .map((t) => {
+      const vista = paraVista(t);
+      return { ...vista, anotadaFora: true, disputada: disputada(vista, doOutroBanco) };
+    });
 }
 
 /** Tudo da conciliação de uma conta. Quem já tem o saldo passa a conta pronta e poupa o recálculo. */
@@ -129,7 +182,8 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
   const daConta = `conta_id.eq.${contaId},conta_destino_id.eq.${contaId}`;
   const base = () => supabase.from("transacoes").select(`${SELECT_TRANSACAO}, itens:extrato_itens(conta_id)`).or(daConta).neq("status", "cancelado");
   const primeiro = extratos.filter((e) => e.saldo).at(-1);
-  const [doPeriodo, soltos, doPrimeiro] = await Promise.all([
+  const [anotadas, doPeriodo, soltos, doPrimeiro] = await Promise.all([
+    conta.tipo === "cartao" && pendentes.length ? anotadasFora(supabase, contaId, somarDias(dias[0], -10), somarDias(dias.at(-1)!, 10)) : [],
     lerPaginado<ComItens>((de, ate) =>
       base()
         .gte("data", somarDias(dias[0], -10))
@@ -162,7 +216,7 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
     extratos,
     pendentes: pendentes.map(paraItem),
     conferidos: conferidos.data.map(paraItem),
-    candidatos: [...livres.values()].map(paraVista),
+    candidatos: [...[...livres.values()].map((t): CandidatoVisto => paraVista(t)), ...anotadas],
     negados,
     historico,
     saldoSugerido: doPrimeiro && primeiro ? saldoNoInicio({ ...primeiro, itens: doPrimeiro.map((i) => ({ valorCentavos: Number(i.valor_centavos) })) }) : null,

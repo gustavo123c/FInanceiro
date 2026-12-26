@@ -7,7 +7,8 @@ import { STATUS } from "@/lib/atividade";
 import type { sugerirPares } from "@/lib/financas/conciliacao";
 import { formatarData } from "@/lib/financas/datas";
 import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
-import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
+import type { CandidatoVisto } from "@/lib/dados";
+import type { ItemExtrato } from "@/lib/tipos-app";
 
 export type Par = ReturnType<typeof sugerirPares>[number];
 
@@ -22,7 +23,7 @@ export function LinhaPar({
 }: {
   par: Par;
   item: ItemExtrato;
-  lancamento: TransacaoVista;
+  lancamento: CandidatoVisto;
   ocupado: boolean;
   onConfirmar: () => void;
   onRecusar: () => void;
@@ -57,9 +58,12 @@ export function LinhaPar({
                 ? `Está sem data: ao confirmar, recebe ${formatarData(i.data)}.`
                 : p.dias > 3
                   ? `${p.dias} ${p.dias === 1 ? "dia" : "dias"} de diferença. Confira antes.`
-                  : "Há outro lançamento com esse valor. Confira antes."}
+                  : t.disputada
+                    ? `${t.contaNome} também tem um gasto desse valor no extrato. Confira de qual dos dois é.`
+                    : "Há outro lançamento com esse valor. Confira antes."}
           </p>
         )}
+        {t.anotadaFora && <p className="text-texto-2 mt-0.5 text-[12px]">Está em {t.contaNome}. Ao confirmar, passa para este cartão.</p>}
       </div>
       {podeEditar && (
         <div className="flex gap-2 max-sm:w-full">
