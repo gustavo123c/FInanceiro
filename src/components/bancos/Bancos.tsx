@@ -225,6 +225,11 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
                   "Ainda não ligada a uma conta do Saldo"
                 )}
               </span>
+              {x.tipo === "cartao" && (
+                <span className="text-texto-2 block text-[12.5px]">
+                  Cartão de crédito. As compras dos cartões virtuais e adicionais vêm junto, por isso o final pode ser outro.
+                </span>
+              )}
             </span>
             <span className="valor text-[14px] font-medium">{x.saldo ? formatarBRL(x.saldo.centavos) : x.tipo === "cartao" ? "" : "Saldo indisponível"}</span>
             <span className="flex gap-1">
@@ -250,12 +255,17 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
                     aria-label={`Ligar ${x.nome}`}
                     onClick={() => setLigando({ conta: x, destino: "" })}
                   >
-                    <Link2 className="size-4" aria-hidden /> Ligar
+                    <Link2 className="size-4" aria-hidden /> {x.tipo === "cartao" ? "Ligar cartão" : "Ligar"}
                   </button>
                 ))}
             </span>
           </li>
         ))}
+        {!c.simulado && c.contas.length > 0 && !c.contas.some((x) => x.tipo === "cartao") && (
+          <li className="text-texto-2 py-3 text-[13px]">
+            Nenhum cartão de crédito veio nesta conexão. Se você tem um, confira no Pluggy Passport se ele foi autorizado junto com a conta.
+          </li>
+        )}
       </ul>
 
       {podeEditar && ligadas > 0 && (

@@ -98,7 +98,8 @@ export async function ligarContaDoBanco(conexaoId: string, contaExterna: string,
     const ligacao = { conexao_id: conexao.id, conta_externa: doBanco.id };
     const ligada = async () => ({ ok: true as const, porCompra: doBanco.tipo === "cartao" && (await contarPorCompra(u)) });
     if (contaId === null) {
-      const nome = `${doBanco.nome} · ${conexao.instituicao}`.slice(0, 60);
+      // "MeuPluggy" é o nome do acesso pessoal, não o do banco.
+      const nome = (conexao.instituicao === "MeuPluggy" ? doBanco.nome : `${doBanco.nome} · ${conexao.instituicao}`).slice(0, 60);
       const { error } = await u.supabase.from("contas").insert({ nome, tipo: doBanco.tipo, final_conta: doBanco.final || null, ...ligacao });
       if (error) throw error.code === "23505" ? new ErroVisivel("Essa conta do banco já está ligada.") : new Error(error.code);
       return ligada();

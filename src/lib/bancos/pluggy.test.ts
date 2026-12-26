@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TransacaoExtrato } from "../financas/extrato";
 import { semOsDeOutraFonte, type ItemNaConta } from "./fontes";
 import { bancosDisponiveis, obterProvedor, provedorAtual } from "./indice";
-import { criarProvedorPluggy, diaDaPluggy } from "./pluggy";
+import { criarProvedorPluggy, diaDaPluggy, traduzirConta } from "./pluggy";
 import { lerDoProvedor, sincronizarConta } from "./sincronizar";
 
 const ITEM = "11111111-1111-4111-8111-111111111111";
@@ -64,6 +64,17 @@ describe("Pluggy", () => {
     const antes = pedidos.length;
     await expect(provedor.conectar("../auth?x=1")).rejects.toThrow("não parece");
     expect(pedidos).toHaveLength(antes);
+  });
+
+  it("o cartão que vem só com a categoria é chamado de cartão", () => {
+    const nome = (type: string, name: string | null) => traduzirConta({ id: CARTAO, type, name }).nome;
+    expect([nome("CREDIT", "gold"), nome("CREDIT", null), nome("CREDIT", "CARTAO BLACK"), nome("CREDIT", "Gift Card"), nome("BANK", null)]).toEqual([
+      "Cartão gold",
+      "Cartão",
+      "CARTAO BLACK",
+      "Gift Card",
+      "Conta",
+    ]);
   });
 
   it("das contas, só passa nome, tipo e final", async () => {

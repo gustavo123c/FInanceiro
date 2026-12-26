@@ -74,12 +74,17 @@ export function traduzirTransacao(t: z.infer<typeof Transacao>): TransacaoDoBanc
   };
 }
 
-const traduzirConta = (c: ContaPluggy): ContaBancaria => ({
-  id: c.id,
-  nome: (c.marketingName || c.name || (c.type === "CREDIT" ? "Cartão" : "Conta")).trim().slice(0, 60),
-  tipo: c.type === "CREDIT" ? "cartao" : "corrente",
-  final: (c.number ?? "").replace(/\D/g, "").slice(-4),
-});
+export function traduzirConta(c: ContaPluggy): ContaBancaria {
+  const cartao = c.type === "CREDIT";
+  const nome = (c.marketingName || c.name || "").trim();
+  return {
+    id: c.id,
+    // Alguns bancos mandam só "gold" ou "platinum": sozinho, ninguém reconhece como o seu cartão.
+    nome: (cartao && !/cart[aã]o|card/i.test(nome) ? `Cartão ${nome}`.trim() : nome || "Conta").slice(0, 60),
+    tipo: cartao ? "cartao" : "corrente",
+    final: (c.number ?? "").replace(/\D/g, "").slice(-4),
+  };
+}
 
 export function criarProvedorPluggy(
   acesso: { clientId: string; clientSecret: string },
