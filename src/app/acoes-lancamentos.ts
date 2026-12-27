@@ -7,6 +7,7 @@ import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { dizerVencimento } from "@/lib/financas/frase";
 import { foraDoNormal } from "@/lib/financas/comparativo";
+import { CATEGORIA_CARTAO } from "@/lib/financas/categorias";
 import { erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
 import { linhasDoEnvio, numeroDeParcelas } from "@/lib/lancamentos/regras";
@@ -106,7 +107,7 @@ export async function criarLancamento(
       const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
       const { data: hist } = await supabase
         .from("transacoes")
-        .select("valor_centavos")
+        .select("valor_centavos, descricao_normalizada")
         .eq("categoria_id", t.categoriaId)
         .eq("tipo", "saida")
         .neq("status", "cancelado")
@@ -116,6 +117,7 @@ export async function criarLancamento(
       const mediana = foraDoNormal(
         t.valorCentavos,
         (hist ?? []).map((h) => Number(h.valor_centavos)),
+        (hist ?? []).filter((h) => h.descricao_normalizada === normalizar(descricao)).map((h) => Number(h.valor_centavos)),
       );
       if (mediana) {
         const cat = await nomeDaCategoria(supabase, t.categoriaId);
@@ -213,6 +215,12 @@ export async function contarSemelhantes(id: string, categoriaId: string): Promis
   return { total: count ?? 0, descricao: t.descricao };
 }
 
+/** Fora da categoria do cartão não há fatura: sem tirar a marca, o gasto sumiria das somas de quem conta por compra. */
+async function mudancaDeCategoria(supabase: Cliente, categoriaId: string) {
+  const fatura = (await nomeDaCategoria(supabase, categoriaId)) === CATEGORIA_CARTAO;
+  return { categoria_id: categoriaId, ...(!fatura && { eh_pagamento_fatura: false }) };
+}
+
 /** Aplica a categoria a todas as transações com a mesma descrição e cria a regra. */
 export async function aplicarCategoriaSemelhantes(id: string, categoriaId: string): Promise<{ ok: boolean; alteradas: number; regra: boolean }> {
   const falha = { ok: false, alteradas: 0, regra: false };
@@ -224,7 +232,7 @@ export async function aplicarCategoriaSemelhantes(id: string, categoriaId: strin
   // Os cancelados ficam como estão: não foram contados na pergunta.
   const { data, error } = await u.supabase
     .from("transacoes")
-    .update({ categoria_id: categoriaId })
+    .update(await mudancaDeCategoria(u.supabase, categoriaId))
     .eq("tipo", "saida")
     .eq("descricao_normalizada", t.descricao_normalizada)
     .neq("status", "cancelado")
@@ -305,13 +313,14 @@ export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string
   const u = await usuarioAtual();
   const e = z.object({ ids: z.array(uuid).min(1).max(1000), categoriaId: uuid }).safeParse({ ids, categoriaId });
   if (!u || !e.success) return { ok: false, alteradas: 0 };
+  const mudanca = await mudancaDeCategoria(u.supabase, categoriaId);
   let alteradas = 0;
   let falhou = false;
   // Em lotes: o endereço da chamada tem limite de tamanho.
   for (let i = 0; i < ids.length && !falhou; i += 150) {
     const { data, error } = await u.supabase
       .from("transacoes")
-      .update({ categoria_id: categoriaId })
+      .update(mudanca)
       .in("id", ids.slice(i, i + 150))
       .eq("tipo", "saida")
       .select("id");

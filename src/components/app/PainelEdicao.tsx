@@ -10,6 +10,7 @@ import { AbasTipo, aoTrocarTipo, CampoValor, estadoDe, paraEnvio, type EstadoLan
 import { AnexosDoRegistro } from "./Anexos";
 import { useApp } from "./contexto";
 import { Atividade, CamposAgrupadores, CamposFluxo } from "./Fluxo";
+import { EscolhaFatura } from "./EscolhaFatura";
 import { FraseLancamento } from "./FraseLancamento";
 import { SeloStatus } from "@/components/ui/Equipe";
 import { semQueda } from "@/lib/acao-cliente";
@@ -31,7 +32,9 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
   const [anexos, setAnexos] = useState<number | null>(null);
   const contarAnexos = useCallback((n: number) => setAnexos(n), []);
   const [estado, setEstado] = useState<EstadoLancamento | null>(null);
-  const mudar = (p: Partial<EstadoLancamento>) => setEstado((e) => (e ? { ...e, ...p } : e));
+  // Outra categoria: a marca de fatura da anterior não vale mais.
+  const mudar = (p: Partial<EstadoLancamento>) =>
+    setEstado((e) => (e ? { ...e, ...(p.categoriaId !== undefined && p.categoriaId !== e.categoriaId && { fatura: null }), ...p } : e));
   const idDescricao = useId();
   const idNota = useId();
   const [erro, setErro] = useState<string | null>(null);
@@ -227,6 +230,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
               />
             </div>
             <FraseLancamento estado={estado} mudar={mudar} dados={dados} hoje={hojeISO()} />
+            <EscolhaFatura estado={estado} mudar={mudar} dados={dados} />
             <div>
               <label htmlFor={idNota} className="rotulo">
                 Nota <span className="text-texto-3 font-normal">(opcional)</span>

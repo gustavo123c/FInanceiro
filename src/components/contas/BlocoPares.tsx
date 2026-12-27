@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { conciliarPares, reabrirItens, rejeitarSugestao, voltarSugestao } from "@/app/acoes-contas";
 import { LinhaPar } from "./LinhaPar";
-import { Bloco, PAGINA, plural, VerMais } from "./PecasConciliacao";
+import { Bloco, PAGINA, plural, VerMais, quais } from "./PecasConciliacao";
 import { useApp } from "@/components/app/contexto";
 import type { Rodar } from "./rodar";
 import type { ParNaTela } from "./separar";
@@ -37,8 +37,7 @@ export function BlocoPares({ pares, ocupado, rodar }: { pares: ParNaTela[]; ocup
         podeEditar &&
         certos.length > 0 && (
           <button type="button" className="btn btn-primario btn-sm" disabled={ocupado} onClick={() => confirmar(certos)}>
-            <Check className="size-4" aria-hidden /> Confirmar{" "}
-            {certos.length === pares.length ? (certos.length === 1 ? "" : `os ${certos.length}`) : `os ${certos.length} mais certos`}
+            <Check className="size-4" aria-hidden /> Confirmar {quais(certos.length, pares.length)}
           </button>
         )
       }

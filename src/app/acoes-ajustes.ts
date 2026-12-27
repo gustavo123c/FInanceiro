@@ -69,7 +69,12 @@ export async function salvarCartao(e: { modo: "por_compra" | "so_fatura"; fecham
 }
 
 // ---------------------------------------------------------------- categorias
-export async function salvarCategoria(e: { id?: string; nome: string; cor: string; icone: string }): Promise<R> {
+export async function salvarCategoria(e: {
+  id?: string;
+  nome: string;
+  cor: string;
+  icone: string;
+}): Promise<{ ok: true; id: string } | { ok: false; erro: string }> {
   return comUsuario(async (u) => {
     const n = capitalizar(nome.parse(e.nome));
     const dados = { nome: n, nome_normalizado: normalizar(n), cor: cor.parse(e.cor), icone: z.string().max(40).parse(e.icone) };
@@ -79,8 +84,8 @@ export async function salvarCategoria(e: { id?: string; nome: string; cor: strin
           .from("categorias")
           .insert({ ...dados, ordem: 50 })
           .select("id");
-    mudou(r, "Já existe uma categoria com esse nome.");
-    return { ok: true } as const;
+    mudou(r, "Já existe uma categoria com esse nome. Se não aparece na lista, ela está arquivada em Ajustes.");
+    return { ok: true, id: String(r.data![0].id) } as const;
   });
 }
 

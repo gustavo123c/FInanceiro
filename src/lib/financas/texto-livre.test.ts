@@ -117,6 +117,14 @@ describe("texto livre", () => {
 
   it.each([
     ["paguei 100 pro joão pelo conserto", { descricao: "Conserto", pessoa: "João" }],
+    ["uber para casa 18", { descricao: "Uber para casa", pessoa: null, categoria: "Transporte" }],
+    ["passagem para Santos 90", { descricao: "Passagem para Santos", pessoa: null }],
+    ["ônibus para o trabalho 5", { descricao: "Ônibus para o trabalho", pessoa: null, categoria: "Transporte" }],
+    ["material para obra 300", { descricao: "Material para obra", pessoa: null }],
+    ["remédio para dor 15", { pessoa: null, categoria: "Saúde" }],
+    ["presente para ana 50", { descricao: "Presente", pessoa: "Ana", categoria: "Compras" }],
+    ["bolo para minha mãe 40", { descricao: "Bolo", pessoa: "Mãe" }],
+    ["pagamento para joão 100", { pessoa: "João" }],
     ["emprestei 50 pro leo", { descricao: "Empréstimo", pessoa: "Leo" }],
     ["devolvi 50 pra ana", { descricao: "Devolução", pessoa: "Ana" }],
     ["paguei o cartão 900", { ehPagamentoFatura: true, categoria: "Cartão de crédito", formaPagamento: null }],

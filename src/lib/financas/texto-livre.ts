@@ -112,6 +112,13 @@ const LIGACOES = new Set([
   "minha",
 ]);
 
+// "X para Y": Y só é uma pessoa quando se manda ou se dá algo a ela. Em "material para obra", é o destino da compra.
+const SE_DA_A_ALGUEM =
+  /^(?:pagamento|transferencia|deposito|emprestimo|adiantamento|mesada|pensao|ajuda|vale|valor|parte|diaria|presentes?|lembranca|lembrancinha|flores)$/;
+const DE_IR_A_UM_LUGAR = /^(?:passage(?:m|ns)|viagem|corrida|uber|99|taxi|onibus|metro|trem|gasolina|combustivel|pedagio|estacionamento)$/;
+const FAMILIA =
+  /^(?:mae|pai|avo|vo|voo?|filh[oa]s?|irma|irmao|tia|tio|prim[oa]|sobrinh[oa]|sogr[oa]|cunhad[oa]|espos[oa]|marido|mulher|namorad[oa]|noiv[oa]|amig[oa]|afilhad[oa]|madrinha|padrinho)$/;
+
 /** Ligações que podem fazer parte de um nome; artigo e moeda soltos, não. */
 const NO_MEIO = /^(?:e|de|do|da|dos|das|no|na|em|com|por|pel[oa]s?)$/;
 
@@ -295,6 +302,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     : tipo === "entrada"
       ? ["do", "da", "de"]
       : ["para", "pra", "pro"];
+  let destino = "";
   for (let i = 0; i < tokens.length && !pessoa; i++) {
     if (!marcadores.includes(tokens[i].n)) continue;
     let j = i + 1;
@@ -303,6 +311,19 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     while (j < tokens.length && !LIGACOES.has(tokens[j].n) && !VERBOS_SAIDA.includes(tokens[j].n) && !VERBOS_ENTRADA.includes(tokens[j].n)) {
       nome.push(tokens[j].orig);
       j++;
+    }
+    const coisas = tokens.slice(0, i).filter((t) => !LIGACOES.has(t.n) && !VERBOS_SAIDA.includes(t.n) && !(t.n in VIRAM_NOME) && !SE_DA_A_ALGUEM.test(t.n));
+    const ehPessoa =
+      !coisas.length ||
+      GUARDADO.test(normalizar(nome.join(" "))) ||
+      (!coisas.some((t) => DE_IR_A_UM_LUGAR.test(t.n)) && (FAMILIA.test(normalizar(nome[0] ?? "")) || /^\p{Lu}/u.test(nome[0] ?? "")));
+    if (tipo === "saida" && nome.length && !ehPessoa) {
+      destino = tokens
+        .slice(i, j)
+        .map((t) => t.orig)
+        .join(" ");
+      tokens.splice(i, j - i, { ...tokens[i], orig: destino, n: normalizar(destino) });
+      break;
     }
     if (nome.length && !PALAVRAS_SALARIO.includes(normalizar(nome.join(" ")))) {
       pessoa = capitalizar(nome.join(" ").toLowerCase());
@@ -350,7 +371,10 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
   if (tipo === "saida") {
     if (ehFatura) categoria = CATEGORIA_CARTAO;
     else if (pessoa && normalizar(descricao) === normalizar(pessoa)) categoria = CATEGORIA_PESSOAS;
-    else categoria = sugerirCategoria(descricao, regras) ?? (pessoa ? CATEGORIA_PESSOAS : null);
+    // Primeiro a coisa, depois o destino: "uber para casa" é transporte, não moradia.
+    else
+      categoria =
+        (destino && sugerirCategoria(descricao.replace(destino, ""), regras)) || sugerirCategoria(descricao, regras) || (pessoa ? CATEGORIA_PESSOAS : null);
   }
   if (tipo === "entrada" && PALAVRAS_SALARIO.includes(normalizar(descricao))) descricao = "Salário";
 

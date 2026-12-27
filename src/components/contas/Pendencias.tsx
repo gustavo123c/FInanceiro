@@ -11,7 +11,7 @@ import { efeitoNoPar, sugerirPares } from "@/lib/financas/conciliacao";
 import { dataCurta } from "@/lib/financas/datas";
 import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import { LinhaPar } from "./LinhaPar";
-import { DeAntes, plural } from "./PecasConciliacao";
+import { DeAntes, plural, quais } from "./PecasConciliacao";
 import { semQueda } from "@/lib/acao-cliente";
 
 const MOSTRAR = 8;
@@ -82,7 +82,7 @@ export function PendenciasDaConta({
         <div className="border-borda flex flex-wrap items-center justify-between gap-3 border-b py-3">
           <p className="text-texto-2 min-w-0 flex-1 basis-52 text-[13px]">{certos.length} já estão nos seus lançamentos, com o mesmo valor e data próxima.</p>
           <button type="button" className="btn btn-primario btn-sm" disabled={ocupado} onClick={() => confirmar(certos)}>
-            <Check className="size-4" aria-hidden /> Confirmar {certos.length === pares.length ? `os ${certos.length}` : `os ${certos.length} mais certos`}
+            <Check className="size-4" aria-hidden /> Confirmar {quais(certos.length, pares.length)}
           </button>
         </div>
       )}

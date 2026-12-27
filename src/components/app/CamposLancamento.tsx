@@ -25,6 +25,8 @@ export interface EstadoLancamento {
   empreendimentoId: string | null;
   conferido: boolean;
   formaPagamento: FormaPagamento | null;
+  /** É pagamento de fatura? null = decide pela categoria. Falso numa fatura: ela conta como gasto comum. */
+  fatura: boolean | null;
 }
 
 export const TIPOS: { valor: TipoMovimento; rotulo: string }[] = [
@@ -54,6 +56,7 @@ export function estadoVazio(dados: DadosApp, tipo: TipoMovimento, hoje: string):
     empreendimentoId: null,
     conferido: false,
     formaPagamento: null,
+    fatura: null,
   };
 }
 
@@ -77,6 +80,7 @@ export function estadoDe(t: TransacaoVista): EstadoLancamento {
     empreendimentoId: t.empreendimentoId,
     conferido: t.conferido,
     formaPagamento: t.formaPagamento ?? null,
+    fatura: t.ehPagamentoFatura || t.categoria === CATEGORIA_CARTAO ? !!t.ehPagamentoFatura : null,
   };
 }
 
@@ -92,7 +96,7 @@ export function paraEnvio(e: EstadoLancamento, dados: DadosApp): DadosLancamento
     contaId: e.contaId,
     contaDestinoId: e.tipo === "transferencia" ? e.contaDestinoId : null,
     observacao: e.observacao.trim() || null,
-    ehPagamentoFatura: e.tipo === "saida" && cat?.nome === CATEGORIA_CARTAO,
+    ehPagamentoFatura: e.tipo === "saida" && (e.fatura ?? cat?.nome === CATEGORIA_CARTAO),
     status: e.status,
     prioridade: e.prioridade,
     responsavelId: e.responsavelId,
@@ -113,7 +117,7 @@ const semPrefixo = (c: number) => {
 
 /** Trocar o tipo solta a categoria: a sugerida para um gasto não serve para uma entrada. */
 export const aoTrocarTipo = (antes: TipoMovimento, tipo: TipoMovimento): Partial<EstadoLancamento> =>
-  antes === tipo ? {} : { tipo, categoriaId: null, categoriaManual: false };
+  antes === tipo ? {} : { tipo, categoriaId: null, categoriaManual: false, fatura: null };
 
 /** Compra no cartão é crédito: escolher a conta do cartão já marca a forma, e sair dela desmarca. */
 export function aoTrocarConta(

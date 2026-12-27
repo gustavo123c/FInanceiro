@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ChevronRight, FileSpreadsheet } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, Plus } from "lucide-react";
 import type { Atalho } from "@/lib/financas/atalhos";
 import { interpretarFala, numerosPorExtenso } from "@/lib/financas/fala";
 import { useVoz } from "./Voz";
@@ -23,7 +23,9 @@ import { MAX_POR_VEZ } from "@/lib/anexos";
 
 import { CampoTexto } from "./novo/CampoTexto";
 import { lerCompras, lerLancamento } from "./novo/ler";
+import { useCriarCategoria } from "./novo/NovaCategoria";
 import { useSalvarUm } from "./novo/useSalvarUm";
+import { EscolhaFatura } from "./EscolhaFatura";
 
 /** Lançamento vindo de fora (comprovante compartilhado): abre preenchido para conferir. */
 export interface Preenchido {
@@ -62,6 +64,8 @@ export function ModalAdicionar({
   const [chave, setChave] = useState(0); // remonta o campo de texto para focar de novo
   const [umaSo, setUmaSo] = useState(false);
   const salvarUm = useSalvarUm();
+  // Criada, a leitura do texto já a encontra: não é preciso escolher.
+  const { criando, criar } = useCriarCategoria(dados.categorias.length, () => {});
   const salvarVarias = useSalvarVarias();
   const outroRef = useRef(false);
   const valorRef = useRef<HTMLInputElement>(null);
@@ -100,7 +104,7 @@ export function ModalAdicionar({
     if (!aberta) pararVoz();
   }, [aberta, vozAoAbrir, vozSuportada, iniciarVoz, pararVoz]);
 
-  const { estado, lida, entreContas, sugeridaId, aVencer } = lerLancamento({ texto, base, tocados, hoje, dados });
+  const { estado, lida, entreContas, sugeridaId, categoriaQueFalta, aVencer } = lerLancamento({ texto, base, tocados, hoje, dados });
   // Se a pessoa já mexeu em algum campo, ela fala de um só.
   const compras = umaSo || tocados.size || arquivos.length ? null : lerCompras({ texto, base, hoje, dados });
   const podeParcelar = estado.tipo === "saida" && !!estado.data;
@@ -347,6 +351,12 @@ export function ModalAdicionar({
               parcelas={{ n: parcelas, mudar: setParcelasEscolhidas }}
               aberta={aVencer}
             />
+            {categoriaQueFalta && (
+              <button type="button" className="chip" disabled={criando} onClick={() => criar(categoriaQueFalta)}>
+                <Plus className="size-4" aria-hidden /> {criando ? "Criando…" : `Criar a categoria ${categoriaQueFalta}`}
+              </button>
+            )}
+            <EscolhaFatura estado={estado} mudar={mudar} dados={dados} />
             <div className="space-y-2">
               <ArquivosEscolhidos arquivos={arquivos} onRemover={(i) => setArquivos((l) => l.filter((_, n) => n !== i))} />
               {arquivos.length < MAX_POR_VEZ && (

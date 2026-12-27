@@ -4,6 +4,10 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 
 /** Quantos itens entram na tela por vez, em cada lista. */
 export const PAGINA = 50;
+/** O final de "Confirmar…": todos, só os que não deixam dúvida, ou nada quando é um só. */
+export const quais = (certos: number, total: number) =>
+  certos === total ? (total === 1 ? "" : `os ${total}`) : certos === 1 ? "o mais certo" : `os ${certos} mais certos`;
+
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 function Quadro({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe: string; tom?: "ok" | "alerta" }) {

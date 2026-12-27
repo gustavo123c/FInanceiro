@@ -29,6 +29,8 @@ import {
   Wifi,
   ShoppingCart,
   Gamepad2,
+  Landmark,
+  Smile,
   type LucideIcon,
 } from "lucide-react";
 import type { TipoMovimento } from "@/lib/financas/tipos";
@@ -57,6 +59,8 @@ const ICONES: Record<string, LucideIcon> = {
   baby: Baby,
   dog: Dog,
   gift: Gift,
+  smile: Smile,
+  landmark: Landmark,
   plane: Plane,
   briefcase: Briefcase,
   "circle-ellipsis": CircleEllipsis,

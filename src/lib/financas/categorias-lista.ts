@@ -622,6 +622,7 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
       "magalu",
       "roupa",
       "loja",
+      "flores",
       "presente",
       "aliexpress",
       "mercadolivre",
@@ -651,9 +652,11 @@ export const CATEGORIAS_PADRAO: CategoriaPadrao[] = [
 ];
 
 /** Não vêm prontas no site: só servem para quem criou uma categoria assim ("Beleza", "Pets"…). */
-export const CATEGORIAS_COMUNS: Pick<CategoriaPadrao, "nome" | "palavras">[] = [
+export const CATEGORIAS_COMUNS: CategoriaPadrao[] = [
   {
     nome: "Beleza",
+    cor: "#d6409f",
+    icone: "smile",
     palavras: [
       "cabelo",
       "corte de cabelo",
@@ -674,13 +677,17 @@ export const CATEGORIAS_COMUNS: Pick<CategoriaPadrao, "nome" | "palavras">[] = [
   },
   {
     nome: "Pets",
+    cor: "#d28e05",
+    icone: "dog",
     palavras: ["racao", "racao do cachorro", "veterinario", "veterinaria", "pet", "pet shop", "petshop", "petz", "cobasi", "cachorro", "gato", "banho e tosa"],
   },
   {
     nome: "Impostos e taxas",
+    cor: "#5b9cf0",
+    icone: "landmark",
     palavras: ["imposto", "imposto de renda", "darf", "das mei", "tarifa", "tarifa bancaria", "taxa", "juros", "iof", "anuidade", "cartorio", "inss"],
   },
-  { nome: "Doações", palavras: ["doacao", "dizimo", "oferta", "igreja", "vaquinha"] },
+  { nome: "Doações", cor: "#0aac23", icone: "gift", palavras: ["doacao", "dizimo", "oferta", "igreja", "vaquinha"] },
 ];
 
 /** Nomes alternativos que devem cair na mesma categoria (padronização). */

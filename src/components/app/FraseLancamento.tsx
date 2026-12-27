@@ -11,6 +11,7 @@ import { normalizar } from "@/lib/financas/texto";
 import { FORMAS_PAGAMENTO, type FormaPagamento } from "@/lib/financas/tipos";
 import type { DadosApp } from "@/lib/tipos-app";
 import { aoTrocarConta, type EstadoLancamento } from "./CamposLancamento";
+import { NovaCategoria } from "./novo/NovaCategoria";
 
 const NOMES: Record<Palavra, string> = {
   categoria: "Categoria",
@@ -167,12 +168,15 @@ function Categorias({ estado, dados, escolher }: { estado: EstadoLancamento; dad
           );
         })}
       </div>
-      {cats.length > 8 && (
-        <button type="button" onClick={() => setTodas(!todas)} className="btn btn-fantasma btn-sm mt-1">
-          {todas ? "Mostrar menos" : `Ver todas (${cats.length})`}
-          <ChevronDown className={`size-4 transition-transform ${todas ? "rotate-180" : ""}`} aria-hidden />
-        </button>
-      )}
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        {cats.length > 8 && (
+          <button type="button" onClick={() => setTodas(!todas)} className="btn btn-fantasma btn-sm">
+            {todas ? "Mostrar menos" : `Ver todas (${cats.length})`}
+            <ChevronDown className={`size-4 transition-transform ${todas ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+        )}
+        <NovaCategoria total={dados.categorias.length} onCriada={(categoriaId) => escolher({ categoriaId, categoriaManual: true })} />
+      </div>
     </>
   );
 }

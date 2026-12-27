@@ -40,9 +40,10 @@ export function rotuloComparacao(c: Comparacao): { texto: string; tom: "acima" |
 /**
  * Gasto bem acima do normal para a categoria? Precisa de histórico (5+ gastos) e de uma diferença que importe:
  * 2,5× a mediana e pelo menos R$ 30 a mais. Devolve a mediana (o "costuma ser") ou null.
+ * `doMesmoNome`: o que já se pagou por isto. O aluguel é sempre o maior gasto de Moradia, e não é novidade.
  */
-export function foraDoNormal(valorCentavos: number, historico: number[]): number | null {
-  if (historico.length < 5) return null;
+export function foraDoNormal(valorCentavos: number, historico: number[], doMesmoNome: number[] = []): number | null {
+  if (historico.length < 5 || valorCentavos <= Math.max(0, ...doMesmoNome) * 1.5) return null;
   const ord = [...historico].sort((a, b) => a - b);
   const meio = Math.floor(ord.length / 2);
   const mediana = ord.length % 2 ? ord[meio] : Math.round((ord[meio - 1] + ord[meio]) / 2);

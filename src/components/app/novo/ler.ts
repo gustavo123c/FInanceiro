@@ -2,6 +2,7 @@ import { lerEntreContas } from "@/lib/financas/entre-contas";
 import { lerFrase, type FraseLida } from "@/lib/financas/frase";
 import { lerVarias } from "@/lib/financas/varias";
 import { categoriaDaLista, sugerirCategoria } from "@/lib/financas/categorias";
+import { CATEGORIAS_COMUNS } from "@/lib/financas/categorias-lista";
 import type { EstadoLancamento } from "../CamposLancamento";
 import type { Compra } from "../VariasCompras";
 import type { DadosApp } from "@/lib/tipos-app";
@@ -33,7 +34,18 @@ export function lerLancamento({ texto, base, tocados, hoje, dados }: Entrada) {
   // "transferi 200 para poupança": o dinheiro só muda de conta.
   const entreContas = lida && !tocados.has("tipo") ? lerEntreContas(texto, dados.contas, base.contaId) : null;
   const tipo = tocados.has("tipo") ? base.tipo : entreContas ? "transferencia" : (lida?.tipo ?? base.tipo);
-  const sugeridaId = tipo === "saida" ? idCategoria(lida?.tipo === "saida" ? lida.categoria : sugerirCategoria(texto, dados.regras), dados) : null;
+  const sugerida = tipo !== "saida" ? null : lida?.tipo === "saida" ? lida.categoria : sugerirCategoria(texto, dados.regras);
+  const sugeridaId = idCategoria(sugerida, dados);
+  // "corte de cabelo" é Beleza, mas a pessoa não tem essa categoria. Se ela a arquivou, não oferece de novo.
+  const categoriaQueFalta =
+    !tocados.has("categoriaId") &&
+    CATEGORIAS_COMUNS.some((c) => c.nome === sugerida) &&
+    !categoriaDaLista(
+      sugerida,
+      dados.categorias.map((c) => c.nome),
+    )
+      ? sugerida
+      : null;
   const ler = <C extends keyof EstadoLancamento>(campo: C, valor: EstadoLancamento[C] | null | undefined) =>
     tocados.has(campo) ? base[campo] : (valor ?? base[campo]);
   const estado: EstadoLancamento = {
@@ -54,7 +66,7 @@ export function lerLancamento({ texto, base, tocados, hoje, dados }: Entrada) {
     formaPagamento: ler("formaPagamento", lida?.formaPagamento),
   };
   const aVencer = estado.status !== "pago" && !!estado.vencimento && estado.vencimento === estado.data;
-  return { estado, lida, entreContas, sugeridaId, aVencer };
+  return { estado, lida, entreContas, sugeridaId, categoriaQueFalta, aVencer };
 }
 
 /** "gás 110 e água 20": cada compra vira um lançamento. null = fala de um só. */

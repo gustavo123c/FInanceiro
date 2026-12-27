@@ -46,4 +46,8 @@ describe("gasto fora do normal", () => {
     expect(foraDoNormal(30000, hist.slice(0, 4))).toBeNull();
     expect(foraDoNormal(1000, [300, 300, 300, 300, 300])).toBeNull(); // 3,3× mas só R$ 7 a mais
   });
+  it("o gasto que é sempre alto não é novidade; se subir muito, é", () => {
+    expect(foraDoNormal(30000, hist, [29000])).toBeNull();
+    expect(foraDoNormal(60000, hist, [29000])).toBe(8750);
+  });
 });
