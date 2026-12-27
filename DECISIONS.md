@@ -168,7 +168,7 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Linhas, não caixas.** Bloco é um título e um fio em cima; repetição é lista com fio entre os itens. Caixa só para o que se preenche ou se toca.
 - **Tema Terra: marrons e uma terracota.** Verde é entrada, vermelho é problema, amarelo é atenção. Cor de categoria só no ícone e na barra dela.
 - **Uma letra só (Geist).** Números com algarismos de largura igual. Mono fica para códigos e chaves.
-- **Movimento só quando algo muda:** número que rola, parte do Anel que cresce, item que sai. Até 300 ms. Tela, lista e gráfico aparecem prontos. Nada inclinado nem girando.
+- **Movimento só quando algo muda:** número que rola, caminho do Rio que acende, item que sai. Até 300 ms. A exceção é a água do Rio, na Visão geral, que corre devagar para mostrar o sentido do dinheiro (para com as animações desligadas). Tela, lista e gráfico aparecem prontos. Nada inclinado nem girando.
 - **Ordem da Visão geral:** quanto sobrou, quanto dá para gastar, o que fazer, o que vem pela frente, para onde foi. Cada número aparece uma vez.
 - **"E se eu comprar?"** usa a mesma previsão do gráfico e não grava nada. A tela diz de que saldo parte e qual média diária usou.
 - **Celular:** alvo de toque de 44 px, e toda tela alcançável em dois toques (barra de baixo ou "Mais").

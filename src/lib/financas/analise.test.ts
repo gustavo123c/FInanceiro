@@ -15,7 +15,7 @@ import {
   taxaDeEconomia,
 } from "./analise";
 import { deslocarMes, intervaloAnterior, intervaloDoPeriodo, mesSelecionado, rotuloDiaLongo, rotuloMes } from "./periodo";
-import { arcosDoMes } from "./anel";
+import { rioDoMes } from "./rio";
 import { lerOFX } from "./ofx";
 import type { Movimento } from "./tipos";
 
@@ -47,9 +47,9 @@ describe("período", () => {
 
 describe("Início", () => {
   it("composição do mês: gasto + investido + sobra = 100% do recebido", () => {
-    const { partes, falta } = arcosDoMes(r);
-    expect(partes.reduce((s, p) => s + p.fracao, 0)).toBeCloseTo(1, 10);
-    expect(partes[0].fracao).toBeCloseTo(57775 / 182300, 10);
+    const { bracos, falta } = rioDoMes(r);
+    expect(bracos.reduce((s, b) => s + b.valor, 0)).toBe(182300);
+    expect(bracos[0]).toMatchObject({ chave: "saidas", valor: 57775 });
     expect(falta).toBe(0);
   });
   it("gasto por dia soma o total gasto do mês", () => {

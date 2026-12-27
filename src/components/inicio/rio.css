@@ -1,0 +1,114 @@
+/* O mês como um rio, direto no fundo da página. */
+.rio {
+  container-type: inline-size;
+}
+.rio h2 {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--texto-2);
+}
+.rio-numero {
+  /* Encolhe para caber inteiro na linha (--letras = quantos caracteres o valor tem). */
+  font-size: min(52px, calc(96cqi / (var(--letras) * 0.56)));
+  line-height: 1.2;
+}
+.rio-nota {
+  min-height: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--texto-2);
+}
+.rio-nascente {
+  display: flex;
+  gap: 22px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
+.rio-leito {
+  position: relative;
+}
+.rio-leito svg {
+  display: block;
+  width: calc(100% - 118px);
+  height: 100%;
+}
+.rio-braco {
+  cursor: pointer;
+  transition: opacity 240ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.rio-agua,
+.rio-corrente {
+  transition: d 300ms var(--sai);
+}
+/* A água corre devagar: mostra o sentido do dinheiro. É o único movimento contínuo do site. */
+.rio-corrente {
+  fill: none;
+  stroke: var(--fundo);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 12 40;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.3;
+  pointer-events: none;
+  animation: rio-corre 3s linear infinite;
+}
+@keyframes rio-corre {
+  to {
+    stroke-dashoffset: -52;
+  }
+}
+.rio-nome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-height: 44px;
+  text-align: left;
+  line-height: 20px;
+  -webkit-tap-highlight-color: transparent;
+}
+.rio-leito .rio-nome {
+  position: absolute;
+  right: 0;
+  width: 108px;
+  height: 46px;
+  transform: translateY(-50%);
+}
+.rio-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--texto-2);
+}
+.rio-rotulo > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rio-rotulo i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.rio-nome .valor {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.rio-nome[aria-pressed="true"] .rio-rotulo {
+  font-weight: 600;
+  color: var(--texto);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rio-nome:hover .rio-rotulo {
+    color: var(--texto);
+  }
+}
+
+:root[data-movimento="reduzido"] :is(.rio-agua, .rio-corrente, .rio-braco) {
+  animation: none;
+  transition: none;
+}

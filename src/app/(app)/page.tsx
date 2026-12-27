@@ -11,8 +11,8 @@ import { paramsDoRecorte } from "@/lib/financas/recorte";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { ListaTransacoes } from "@/components/transacoes/ListaTransacoes";
-import { AnelDoMes } from "@/components/inicio/AnelDoMes";
-import "@/components/inicio/anel.css";
+import { RioDoMes } from "@/components/inicio/RioDoMes";
+import "@/components/inicio/rio.css";
 import { FazerAgora } from "@/components/inicio/FazerAgora";
 import { Horizonte } from "@/components/inicio/Horizonte";
 import { EstadoVazio, MesAnterior } from "@/components/inicio/Interativos";
@@ -194,7 +194,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
 
       <div className="min-w-0 max-lg:contents lg:col-span-7 lg:space-y-10">
         <div className="min-w-0 max-lg:order-2">
-          <AnelDoMes nomeMes={mes} totais={r}>
+          <RioDoMes nomeMes={mes} totais={r} maiores={d.top}>
             {d.comparacao && (
               <span className="tabular inline-flex items-start gap-1.5">
                 {d.subiu ? (
@@ -205,7 +205,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
                 {d.comparacao}
               </span>
             )}
-          </AnelDoMes>
+          </RioDoMes>
         </div>
 
         {d.horizonte && (

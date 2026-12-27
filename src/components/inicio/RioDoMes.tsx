@@ -1,0 +1,111 @@
+"use client";
+
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { formatarBRL } from "@/lib/financas/dinheiro";
+import { rioDoMes, type Braco, type ChaveDoMes, type TotaisDoMes } from "@/lib/financas/rio";
+import { Numero } from "@/components/ui/Numero";
+
+/** Largura do desenho em unidades do SVG; na tela ele estica até os nomes. */
+const L = 300;
+const FOZ = L - 12;
+
+const COR: Record<ChaveDoMes, string> = {
+  saldo: "var(--marca)",
+  entradas: "var(--entrada)",
+  saidas: "var(--tinta)",
+  investido: "var(--invest)",
+};
+
+const pct = (f: number) => `${f > 0 && f < 0.01 ? "menos de 1" : Math.round(f * 100)}%`;
+
+function margem({ sai, chega, altura }: Braco) {
+  const m = FOZ / 2;
+  const ponta = Math.min(12, altura / 2);
+  return `M8,${sai}C${m},${sai} ${m},${chega} ${FOZ},${chega}a${ponta},${altura / 2} 0 0 1 0,${altura}C${m},${chega + altura} ${m},${sai + altura} 8,${sai + altura}Z`;
+}
+
+const corrente = ({ sai, chega }: Braco, j: number) => `M8,${sai + j}C${FOZ / 2},${sai + j} ${FOZ / 2},${chega + j} ${FOZ},${chega + j}`;
+
+/**
+ * O mês como um rio: o que entrou corre da esquerda e se divide em gastos, investido e o que sobrou.
+ * Quando se gasta mais do que entrou, a nascente mostra em vermelho a parte que faltou.
+ * Sem key={mes}: ao trocar de mês os braços e o número andam do valor antigo para o novo.
+ */
+export function RioDoMes({
+  nomeMes,
+  totais,
+  maiores,
+  children,
+}: {
+  nomeMes: string;
+  totais: TotaisDoMes;
+  /** As maiores categorias de gasto do mês, com a cor de cada uma */
+  maiores: { categoria: string; total: number; cor: string }[];
+  children?: ReactNode;
+}) {
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const { bracos, entrou, faltou, falta, altura } = rioDoMes(totais, maiores);
+  const aberto = bracos.some((b) => b.chave.startsWith("cat:"));
+  // O caminho escolhido pode não existir no mês seguinte.
+  const existe = escolhida !== null && (["entradas", "saldo", "saidas"].includes(escolhida) || bracos.some((b) => b.chave === escolhida));
+  const ativa = existe ? escolhida : "saldo";
+  const destaque = existe && bracos.some((b) => b.chave === escolhida) ? escolhida : null;
+
+  const rotulos: Record<string, string> = { saldo: falta > 0 ? "Faltou" : "Sobrou", entradas: "Entrou", saidas: "Gastos", investido: "Investido" };
+  const rotulo = (c: string) => rotulos[c] ?? c.slice(4);
+  const valor = (c: string) => (c === "saldo" ? Math.abs(totais.saldo) : (bracos.find((b) => b.chave === c)?.valor ?? totais[c as ChaveDoMes]));
+  const cor = (c: string) => COR[c as ChaveDoMes] ?? maiores.find((m) => `cat:${m.categoria}` === c)?.cor ?? "var(--texto-3)";
+  const tocar = (c: string) => setEscolhida((antes) => (antes === c ? null : c));
+
+  let nota: ReactNode = null;
+  if (ativa === "saldo") nota = bracos.length ? children : "Nada lançado neste mês";
+  else if (ativa === "entradas") nota = totais.entradas > 0 ? "Tudo o que entrou no mês" : "Nada entrou neste mês";
+  else if (ativa.startsWith("cat:")) nota = `${pct(valor(ativa) / totais.saidas)} dos gastos`;
+  else if (totais.entradas > 0) nota = `${pct(valor(ativa) / totais.entradas)} do que entrou`;
+
+  const nome = (c: string, corDoNome = cor(c), style?: CSSProperties) => (
+    <button key={c} type="button" className="rio-nome" aria-pressed={existe && escolhida === c} onClick={() => tocar(c)} style={style}>
+      <span className="rio-rotulo">
+        <i style={{ background: corDoNome }} aria-hidden />
+        <span>{rotulo(c)}</span>
+      </span>
+      <span className="valor">{formatarBRL(valor(c))}</span>
+    </button>
+  );
+
+  return (
+    <section className="rio" aria-label={`Resumo de ${nomeMes}`}>
+      <h2>{`${rotulo(ativa)} em ${nomeMes}`}</h2>
+      <p className="rio-numero" style={{ "--letras": formatarBRL(valor(ativa)).length } as CSSProperties}>
+        <Numero centavos={valor(ativa)} className="valor" />
+      </p>
+      <p className="rio-nota" aria-live="polite">
+        {nota}
+      </p>
+      {bracos.length > 0 && (
+        <>
+          <div className="rio-nascente">
+            {nome("entradas")}
+            {falta > 0 && nome("saldo", "var(--perigo)")}
+            {aberto && nome("saidas")}
+          </div>
+          <div className="rio-leito" style={{ height: altura }}>
+            <svg viewBox={`0 0 ${L} ${altura}`} preserveAspectRatio="none" aria-hidden>
+              {bracos.map((b) => (
+                <g key={b.chave} className="rio-braco" style={{ opacity: destaque && destaque !== b.chave ? 0.22 : 1 }} onClick={() => tocar(b.chave)}>
+                  <path className="rio-agua" d={margem(b)} style={{ fill: cor(b.chave) }} />
+                  {(b.altura > 60 ? [0.25, 0.5, 0.75] : b.altura > 14 ? [0.5] : []).map((f) => (
+                    <path key={f} className="rio-corrente" d={corrente(b, b.altura * f)} />
+                  ))}
+                </g>
+              ))}
+              {entrou > 0 && <rect width="6" height={entrou} style={{ fill: COR.entradas }} />}
+              {faltou > 0 && <rect y={entrou} width="6" height={faltou} style={{ fill: "var(--perigo)" }} />}
+            </svg>
+            {bracos.map((b) => nome(b.chave, undefined, { top: b.meio }))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
