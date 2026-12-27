@@ -146,11 +146,12 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
   return (
     <div className="nao-imprimir border-borda fundo-barra sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 lg:flex">
       <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
-        <span className="text-texto-3 truncate">{dados.empresa.nome}</span>
-        <span className="text-texto-3" aria-hidden>
+        {/* Falta espaço: quem encolhe é a empresa, que já está no menu ao lado. O nome da tela fica inteiro. */}
+        <span className="text-texto-3 min-w-0 truncate max-xl:hidden">{dados.empresa.nome}</span>
+        <span className="text-texto-3 max-xl:hidden" aria-hidden>
           /
         </span>
-        <span className="truncate font-medium">{titulo}</span>
+        <span className="shrink-0 font-medium whitespace-nowrap">{titulo}</span>
       </nav>
       <div className="ml-2">
         <SeletorMes compacto />

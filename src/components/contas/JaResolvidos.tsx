@@ -7,7 +7,8 @@ import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
 import { efeitoNaConta } from "@/lib/financas/conciliacao";
-import { formatarData } from "@/lib/financas/datas";
+import { dataCurta, formatarData } from "@/lib/financas/datas";
+import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
 import { PAGINA, VerMais } from "./PecasConciliacao";
 import type { Rodar } from "./rodar";
@@ -57,11 +58,11 @@ export function Conferidos({ itens, contaId, ocupado, rodar }: Acoes & { itens: 
             <li key={i.id} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="flex items-baseline justify-between gap-3 text-[14px]">
-                  <span className="min-w-0 truncate">{i.transacao?.descricao ?? i.descricao}</span>
+                  <span className="min-w-0 truncate">{i.transacao?.descricao ?? descricaoLimpa(i.descricao)}</span>
                   <ValorLiquido centavos={i.valorCentavos} className="shrink-0" />
                 </p>
                 <p className={`text-[12.5px] ${mudou ? "text-alerta" : "text-texto-3"}`}>
-                  {formatarData(i.data)}
+                  {dataCurta(i.data)}
                   {i.ignorado ? " · ignorado" : mudou ? " · o lançamento mudou depois de conferido" : ""}
                 </p>
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatarData } from "@/lib/financas/datas";
+import { dataCurta } from "@/lib/financas/datas";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import type { Categoria, ItemExtrato } from "@/lib/tipos-app";
 import { ValorLiquido } from "@/components/ui/Valor";
@@ -42,7 +42,7 @@ export function ItemParaLancar({
       />
       <div className="min-w-0 flex-1 space-y-2">
         <p className="flex items-baseline justify-between gap-3">
-          <span className="text-texto-2 text-[12.5px]">{formatarData(i.data)}</span>
+          <span className="text-texto-2 text-[12.5px]">{dataCurta(i.data)}</span>
           <ValorLiquido centavos={i.valorCentavos} className="text-[14px] font-medium" />
         </p>
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_11rem_auto]">

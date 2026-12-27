@@ -1,6 +1,6 @@
 import "server-only";
 import { disputada, saldoNoInicio } from "@/lib/financas/conciliacao";
-import { somarDias } from "@/lib/financas/datas";
+import { fimDoMes, hojeISO, inicioDoMes, somarDias } from "@/lib/financas/datas";
 import type { ContaComSaldo, Extrato, ItemExtrato, Sincronizacao, TransacaoVista } from "@/lib/tipos-app";
 import { type LinhaTransacao, paraVista, SELECT_TRANSACAO } from "./transacoes";
 import { type Cliente, lerPaginado } from "./sessao";
@@ -118,7 +118,8 @@ async function anotadasFora(supabase: Cliente, cartaoId: string, de: string, ate
 /** Tudo da conciliação de uma conta. Quem já tem o saldo passa a conta pronta e poupa o recálculo. */
 export async function conciliacaoDaConta(supabase: Cliente, qual: string | ContaComSaldo) {
   const contaId = typeof qual === "string" ? qual : qual.id;
-  const [[conta], extratosDb, pendentes, conferidos, rejeicoes, historico] = await Promise.all([
+  const hoje = hojeISO();
+  const [[conta], extratosDb, pendentes, conferidos, rejeicoes, historico, gastosDoMes] = await Promise.all([
     typeof qual === "string" ? saldosDasContas(supabase, contaId) : [qual],
     supabase
       .from("extratos")
@@ -159,6 +160,21 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
         .range(de, ate),
     ),
     listarSincronizacoes(supabase, { contaId }),
+    // Só a página da conta mostra; a Conciliação já traz a conta pronta e não precisa.
+    typeof qual === "string"
+      ? lerPaginado<{ valor_centavos: number }>((de, ate) =>
+          supabase
+            .from("transacoes")
+            .select("valor_centavos")
+            .eq("conta_id", contaId)
+            .eq("tipo", "saida")
+            .eq("status", "pago")
+            .gte("data", inicioDoMes(hoje))
+            .lte("data", fimDoMes(hoje))
+            .order("id")
+            .range(de, ate),
+        )
+      : [],
   ]);
   if (!conta) return null;
   if (extratosDb.error || conferidos.error) throw new Error("Não foi possível carregar o extrato.");
@@ -173,8 +189,9 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
     criadoEm: e.criado_em,
   }));
   const ultimo = extratos[0];
+  const gastoNoMes = gastosDoMes.reduce((s, t) => s + Number(t.valor_centavos), 0);
   const negados = rejeicoes.map((r) => `${r.item_id}|${r.transacao_id}`);
-  if (!ultimo) return { conta, extratos, pendentes: [], conferidos: [], candidatos: [], negados, historico, saldoSugerido: null };
+  if (!ultimo) return { conta, extratos, pendentes: [], conferidos: [], candidatos: [], negados, historico, gastoNoMes, saldoSugerido: null };
 
   // Lançamentos desta conta que ainda não fecharam com o banco: os do período e os em aberto ou sem data.
   type ComItens = LinhaTransacao & { itens: { conta_id: string }[] };
@@ -219,6 +236,7 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
     candidatos: [...[...livres.values()].map((t): CandidatoVisto => paraVista(t)), ...anotadas],
     negados,
     historico,
+    gastoNoMes,
     saldoSugerido: doPrimeiro && primeiro ? saldoNoInicio({ ...primeiro, itens: doPrimeiro.map((i) => ({ valorCentavos: Number(i.valor_centavos) })) }) : null,
   };
 }

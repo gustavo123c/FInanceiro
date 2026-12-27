@@ -8,7 +8,6 @@ import { lerRecorte, noRecorte, paramsDoRecorte, recorteAtivo } from "@/lib/fina
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { ResultadoPorGrupo } from "@/components/ResultadoPorGrupo";
 import { detetiveDeAssinaturas } from "@/lib/financas/assinaturas";
-import { BotaoPerguntar } from "@/components/app/BotaoPerguntar";
 import { CartaoAssinaturas } from "@/components/inicio/Detetive";
 import { BotaoAdicionar } from "@/components/inicio/Interativos";
 import { calcularResumo, filtrarPeriodo, totaisPorPessoa } from "@/lib/financas/calculos";
@@ -162,10 +161,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
           <p className="text-texto-3 text-[13px]">Comparado com {rotuloAnt}</p>
         </div>
         <div className="nao-imprimir flex gap-2">
-          <BotaoPerguntar className="btn btn-secundario btn-sm max-lg:hidden" />
           <BotaoImprimir />
         </div>
-        <nav aria-label="Período" className="nao-imprimir trilho -mx-4 flex w-full gap-1.5 overflow-x-auto px-4 md:mx-0 md:gap-1 md:px-0">
+      </div>
+      <div className="nao-imprimir flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
+        <nav aria-label="Período" className="trilho -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
           {PERIODOS.map((p) => (
             <Link
               key={p.valor}
@@ -179,7 +179,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
             </Link>
           ))}
         </nav>
-        <FiltroRecorte className="-mx-4 w-full px-4 md:mx-0 md:px-0" />
+        <FiltroRecorte className="-mx-4 px-4 md:mx-0 md:px-0" />
       </div>
 
       {periodo === "personalizado" && (
@@ -238,10 +238,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
                 <Variacao atual={v} anterior={a} bomSubir={bom} />
               </div>
             ))}
-            <div className="painel col-span-2 lg:col-span-1">
+            <div className="painel col-span-2 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:justify-between max-lg:gap-x-3 lg:col-span-1">
               <p className="text-texto-3 text-[12px]">Taxa de economia</p>
               <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{taxa === null ? "—" : pct(taxa)}</p>
-              <p className="text-texto-3 mt-1 text-[12px]">
+              <p className="text-texto-3 mt-1 text-[12px] max-lg:mt-0 max-lg:w-full">
                 {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `antes, ${pct(taxaAnt)}`}
               </p>
             </div>

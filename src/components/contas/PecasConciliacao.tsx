@@ -45,6 +45,25 @@ export function QuadrosDaConta({ conta, temExtrato }: { conta: DadosConciliacao[
   );
 }
 
+/** Cartão não tem saldo para comparar com o do banco: o que importa é quanto já foi gasto e o que falta conferir. */
+export function QuadrosDoCartao({ mes, gastoNoMes, aConferir }: { mes: string; gastoNoMes: number; aConferir: { quantos: number; centavos: number } }) {
+  return (
+    <div className="faixa grid grid-cols-2">
+      <Quadro rotulo={`Gasto em ${mes}`} valor={formatarBRL(gastoNoMes)} detalhe="Compras já lançadas" />
+      <Quadro
+        rotulo="Falta conferir"
+        valor={String(aConferir.quantos)}
+        detalhe={
+          aConferir.quantos
+            ? `${aConferir.quantos === 1 ? "Compra" : "Compras"} do banco: ${formatarBRL(aConferir.centavos)}`
+            : "Tudo o que veio do banco já foi visto"
+        }
+        tom={aConferir.quantos ? undefined : "ok"}
+      />
+    </div>
+  );
+}
+
 export function Bloco({ titulo, descricao, acao, children }: { titulo: string; descricao: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section aria-label={titulo} className="solta">

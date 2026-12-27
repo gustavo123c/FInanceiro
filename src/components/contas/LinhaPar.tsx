@@ -5,7 +5,7 @@ import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
 import { STATUS } from "@/lib/atividade";
 import type { sugerirPares } from "@/lib/financas/conciliacao";
-import { formatarData } from "@/lib/financas/datas";
+import { dataCurta } from "@/lib/financas/datas";
 import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import type { CandidatoVisto } from "@/lib/dados";
 import type { ItemExtrato } from "@/lib/tipos-app";
@@ -39,7 +39,7 @@ export function LinhaPar({
           <ValorLiquido centavos={i.valorCentavos} className="shrink-0 font-medium" />
         </p>
         <p className="text-texto-2 mt-0.5 flex items-center gap-1.5 text-[12.5px]">
-          <span className="shrink-0">{formatarData(i.data)}</span>
+          <span className="shrink-0">{dataCurta(i.data)}</span>
           <Link2 className="text-texto-3 size-3.5 shrink-0" aria-hidden />
           <button
             type="button"
@@ -47,15 +47,15 @@ export function LinhaPar({
             onClick={() => abrirEdicao(t)}
           >
             {t.descricao}
-            {t.data ? ` · ${formatarData(t.data)}` : " · sem data"}
+            {t.data === i.data ? " · mesmo dia" : ` · ${dataCurta(t.data)}`}
           </button>
         </p>
         {(!p.certeza || t.status !== "pago") && (
           <p className="text-alerta mt-0.5 text-[12px]">
             {t.status !== "pago"
-              ? `Está como ${STATUS[t.status].rotulo.toLowerCase()}: ao confirmar, vira paga em ${formatarData(i.data)}.`
+              ? `Está como ${STATUS[t.status].rotulo.toLowerCase()}: ao confirmar, vira paga em ${dataCurta(i.data)}.`
               : p.dias === null
-                ? `Está sem data: ao confirmar, recebe ${formatarData(i.data)}.`
+                ? `Está sem data: ao confirmar, recebe ${dataCurta(i.data)}.`
                 : p.dias > 3
                   ? `${p.dias} ${p.dias === 1 ? "dia" : "dias"} de diferença. Confira antes.`
                   : t.disputada

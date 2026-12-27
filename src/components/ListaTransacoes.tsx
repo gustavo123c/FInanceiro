@@ -309,7 +309,7 @@ export function ListaTransacoes({
           <section
             key={g.dia ?? "sem-data"}
             aria-label={rotulo}
-            className="border-borda-forte grid grid-cols-[38px_minmax(0,1fr)] border-t md:grid-cols-[116px_minmax(0,1fr)]"
+            className="border-borda-forte grid grid-cols-[44px_minmax(0,1fr)] border-t md:grid-cols-[116px_minmax(0,1fr)]"
           >
             <header>
               <div className="sticky top-[var(--topo-lista,8.25rem)] pt-3 md:pl-2 lg:top-[var(--topo-lista,11rem)]">

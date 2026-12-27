@@ -19,7 +19,7 @@ export function Filtros({ rota, lido, manter = {} }: { rota: string; lido: Retur
     return `${rota}${q.size ? `?${q}` : ""}`;
   };
   return (
-    <div className="nao-imprimir space-y-2">
+    <div className="nao-imprimir flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
       <nav aria-label="Período" className="trilho -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
         {PERIODOS.map((p) => (
           <Link
@@ -35,7 +35,7 @@ export function Filtros({ rota, lido, manter = {} }: { rota: string; lido: Retur
         ))}
       </nav>
       {periodo === "personalizado" && (
-        <form className="border-borda-forte flex flex-wrap items-end gap-3 border-y py-4" action={rota}>
+        <form className="border-borda-forte order-last flex w-full flex-wrap items-end gap-3 border-y py-4" action={rota}>
           {[...params, ...Object.entries(manter)]
             .filter(([k]) => k !== "de" && k !== "ate")
             .map(([k, v]) => (

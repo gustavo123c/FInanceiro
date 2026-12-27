@@ -51,5 +51,12 @@ describe("área da compra pelo nome que o banco manda", () => {
       "99Food",
     ]);
     expect(descricaoLimpa("Pagamento de fatura")).toBe("Pagamento de fatura");
+    // No cartão e no arquivo do banco vem só a loja, toda em maiúsculas.
+    expect(["PADARIA MODELO E CIA", "IFD*BURGER EXEMPLO", "IOF", "Compra no débito|BAR"].map(descricaoLimpa)).toEqual([
+      "Padaria Modelo e Cia",
+      "iFood Burger Exemplo",
+      "IOF",
+      "BAR",
+    ]);
   });
 });

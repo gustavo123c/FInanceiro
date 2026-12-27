@@ -10,7 +10,8 @@ import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
 import { sugerirCategoria, categoriaDaLista } from "@/lib/financas/categorias";
 import { efeitoNaConta, efeitoNoPar, sugerirPares, tipoProvavel } from "@/lib/financas/conciliacao";
-import { formatarData } from "@/lib/financas/datas";
+import { dataCurta, formatarData } from "@/lib/financas/datas";
+import { nomeMes } from "@/lib/financas/periodo";
 import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { ItemExtrato, TransacaoVista } from "@/lib/tipos-app";
@@ -19,7 +20,7 @@ import { HistoricoSincronizacoes } from "./Historico";
 import { ItemParaLancar, type Edicao } from "./ItemParaLancar";
 import { LinhaPar } from "./LinhaPar";
 import { SaldoInicial } from "./SaldoInicial";
-import { Bloco, PAGINA, plural, QuadrosDaConta, VerMais } from "./PecasConciliacao";
+import { Bloco, PAGINA, plural, QuadrosDaConta, QuadrosDoCartao, VerMais } from "./PecasConciliacao";
 import { Conferidos, ExtratosImportados, Recusadas } from "./JaResolvidos";
 import { useRodar } from "./rodar";
 
@@ -33,6 +34,7 @@ export function Conciliacao({
   negados: recusados,
   historico,
   saldoSugerido,
+  gastoNoMes,
   hoje,
 }: DadosConciliacao & { hoje: string }) {
   const { dados, podeEditar, toast, abrirEdicao, cancelar } = useApp();
@@ -67,6 +69,8 @@ export function Conciliacao({
     return i && t ? [{ i, t }] : [];
   });
   const ultimo = extratos[0];
+  const cartao = conta.tipo === "cartao";
+  const compras = pendentes.filter((i) => i.valorCentavos < 0);
   const inicioConta = conta.saldoInicial.data ?? "";
   const sobram = candidatos.filter(
     (t) =>
@@ -85,7 +89,7 @@ export function Conciliacao({
   const sugerida = (descricao: string) => catPorNome.get(categoriaDaLista(sugerirCategoria(descricao, dados.regras), [...catPorNome.keys()]) ?? "") ?? null;
   const edicao = (i: ItemExtrato): Edicao => ({
     marcado: true,
-    tipo: tipoProvavel(i.valorCentavos, i.descricao, conta.tipo === "cartao"),
+    tipo: tipoProvavel(i.valorCentavos, i.descricao, cartao),
     descricao: descricaoLimpa(i.descricao),
     categoriaId: sugerida(i.descricao),
     outraContaId: null,
@@ -93,6 +97,7 @@ export function Conciliacao({
   });
   const mudar = (id: string, p: Partial<Edicao>) => setEdicoes((e) => ({ ...e, [id]: { ...e[id], ...p } }));
   const prontos = faltam.map((i) => ({ i, e: edicao(i) })).filter(({ e }) => e.marcado && e.descricao.trim());
+  const somaDosMarcados = prontos.reduce((s, { i, e }) => (e.tipo === "transferencia" ? s : s + i.valorCentavos), 0);
 
   const confirmar = (lista: typeof pares) =>
     rodar(
@@ -135,7 +140,9 @@ export function Conciliacao({
         <div className="min-w-0">
           <h1 className="titulo-pagina truncate">{conta.nome}</h1>
           <p className="text-texto-2 text-[13px]">
-            {conta.saldoInicial.data ? (
+            {cartao ? (
+              "Cartão de crédito"
+            ) : conta.saldoInicial.data ? (
               <>
                 Saldo inicial de <span className="valor">{formatarBRL(conta.saldoInicial.centavos)}</span> em {formatarData(conta.saldoInicial.data)}
               </>
@@ -148,9 +155,11 @@ export function Conciliacao({
           <BotaoDocumentos vinculo={{ tipo: "conta", id: conta.id }} nome={conta.nome} comTexto />
           {podeEditar && (
             <>
-              <button type="button" className="btn btn-secundario btn-sm" onClick={() => setSaldoAberto(true)}>
-                <Pencil className="size-4" aria-hidden /> Saldo inicial
-              </button>
+              {(!cartao || conta.saldoInicial.data) && (
+                <button type="button" className="btn btn-secundario btn-sm" onClick={() => setSaldoAberto(true)}>
+                  <Pencil className="size-4" aria-hidden /> Saldo inicial
+                </button>
+              )}
               <EnviarExtrato
                 contaId={conta.id}
                 nomeConta={conta.nome}
@@ -162,9 +171,17 @@ export function Conciliacao({
         </div>
       </div>
 
-      <QuadrosDaConta conta={conta} temExtrato={extratos.length > 0} />
+      {cartao ? (
+        <QuadrosDoCartao
+          mes={nomeMes(hoje.slice(0, 7)).toLowerCase()}
+          gastoNoMes={gastoNoMes}
+          aConferir={{ quantos: compras.length, centavos: compras.reduce((s, i) => s - i.valorCentavos, 0) }}
+        />
+      ) : (
+        <QuadrosDaConta conta={conta} temExtrato={extratos.length > 0} />
+      )}
 
-      {!conta.saldoInicial.data && podeEditar && (
+      {!cartao && !conta.saldoInicial.data && podeEditar && (
         <div role="note" className="border-borda-forte flex flex-wrap items-center gap-3 border-y py-4 text-[13.5px]">
           <AlertTriangle className="text-alerta size-5 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1 basis-60">
@@ -266,7 +283,13 @@ export function Conciliacao({
                   setEdicoes((e) => ({ ...e, ...Object.fromEntries(faltam.map((i) => [i.id, { ...e[i.id], marcado }])) }));
                 }}
               />
-              Marcar todos ({faltam.length})
+              <span className="min-w-0 flex-1">Marcar todos ({faltam.length})</span>
+              {/* Lançar muda os totais do mês: melhor ver quanto antes de tocar no botão. */}
+              {somaDosMarcados !== 0 && (
+                <span className="text-texto-2 shrink-0">
+                  Marcados: <ValorLiquido centavos={somaDosMarcados} className="font-medium" />
+                </span>
+              )}
             </label>
           )}
           <ul className="divide-borda divide-y">
@@ -275,8 +298,8 @@ export function Conciliacao({
               if (!podeEditar)
                 return (
                   <li key={i.id} className="flex items-baseline gap-3 py-3 text-[14px]">
-                    <span className="text-texto-2 shrink-0 text-[12.5px]">{formatarData(i.data)}</span>
-                    <span className="min-w-0 flex-1 truncate">{i.descricao}</span>
+                    <span className="text-texto-2 shrink-0 text-[12.5px]">{dataCurta(i.data)}</span>
+                    <span className="min-w-0 flex-1 truncate">{descricaoLimpa(i.descricao)}</span>
                     <ValorLiquido centavos={i.valorCentavos} className="font-medium" />
                   </li>
                 );
@@ -319,7 +342,7 @@ export function Conciliacao({
             {sobram.slice(0, limites.sobram).map((t: TransacaoVista) => (
               <li key={t.id}>
                 <button type="button" className="linha-toque flex min-h-12 items-baseline gap-3 py-3 text-left text-[14px]" onClick={() => abrirEdicao(t)}>
-                  <span className="text-texto-2 shrink-0 text-[12.5px]">{formatarData(t.data)}</span>
+                  <span className="text-texto-2 shrink-0 text-[12.5px]">{dataCurta(t.data)}</span>
                   <span className="min-w-0 flex-1 truncate">{t.descricao}</span>
                   <ValorLiquido centavos={efeitoNaConta(t, conta.id)} className="shrink-0 font-medium" />
                 </button>

@@ -119,7 +119,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
         ))}
       </section>
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
         <nav aria-label="Situação" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
           {SITUACOES.map((s) => (
             <Link
@@ -135,7 +135,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
           ))}
         </nav>
         <FiltroRecorte campos={CAMPOS_GERENCIAIS} className="-mx-4 px-4 md:mx-0 md:px-0" />
-        {porMes && <p className="text-texto-3 text-[13px]">Mostrando {rotuloMes(mes)}. Troque o mês no alto da página.</p>}
+        {porMes && <p className="text-texto-3 w-full text-[13px]">Mostrando {rotuloMes(mes)}. Troque o mês no alto da página.</p>}
       </div>
 
       <ListaContas

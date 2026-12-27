@@ -14,7 +14,7 @@ import {
 } from "@/app/acoes-bancos";
 import type { ContaBancaria, Instituicao, TransacaoDoBanco } from "@/lib/bancos/tipos";
 import { resumoDoBanco } from "@/lib/bancos/resumo";
-import { formatarData } from "@/lib/financas/datas";
+import { dataCurta, formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { Folha } from "@/components/ui/Folha";
 import { useAcao } from "@/components/ajustes/comum";
@@ -418,7 +418,7 @@ function Consulta({ conexaoId, contaId, simulado }: { conexaoId: string; contaId
             <li key={t.id} className="flex items-baseline justify-between gap-3 py-2 text-[13.5px]">
               <span className="min-w-0">
                 <span className="block truncate">{t.descricao ?? "Sem descrição"}</span>
-                <span className="text-texto-3 text-[12px]">{formatarData(t.data)}</span>
+                <span className="text-texto-3 text-[12px]">{dataCurta(t.data)}</span>
               </span>
               <span className={`valor shrink-0 ${(t.valorCentavos ?? 0) > 0 ? "text-entrada" : ""}`}>{formatarBRL(t.valorCentavos ?? 0, { sinal: true })}</span>
             </li>

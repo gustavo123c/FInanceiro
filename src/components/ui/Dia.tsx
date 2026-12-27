@@ -1,5 +1,6 @@
+import { MESES_CURTOS } from "@/lib/financas/datas";
+
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 /**
  * O dia na margem, como num diário: regra de toda lista com data no site.
@@ -19,7 +20,7 @@ export function Dia({
   semDia?: [string, string];
 }) {
   const ehHoje = dia === hoje;
-  const embaixo = !dia ? semDia[1] : ehHoje ? "hoje" : comMes ? MESES[Number(dia.slice(5, 7)) - 1] : SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()];
+  const embaixo = !dia ? semDia[1] : ehHoje ? "hoje" : comMes ? MESES_CURTOS[Number(dia.slice(5, 7)) - 1] : SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()];
   const cor = tom || (ehHoje ? "text-marca" : "");
   return (
     <span aria-hidden className={`block leading-none ${cor}`}>

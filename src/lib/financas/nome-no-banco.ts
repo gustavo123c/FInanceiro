@@ -36,7 +36,7 @@ function semCodigo(nome: string): string | null {
   const loja = LOJAS_NO_CODIGO[normalizar(codigo[1])];
   if (!loja) return resto || codigo[1];
   // "Uber *Trip Help.U" e "99food *99food" não dizem mais nada.
-  return !resto || normalizar(resto) === normalizar(loja) || (loja === "Uber" && /^trip\b/i.test(resto)) ? loja : `${loja} ${resto}`;
+  return !resto || normalizar(resto) === normalizar(loja) || (loja === "Uber" && /^trip\b/i.test(resto)) ? loja : `${loja} ${semGritar(resto)}`;
 }
 
 /** null quando o texto não é de banco: foi a pessoa que escreveu. */
@@ -59,11 +59,14 @@ export function nomeNoBanco(descricao: string): NomeNoBanco | null {
   return doCartao && normalizar(doCartao) ? { forma: "compra", nome: doCartao } : null;
 }
 
-/** O texto que vai para o lançamento: "COXINHA E CIA" vira "Coxinha e Cia". */
+/** "COXINHA E CIA" vira "Coxinha e Cia". Siglas curtas, como IOF, ficam. */
+function semGritar(texto: string): string {
+  return texto === texto.toUpperCase() && /[A-ZÀ-Ú]{4}/.test(texto) ? capitalizar(texto.toLowerCase()) : texto;
+}
+
+/** O texto do banco como a pessoa escreveria: é o que aparece nas telas e o que vai para o lançamento. */
 export function descricaoLimpa(descricao: string): string {
-  const nome = nomeNoBanco(descricao)?.nome;
-  if (!nome) return descricao;
-  return nome === nome.toUpperCase() ? capitalizar(nome.toLowerCase()) : nome;
+  return semGritar(nomeNoBanco(descricao)?.nome ?? descricao);
 }
 
 const EMPRESA = /\b(ltda|me|epp|mei|sa|s a|eireli|cia|comercio|com|servicos|industria|associacao|instituto|igreja|prefeitura|tecnologia|pagamentos|banco)\b/;

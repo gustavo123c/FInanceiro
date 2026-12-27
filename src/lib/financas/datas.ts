@@ -20,6 +20,15 @@ export function formatarData(iso: string | null | undefined): string {
   return `${d}/${m}/${a}`;
 }
 
+export const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "23 dez"; de outro ano, "23 dez 2025". Para listas, onde a data inteira repetida só pesa. */
+export function dataCurta(iso: string | null | undefined, hoje: string = hojeISO()): string {
+  if (!iso) return "sem data";
+  const [a, m, d] = iso.split("-");
+  return `${Number(d)} ${MESES_CURTOS[Number(m) - 1]}${a === hoje.slice(0, 4) ? "" : ` ${a}`}`;
+}
+
 function paraUTC(iso: string): Date {
   const [a, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(a, m - 1, d));

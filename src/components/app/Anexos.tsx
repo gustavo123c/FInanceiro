@@ -108,6 +108,8 @@ export function LinhaAnexo({
   const { podeEditar, membro, toast } = useApp();
   const [confirmando, setConfirmando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  /** A imagem não abriu: fica o ícone, e não a figura quebrada do navegador */
+  const [semFoto, setSemFoto] = useState(false);
   const quem = membro(a.usuarioId)?.nome;
   const endereco = `/api/anexos/${a.id}`;
 
@@ -139,9 +141,19 @@ export function LinhaAnexo({
           aria-hidden
           className="bg-superficie-3 text-texto-2 grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg"
         >
-          {temMiniatura(a) ? (
+          {temMiniatura(a) && !semFoto ? (
             // eslint-disable-next-line @next/next/no-img-element -- arquivo privado, com endereço que vence em 1 minuto
-            <img src={endereco} alt="" loading="lazy" className="size-full object-cover" />
+            <img
+              src={endereco}
+              alt=""
+              loading="lazy"
+              className="size-full object-cover"
+              onError={() => setSemFoto(true)}
+              // Se falhou antes de a página ficar pronta, o onError já passou.
+              ref={(img) => {
+                if (img?.complete && !img.naturalWidth) setSemFoto(true);
+              }}
+            />
           ) : (
             <Icone tipo={a.tipo} />
           )}

@@ -76,7 +76,7 @@ const GRUPOS: { titulo: string | null; telas: Tela[] }[] = [
     telas: [
       { href: "/cadastros", rotulo: "Cadastros", Icone: BookUser },
       { href: "/documentos", rotulo: "Documentos", Icone: FileText },
-      { href: "/atividade", rotulo: "Auditoria", Icone: Activity, quando: (d) => d.papel === "admin" },
+      { href: "/atividade", rotulo: "Histórico", Icone: Activity, quando: (d) => d.papel === "admin" },
       { href: "/ajustes", rotulo: "Ajustes", Icone: Settings },
     ],
   },

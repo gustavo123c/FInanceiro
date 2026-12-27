@@ -8,7 +8,6 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import { nomeMes, rotuloMes } from "@/lib/financas/periodo";
 import type { Projecao } from "@/lib/financas/projecao";
 import { paramsDoRecorte } from "@/lib/financas/recorte";
-import { BotaoPerguntar } from "@/components/app/BotaoPerguntar";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { ListaTransacoes } from "@/components/ListaTransacoes";
@@ -129,7 +128,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             {d.empresa.nome} · {rotuloMes(d.mes)}
             {d.rotuloFiltro && <b className="text-texto font-medium"> · {d.rotuloFiltro}</b>}
           </p>
-          <BotaoPerguntar className="btn btn-secundario btn-sm mt-4 max-lg:hidden" />
           <FiltroRecorte className="-mx-4 mt-3 w-[calc(100%+2rem)] px-4 lg:mx-0 lg:w-full lg:px-0" />
         </header>
 

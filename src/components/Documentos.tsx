@@ -12,7 +12,7 @@ import { EnviarDocumento } from "./EnviarDocumento";
 import { LinhaAnexo } from "./app/Anexos";
 import { useApp } from "./app/contexto";
 
-const SELECT = "chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 shrink-0 cursor-pointer truncate";
+const SELECT = "chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 max-md:max-w-44 shrink-0 cursor-pointer truncate";
 const PAGINA = 50;
 const ROTULO_REGISTRO = { conta: "Conta", titular: "Titular", pessoa: "Cliente ou fornecedor", empreendimento: "Empreendimento" } as const;
 
@@ -87,7 +87,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                 className="campo h-11 pl-9"
               />
             </div>
-            <div role="group" aria-label="Filtrar por" className="trilho flex items-center gap-2 overflow-x-auto">
+            <div role="group" aria-label="Filtrar por" className="trilho -mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
               <select
                 aria-label="Tipo de documento"
                 className={SELECT}
@@ -127,7 +127,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                   ))}
                 </select>
               )}
-              <span className="text-texto-2 ml-auto shrink-0 text-[13px]" aria-live="polite">
+              <span className="text-texto-2 ml-auto shrink-0 text-[13px] max-md:sr-only" aria-live="polite">
                 {filtrados.length} {filtrados.length === 1 ? "documento" : "documentos"}
               </span>
             </div>
