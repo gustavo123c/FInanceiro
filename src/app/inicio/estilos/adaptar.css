@@ -1,0 +1,200 @@
+/* ---------- celular e tablet ---------- */
+@media (max-width: 900px) {
+  .ini-abertura {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ini-abertura h1 {
+    font-size: clamp(3.25rem, 15.4vw, 8rem);
+  }
+  .ini-abertura > p {
+    max-width: 36ch;
+    margin-top: 20px;
+    padding-bottom: 0;
+  }
+  .livro > .livro-dica,
+  .livro > .livro-saldo {
+    grid-column: 1 / -1;
+  }
+  .livro > .livro-saldo {
+    justify-content: space-between;
+    padding-bottom: 14px;
+    font-size: 1.875rem;
+  }
+  .livro-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 16px;
+  }
+  .livro-linha > :nth-child(1) {
+    grid-area: 2 / 2;
+    text-align: right;
+    font-size: 13px;
+  }
+  .livro-linha > :nth-child(2) {
+    grid-area: 1 / 1;
+  }
+  .livro-linha > :nth-child(3) {
+    grid-area: 2 / 1;
+    font-size: 13px;
+  }
+  .livro-linha > :nth-child(4) {
+    grid-area: 1 / 2;
+  }
+  .livro-linha > :nth-child(5) {
+    display: none;
+  }
+  .livro-linha {
+    --alta: 60px;
+    line-height: 1.35;
+  }
+  .livro-janela {
+    height: calc(4 * 60px);
+  }
+
+  .cena-extrato {
+    --l: clamp(27px, 4.6svh, 40px);
+    display: block;
+  }
+  .extrato-papel {
+    inset-inline: -6px;
+  }
+  .extrato-folha {
+    top: 0;
+    z-index: 1;
+    margin-inline: calc(-1 * var(--margem));
+    padding: 16px var(--margem) 14px;
+    background: var(--fundo);
+    border-bottom: 1px solid var(--borda);
+    font-size: 13px;
+  }
+  .extrato-linha {
+    grid-template-columns: minmax(0, 1fr) auto 5.4rem;
+    gap: 10px;
+  }
+  .extrato-cat {
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .extrato-grupo {
+    row-gap: 7px;
+    font-size: 15px;
+  }
+  .extrato-grupo b {
+    height: 4px;
+  }
+  .extrato-total {
+    padding-top: 10px;
+    font-size: 16px;
+  }
+  .extrato-passos > div {
+    min-height: 62svh;
+    justify-content: flex-start;
+    padding-top: 28px;
+  }
+  .mes-topo,
+  .cena-dados,
+  .cena-perguntas,
+  .cena-negocio dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mes-leitura {
+    text-align: left;
+    font-size: clamp(2.5rem, 12vw, 4rem);
+  }
+  .mes-grafico {
+    margin-top: 24px;
+  }
+  .mes-contas span {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .cena-dados dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fecho-convite .ini-botao {
+    width: 100%;
+  }
+}
+
+/* ---------- movimento reduzido: nada anda; o que muda só esmaece ---------- */
+:root[data-movimento="reduzido"] {
+  .ini-abertura h1,
+  .ini-abertura > p {
+    animation: none;
+  }
+  .livro,
+  .livro-campo::before {
+    animation: none;
+  }
+  .extrato-papel,
+  .livro-campo::after,
+  .extrato-grupo b,
+  .mes-real,
+  .mes-previsto,
+  .mes-cursor,
+  .mes-ponto,
+  .cena-perguntas summary::after {
+    transition: none !important;
+  }
+  .extrato-linha {
+    transition: opacity 200ms ease !important;
+  }
+  .extrato-folha[data-passo-atual="2"] .extrato-linha {
+    transform: translateY(calc(var(--i) * var(--l)));
+  }
+  .extrato-cat {
+    transform: none;
+    transition: opacity 200ms ease !important;
+  }
+}
+
+@keyframes ini-desliza {
+  from {
+    transform: translateY(22px);
+  }
+}
+@keyframes ini-chega {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes ini-risca {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ini-tinta {
+  0%,
+  35% {
+    color: var(--marca);
+  }
+}
+@keyframes ini-abre {
+  from {
+    clip-path: inset(0 var(--margem) round 28px);
+  }
+  to {
+    clip-path: inset(0 0 round 0);
+  }
+}
+
+/* Com "Ligar animações" no topo, os três botões precisam caber na tela estreita. */
+@media (max-width: 480px) {
+  .ini-topo nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .ini-topo .ini-animacoes,
+  .ini-topo nav > a:not(.ini-botao) {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .ini-topo .ini-botao {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+}

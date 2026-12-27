@@ -10,7 +10,7 @@ import type { Projecao } from "@/lib/financas/projecao";
 import { paramsDoRecorte } from "@/lib/financas/recorte";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { EsqueletoPagina } from "@/components/Esqueleto";
-import { ListaTransacoes } from "@/components/ListaTransacoes";
+import { ListaTransacoes } from "@/components/transacoes/ListaTransacoes";
 import { AnelDoMes } from "@/components/inicio/AnelDoMes";
 import "@/components/inicio/anel.css";
 import { FazerAgora } from "@/components/inicio/FazerAgora";

@@ -8,7 +8,7 @@ function imprimir() {
   window.print();
 }
 
-/** Abre a impressão do navegador; "Salvar como PDF" gera o relatório (estilos de impressão em globals.css). */
+/** Abre a impressão do navegador; "Salvar como PDF" gera o relatório (estilos em app/estilos/impressao.css). */
 export function BotaoImprimir() {
   return (
     <button type="button" className="btn btn-secundario btn-sm nao-imprimir" onClick={imprimir}>

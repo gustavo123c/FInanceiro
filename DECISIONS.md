@@ -228,3 +228,10 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Categoria pelo nome da loja, sem IA:** nada do extrato sai do site para isso. Do texto do banco vale só o nome de quem recebeu; o que a pessoa já corrigiu vem primeiro. Sem pista, fica sem categoria.
 - **Ligar um cartão troca para "Por compra"** quem contava só a fatura: com as compras chegando uma a uma, contar as duas coisas dobraria o gasto. A tela avisa antes, e dá para voltar em Ajustes. Na conta do cartão, "Pagamento recebido" é sugerido como transferência, não como entrada.
 - **Compra do cartão anotada noutra conta** é sugerida como par na conciliação do cartão. Ao confirmar, o lançamento passa para o cartão (o total do mês não muda); separar devolve a conta. Se o outro banco também tem um gasto igual por perto, a sugestão nunca é dada como certa.
+
+## Tamanho dos arquivos
+
+- **Um assunto por arquivo.** Passou de umas 300 linhas, vale perguntar se há dois assuntos ali. Se houver um só, fica grande mesmo (`categorias-lista.ts` é uma lista de palavras).
+- **Tela que mostra não calcula:** a conta fica numa função à parte (`resumo-dados.ts`, `contas/separar.ts`, `app/novo/ler.ts`), e a tela só junta os blocos.
+- **Estilos:** `globals.css` só importa as partes de `app/estilos/`. A ordem dos imports importa: mudar a ordem muda o visual.
+- **Testes do banco ficam num arquivo só** (`rls.test.ts`): cada parte usa o que a anterior gravou, e separar exigiria montar o banco várias vezes.

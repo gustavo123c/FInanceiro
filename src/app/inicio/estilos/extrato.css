@@ -1,0 +1,161 @@
+/* ---------- cena 1: do extrato ao resumo ---------- */
+.cena-extrato {
+  --l: 46px;
+  --alto: calc(10 * var(--l));
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(32px, 7vw, 120px);
+  margin-top: var(--respiro);
+}
+.extrato-passos {
+  grid-column: 1;
+  grid-row: 1;
+}
+.extrato-passos > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 82vh;
+  color: var(--texto-3);
+  transition: color 320ms ease;
+}
+.extrato-passos > div[data-ativo] {
+  color: var(--texto);
+}
+.extrato-passos p {
+  max-width: 36ch;
+  margin-top: 20px;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.45;
+}
+.extrato-passos > div[data-ativo] p {
+  color: var(--texto-2);
+}
+.extrato-folha {
+  position: sticky;
+  top: calc(50vh - (var(--alto) + 60px) / 2);
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+/* A folha fica de frente do começo ao fim: quem anda são as linhas, do extrato para os totais. */
+.extrato-area {
+  position: relative;
+  height: var(--alto);
+}
+.extrato-giro {
+  position: absolute;
+  inset: 0;
+}
+.extrato-papel {
+  position: absolute;
+  inset: 0 -22px;
+  background: var(--superficie);
+  box-shadow: 0 0 0 1px var(--borda-forte);
+  transition: opacity 400ms ease;
+}
+.extrato-folha[data-passo-atual="2"] .extrato-papel {
+  opacity: 0;
+}
+.extrato-linha,
+.extrato-grupo {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  align-items: center;
+}
+.extrato-linha {
+  height: var(--l);
+  grid-template-columns: minmax(0, 1fr) auto 7.5rem;
+  gap: 16px;
+  border-top: 1px solid var(--borda-forte);
+  transform: translateY(calc(var(--i) * var(--l)));
+  transition:
+    transform 640ms var(--move),
+    opacity 260ms ease 0ms;
+}
+.extrato-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extrato-valor {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.extrato-cat,
+.extrato-grupo > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-sans);
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+.extrato-folha i:not(.extrato-papel) {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.extrato-cat {
+  opacity: 0;
+  transform: translateX(14px);
+  transition:
+    transform 300ms var(--sai),
+    opacity 200ms ease;
+}
+.extrato-folha:not([data-passo-atual="0"]) .extrato-cat {
+  opacity: 1;
+  transform: none;
+  transition-duration: 460ms, 300ms;
+  /* As de cima primeiro, com intervalos que encurtam: lê como uma onda. */
+  transition-delay: calc(var(--i) * 46ms - var(--i) * var(--i) * 1.6ms);
+}
+.extrato-grupo {
+  --passo: calc(var(--alto) / 6);
+  height: var(--passo);
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  row-gap: 12px;
+  font-size: 19px;
+  opacity: 0;
+  transform: translateY(calc(var(--g) * var(--passo)));
+  transition: opacity 160ms ease;
+}
+.extrato-grupo b {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms var(--sai);
+}
+/* Cada linha viaja até o grupo dela e some ali; o total aparece quando elas estão chegando. */
+.extrato-folha[data-passo-atual="2"] .extrato-linha {
+  opacity: 0;
+  transform: translate3d(0, calc((var(--g) + 0.22) * var(--alto) / 6), 0);
+  transition-delay: 0ms, 220ms;
+}
+.extrato-folha[data-passo-atual="2"] .extrato-grupo {
+  opacity: 1;
+  transition: opacity 320ms ease 360ms;
+}
+.extrato-folha[data-passo-atual="2"] .extrato-grupo b {
+  transform: scaleX(var(--parte));
+  transition: transform 720ms var(--sai) calc(460ms + var(--g) * 40ms);
+}
+.extrato-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 18px;
+  border-top: 2px solid var(--texto);
+  font-size: 19px;
+  font-weight: 600;
+}
+.extrato-total > :first-child {
+  font-family: var(--font-sans);
+}

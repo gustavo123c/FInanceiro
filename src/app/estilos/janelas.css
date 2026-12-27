@@ -1,0 +1,251 @@
+/* Largura da página, janelas, dicas, menus e linhas de lançamento. */
+@layer components {
+  /* Container único de todas as páginas e do header */
+  .container-app {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: 16px;
+  }
+  @media (min-width: 768px) {
+    .container-app {
+      padding-inline: 24px;
+    }
+  }
+
+  /* Scrollbar discreta */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--superficie-3) transparent;
+  }
+
+  /* ---------- Folhas: modal no centro, painel lateral e bottom sheet no celular ---------- */
+  dialog.folha {
+    position: fixed;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--superficie);
+    color: var(--texto);
+    max-width: none;
+    max-height: 92dvh;
+    width: 100%;
+    inset: auto 0 0 0;
+    border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+    box-shadow: var(--sombra-flutuante);
+    overscroll-behavior: contain;
+  }
+  dialog.folha[open] {
+    display: flex;
+    flex-direction: column;
+    animation: entrar-baixo 220ms var(--ease-suave);
+  }
+  dialog.folha::backdrop {
+    background: rgba(18, 9, 4, 0.62);
+    animation: aparecer 180ms var(--ease-suave);
+  }
+  @media (min-width: 768px) {
+    dialog.folha-centro {
+      inset: 0;
+      margin: auto;
+      width: min(560px, calc(100% - 48px));
+      max-height: min(780px, calc(100dvh - 48px));
+      height: fit-content;
+      border-radius: var(--radius-modal);
+    }
+    dialog.folha-centro[open] {
+      transform-origin: bottom;
+      animation: zoom-entrar 220ms var(--sai);
+    }
+    dialog.folha-lado {
+      inset: 0 0 0 auto;
+      width: 440px;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+    dialog.folha-lado[open] {
+      animation: entrar-direita 220ms var(--ease-suave);
+    }
+    dialog.folha-topo {
+      inset: 12vh 0 auto 0;
+      margin-inline: auto;
+      width: min(620px, calc(100% - 48px));
+      max-height: 70vh;
+      border-radius: var(--radius-modal);
+    }
+    dialog.folha-topo[open] {
+      animation: zoom-entrar 180ms var(--ease-suave);
+    }
+  }
+  @keyframes zoom-entrar {
+    from {
+      transform: scale(0.97);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  /* Dica (tooltip) simples para botões: data-dica="Adicionar (N)" */
+  [data-dica] {
+    position: relative;
+  }
+  @media (hover: hover) {
+    [data-dica]:hover::after,
+    [data-dica]:focus-visible::after {
+      content: attr(data-dica);
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--tinta);
+      color: var(--tinta-texto);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 50;
+      animation: aparecer 150ms var(--ease-suave) 300ms both;
+    }
+  }
+
+  kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 5px;
+    border: 1px solid var(--borda-forte);
+    background: var(--superficie-2);
+    color: var(--texto-2);
+    font:
+      500 11px/1 var(--font-sans),
+      system-ui,
+      sans-serif;
+  }
+
+  /* Menu suspenso */
+  .menu {
+    position: absolute;
+    z-index: 40;
+    min-width: 220px;
+    padding: 6px;
+    border-radius: 14px;
+    background: var(--superficie);
+    box-shadow: var(--sombra-flutuante);
+    animation: zoom-entrar 150ms var(--ease-suave);
+  }
+  .menu-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--texto);
+    text-align: left;
+  }
+  .menu-item:hover,
+  .menu-item[data-ativo="true"] {
+    background: var(--superficie-2);
+  }
+
+  /* Linha de transação: ações aparecem no hover (sempre visíveis no toque) */
+  .linha-acoes {
+    opacity: 0;
+    transition: opacity 150ms var(--ease-suave);
+  }
+  /* Sobre a linha, à esquerda do valor: assim os valores alinham com o total do dia. */
+  .linha-acoes-sobre {
+    position: absolute;
+    right: 170px;
+    background: var(--superficie-2);
+  }
+  .linha:hover .linha-acoes,
+  .linha:focus-within .linha-acoes {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .linha-acoes {
+      display: none;
+    }
+  }
+
+  .titulo-secao {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+  .titulo-pagina {
+    font-size: clamp(30px, 3.2vw, 44px);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+    text-wrap: balance;
+    margin-bottom: 5px;
+  }
+
+  /* Estado vazio: ícone em moldura + título + texto + ação */
+  .vazio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 40px 24px;
+  }
+  .vazio-icone {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    border: 1px solid var(--borda-forte);
+    background: var(--superficie-2);
+    color: var(--texto-2);
+  }
+
+  /* Trilho: linha de abas ou chips que rola de lado no celular, sem barra de rolagem e com a borda direita esmaecida */
+  @media (max-width: 767px) {
+    .trilho {
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: 16px;
+      overscroll-behavior-x: contain;
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+    /* A máscara apagaria o menu aberto de um chip (ele é desenhado fora do trilho). */
+    .trilho:has([aria-expanded="true"]) {
+      mask-image: none;
+    }
+    .trilho::-webkit-scrollbar {
+      display: none;
+    }
+    .trilho > * {
+      scroll-snap-align: start;
+    }
+  }
+
+  /* Toque: retorno imediato ao apertar (linhas, blocos de categoria) */
+  .toque {
+    transition:
+      transform 120ms var(--ease-suave),
+      background-color 150ms var(--ease-suave);
+  }
+  @media (hover: none) {
+    .toque:active {
+      transform: scale(0.98);
+      background: var(--superficie-2);
+    }
+  }
+}

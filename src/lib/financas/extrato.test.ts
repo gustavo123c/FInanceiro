@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { baseDoItem, detectarColunasExtrato, lerExtratoCSV, mapaCompleto, normalizarTransacao } from "./extrato";
 import { lerExtratos } from "./ofx";
-import { lerCSV } from "./planilha";
+import { lerCSV } from "./planilha-celulas";
 
 const hoje = "2026-12-20";
 const ler = (texto: string, extra: { inverter?: boolean } = {}) => {

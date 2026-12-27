@@ -3,46 +3,33 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ChevronRight, FileSpreadsheet } from "lucide-react";
-import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { Atalho } from "@/lib/financas/atalhos";
 import { interpretarFala, numerosPorExtenso } from "@/lib/financas/fala";
-import { BotaoMicrofone, useVoz } from "./Voz";
+import { useVoz } from "./Voz";
 import { lerComprovante, type ComprovanteLido } from "@/lib/financas/comprovante";
+
+import { Folha } from "@/components/ui/Folha";
+import { hojeISO } from "@/lib/financas/datas";
+import { lerVarias } from "@/lib/financas/varias";
+import { normalizar } from "@/lib/financas/texto";
+import type { TipoMovimento } from "@/lib/financas/tipos";
+import { AbasTipo, aoTrocarTipo, CampoValor, estadoVazio, type EstadoLancamento } from "./CamposLancamento";
+import { ArquivosEscolhidos, EscolherArquivos } from "./EscolherArquivos";
+import { useApp } from "./contexto";
+import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
+import { FraseLancamento } from "./FraseLancamento";
+import { useSalvarVarias, VariasCompras, type Compra } from "./VariasCompras";
+import { MAX_POR_VEZ } from "@/lib/anexos";
+
+import { CampoTexto } from "./novo/CampoTexto";
+import { lerCompras, lerLancamento } from "./novo/ler";
+import { useSalvarUm } from "./novo/useSalvarUm";
 
 /** Lançamento vindo de fora (comprovante compartilhado): abre preenchido para conferir. */
 export interface Preenchido {
   lido: ComprovanteLido | null;
   aviso: string | null;
 }
-import { Folha } from "@/components/ui/Folha";
-import { cancelarLancamentos, criarLancamento } from "@/app/acoes-lancamentos";
-import { hojeISO } from "@/lib/financas/datas";
-import { lerEntreContas } from "@/lib/financas/entre-contas";
-import { lerFrase, type FraseLida } from "@/lib/financas/frase";
-import { lerVarias } from "@/lib/financas/varias";
-import { categoriaDaLista, sugerirCategoria } from "@/lib/financas/categorias";
-import { normalizar } from "@/lib/financas/texto";
-import type { TipoMovimento } from "@/lib/financas/tipos";
-import { AbasTipo, aoTrocarTipo, CampoValor, estadoVazio, paraEnvio, type EstadoLancamento } from "./CamposLancamento";
-import { ArquivosEscolhidos, EscolherArquivos } from "./Anexos";
-import { useApp } from "./contexto";
-import { CamposAgrupadores, CamposFluxo } from "./Fluxo";
-import { FraseLancamento } from "./FraseLancamento";
-import { useSalvarVarias, VariasCompras, type Compra } from "./VariasCompras";
-import { MAX_POR_VEZ } from "@/lib/anexos";
-import { enviarAnexo } from "@/lib/enviar-anexo";
-import { adicionarNaFila, ehErroDeRede, semInternet, type DadosFila } from "@/lib/fila-offline";
-import { semQueda, telaAntiga } from "@/lib/acao-cliente";
-
-const EXEMPLOS: Record<TipoMovimento, string> = {
-  saida: "uber 24,50 ontem",
-  entrada: "recebi 500 da Ana",
-  transferencia: "reserva do mês 300",
-  investimento: "tesouro 200",
-};
-
-/** "Gasto" e "Entrada" são o que sobra de uma frase só com o valor. Sem nome, o lançamento fica com o da categoria. */
-const nomeOuNada = (descricao: string) => (descricao === "Gasto" || descricao === "Entrada" ? "" : descricao);
 
 export function ModalAdicionar({
   aberta,
@@ -60,7 +47,7 @@ export function ModalAdicionar({
   preenchido?: Preenchido;
   onFechar: () => void;
 }) {
-  const { dados, toast, destacar } = useApp();
+  const { dados, toast } = useApp();
   const hoje = hojeISO();
   // O que a pessoa escolheu à mão fica em `base`; o resto é lido do texto a cada tecla.
   // Um campo tocado não volta a ser trocado pela leitura.
@@ -70,11 +57,11 @@ export function ModalAdicionar({
   const [erro, setErro] = useState<string | null>(null);
   const [duplicata, setDuplicata] = useState<string | null>(null);
   const [salvando, iniciar] = useTransition();
-  const ultimoEnvio = useRef<{ conteudo: string; id: string | undefined } | null>(null);
   const [parcelasEscolhidas, setParcelasEscolhidas] = useState<number | null>(null);
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [chave, setChave] = useState(0); // remonta o campo de texto para focar de novo
   const [umaSo, setUmaSo] = useState(false);
+  const salvarUm = useSalvarUm();
   const salvarVarias = useSalvarVarias();
   const outroRef = useRef(false);
   const valorRef = useRef<HTMLInputElement>(null);
@@ -113,58 +100,9 @@ export function ModalAdicionar({
     if (!aberta) pararVoz();
   }, [aberta, vozAoAbrir, vozSuportada, iniciarVoz, pararVoz]);
 
-  const idCategoria = (nome: string | null) => {
-    const achada = categoriaDaLista(
-      nome,
-      dados.categorias.filter((c) => !c.arquivada).map((c) => c.nome),
-    );
-    return dados.categorias.find((c) => !c.arquivada && c.nome === achada)?.id ?? null;
-  };
-
-  // Com o valor digitado no campo dele, o texto é só a descrição ("Parcela 2 de 5" não vira R$ 5).
-  const lida = tocados.has("valorCentavos") ? null : lerFrase(texto, base.tipo, hoje, dados.regras);
-  // "transferi 200 para poupança": o dinheiro só muda de conta.
-  const entreContas = lida && !tocados.has("tipo") ? lerEntreContas(texto, dados.contas, base.contaId) : null;
-  const tipo = tocados.has("tipo") ? base.tipo : entreContas ? "transferencia" : (lida?.tipo ?? base.tipo);
-  const sugeridaId = tipo === "saida" ? idCategoria(lida?.tipo === "saida" ? lida.categoria : sugerirCategoria(texto, dados.regras)) : null;
-  const ler = <C extends keyof EstadoLancamento>(campo: C, valor: EstadoLancamento[C] | null | undefined) =>
-    tocados.has(campo) ? base[campo] : (valor ?? base[campo]);
-  const estado: EstadoLancamento = {
-    ...base,
-    tipo,
-    valorCentavos: lida?.valorCentavos ?? base.valorCentavos,
-    descricao: entreContas ? "" : nomeOuNada(lida ? lida.descricao : texto),
-    // null é uma leitura também: "Caio me deve 50" não tem dia certo.
-    data: lida && !tocados.has("data") && lida.data !== hoje ? lida.data : base.data,
-    // A categoria escolhida para um gasto não serve quando o texto vira uma entrada.
-    categoriaId: tipo === base.tipo ? ler("categoriaId", sugeridaId) : sugeridaId,
-    pessoa: ler("pessoa", entreContas ? "" : lida?.pessoa),
-    contaId: ler("contaId", entreContas?.de),
-    contaDestinoId: ler("contaDestinoId", entreContas?.para),
-    // "vence dia 28": fica em aberto, e não como pago.
-    vencimento: ler("vencimento", lida?.vencimento),
-    status: ler("status", lida?.vencimento ? "pendente" : null),
-    formaPagamento: ler("formaPagamento", lida?.formaPagamento),
-  };
-  const aVencer = estado.status !== "pago" && !!estado.vencimento && estado.vencimento === estado.data;
-  // "gás 110 e água 20": cada compra vira um lançamento. Se a pessoa já mexeu em algum campo, ela fala de um só.
-  const compras: Compra[] | null =
-    umaSo || tocados.size || arquivos.length
-      ? null
-      : (lerVarias(texto, base.tipo, hoje, dados.regras)?.map((l: FraseLida) => ({
-          estado: {
-            ...base,
-            tipo: l.tipo,
-            valorCentavos: l.valorCentavos,
-            descricao: l.descricao,
-            data: l.data,
-            categoriaId: l.tipo === "saida" ? idCategoria(l.categoria) : null,
-            pessoa: l.pessoa ?? "",
-            formaPagamento: l.formaPagamento,
-            ...(l.vencimento && { vencimento: l.vencimento, status: "pendente" as const }),
-          },
-          parcelas: l.data ? l.parcelas : 1,
-        })) ?? null);
+  const { estado, lida, entreContas, sugeridaId, aVencer } = lerLancamento({ texto, base, tocados, hoje, dados });
+  // Se a pessoa já mexeu em algum campo, ela fala de um só.
+  const compras = umaSo || tocados.size || arquivos.length ? null : lerCompras({ texto, base, hoje, dados });
   const podeParcelar = estado.tipo === "saida" && !!estado.data;
   const parcelas = podeParcelar ? (parcelasEscolhidas ?? lida?.parcelas ?? 1) : 1;
 
@@ -282,20 +220,14 @@ export function ModalAdicionar({
       : dados.atalhos
           .filter((a) => a.tipo === estado.tipo && (!termo || (normalizar(a.descricao).includes(termo) && normalizar(a.descricao) !== termo)))
           .slice(0, 6);
+  const ajuda = ouvido
+    ? `Ouvi: “${ouvido}”. Confira e salve.`
+    : compras
+      ? "Separei uma compra em cada linha."
+      : lida && !entreContas && estado.descricao && estado.descricao !== texto.trim()
+        ? `Fica como “${estado.descricao}”`
+        : null;
   const extras = [estado.empreendimentoId, estado.centroCustoId, estado.responsavelId, estado.vencimento, estado.status !== "pago"].filter(Boolean).length;
-
-  /** Continua mesmo com a janela fechada: o lançamento já está salvo. */
-  async function anexar(lista: File[], transacaoId: string) {
-    if (!lista.length) return;
-    toast({ mensagem: lista.length === 1 ? "Enviando o anexo…" : `Enviando ${lista.length} anexos…` });
-    const falhas: string[] = [];
-    for (const a of lista) {
-      const r = await enviarAnexo(a, { tipo: "transacao", id: transacaoId });
-      if (!r.ok) falhas.push(`${a.name}: ${r.erro}`);
-    }
-    if (falhas.length) toast({ mensagem: `O lançamento foi salvo, mas faltou anexo. ${falhas[0]}`, tipo: "erro", duracao: 12000 });
-    else toast({ mensagem: lista.length === 1 ? "Arquivo anexado" : `${lista.length} arquivos anexados` });
-  }
 
   function salvarTodas(lista: Compra[], confirmarDuplicata: boolean) {
     const outro = outroRef.current;
@@ -322,72 +254,15 @@ export function ModalAdicionar({
       return;
     }
     const outro = outroRef.current;
-    const envio: DadosFila = {
-      ...paraEnvio(estado, dados),
-      confirmarDuplicata,
-      categoriaSugeridaId: sugeridaId,
-      ...(parcelas > 1 && { parcelas }),
-      empresaId: dados.empresa.id,
-    };
-    // Tentar de novo sem mudar nada repete o mesmo código: se o primeiro pedido chegou, o banco não grava outro.
-    const conteudo = JSON.stringify(envio);
-    if (ultimoEnvio.current?.conteudo !== conteudo) ultimoEnvio.current = { conteudo, id: crypto.randomUUID?.() };
-    envio.envioId = ultimoEnvio.current.id;
-    const proximo = () => {
-      ultimoEnvio.current = null;
+    iniciar(async () => {
+      const r = await salvarUm({ estado, sugeridaId, parcelas, arquivos }, confirmarDuplicata);
+      if (r.fim === "duplicata") return setDuplicata(r.aviso);
+      if (r.fim === "erro") return setErro(r.erro);
       setArquivos([]);
       // O próximo continua no mesmo dia e na mesma conta.
       if (outro)
         recomecar({ ...estadoVazio(dados, estado.tipo, hoje), data: aVencer ? hoje : estado.data, contaId: entreContas ? base.contaId : estado.contaId });
       else onFechar();
-    };
-    // Sem internet: guarda no aparelho e envia sozinho quando a conexão voltar.
-    const guardar = (talvezEnviado: boolean, motivo = "Sem internet") => {
-      const resumo = `${envio.descricao || envio.pessoa || "Lançamento"} ${formatarBRL(envio.valorCentavos)}`;
-      adicionarNaFila(dados.perfil.id, envio, resumo, talvezEnviado, dados.empresa.nome);
-      navigator.vibrate?.(10);
-      toast({
-        mensagem: `${motivo}: “${resumo}” ficou guardado e será enviado ${motivo === "Sem internet" ? "quando a conexão voltar" : "em instantes"}.${arquivos.length ? " Os arquivos não: anexe de novo depois." : ""}`,
-        duracao: arquivos.length ? 10000 : 6000,
-      });
-      proximo();
-    };
-    if (semInternet()) return guardar(false);
-    iniciar(async () => {
-      let r: Awaited<ReturnType<typeof criarLancamento>>;
-      try {
-        r = await criarLancamento(envio);
-      } catch (e) {
-        if (ehErroDeRede(e)) return guardar(true);
-        if (telaAntiga(e)) {
-          // Guarda e recarrega: na versão nova, a fila envia sozinha.
-          guardar(false, "O site foi atualizado");
-          setTimeout(() => window.location.reload(), arquivos.length ? 6000 : 1800);
-          return;
-        }
-        setErro("Não foi possível salvar. Tente de novo.");
-        return;
-      }
-      if (!r.ok) {
-        if ("duplicata" in r) setDuplicata(r.duplicata);
-        else setErro(r.erro);
-        return;
-      }
-      destacar(r.id);
-      toast({
-        mensagem: r.mensagem,
-        // Mensagens longas (parcelas, gasto fora do normal) ficam mais tempo na tela.
-        duracao: r.mensagem.length > 60 ? 8000 : undefined,
-        acao: {
-          rotulo: "Desfazer",
-          executar: async () => {
-            const c = await semQueda(() => cancelarLancamentos(r.ids ?? [r.id]));
-            if (!c.ok) toast({ mensagem: "Não foi possível desfazer. O lançamento continua salvo.", tipo: "erro" });
-          },
-        },
-      });
-      void anexar(arquivos, r.id);
-      proximo();
     });
   }
 
@@ -447,58 +322,17 @@ export function ModalAdicionar({
             {avisoFora}
           </p>
         )}
-        <div>
-          <label htmlFor="texto-lancamento" className="rotulo">
-            O que foi?
-          </label>
-          <div className="border-borda-forte focus-within:border-marca mt-1 flex items-center gap-2 border-b-2">
-            <input
-              key={chave}
-              id="texto-lancamento"
-              onPaste={colar}
-              autoFocus
-              data-foco
-              value={texto}
-              onChange={(e) => escrever(e.target.value)}
-              maxLength={160}
-              autoComplete="off"
-              enterKeyHint="done"
-              aria-describedby="ajuda-lancamento"
-              placeholder={voz.ouvindo ? "Fale agora…" : EXEMPLOS[estado.tipo]}
-              className="placeholder:text-texto-3 h-12 min-w-0 flex-1 bg-transparent text-[20px] font-medium outline-none"
-            />
-            {voz.suportado && (!texto || voz.ouvindo) && (
-              <BotaoMicrofone ouvindo={voz.ouvindo} onClick={voz.ouvindo ? voz.parar : voz.iniciar} className="-mr-2" />
-            )}
-          </div>
-          {/* Um espaço só, de altura fixa: a janela não pula enquanto a pessoa digita. */}
-          <div className="mt-2 flex min-h-11 items-center">
-            {atalhos.length > 0 ? (
-              <div className="trilho -mx-5 flex gap-2 overflow-x-auto px-5 md:-mx-6 md:px-6" role="group" aria-label="Repetir um de sempre">
-                {atalhos.map((a) => (
-                  <button key={a.descricao} type="button" onClick={() => usarAtalho(a)} className="chip shrink-0">
-                    <span className="max-w-[9rem] truncate">{a.descricao}</span>
-                    {a.valorCentavos !== null && <span className="valor text-texto-3">{formatarBRL(a.valorCentavos)}</span>}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p id="ajuda-lancamento" className="text-texto-2 text-[13px]" aria-live="polite">
-                {voz.ouvindo
-                  ? voz.parcial
-                    ? `“${voz.parcial}”`
-                    : "Ouvindo…"
-                  : ouvido
-                    ? `Ouvi: “${ouvido}”. Confira e salve.`
-                    : compras
-                      ? "Separei uma compra em cada linha."
-                      : lida && !entreContas && estado.descricao && estado.descricao !== texto.trim()
-                        ? `Fica como “${estado.descricao}”`
-                        : !texto && "Escreva junto o valor e o dia, ou cole o texto de um comprovante."}
-              </p>
-            )}
-          </div>
-        </div>
+        <CampoTexto
+          chave={chave}
+          texto={texto}
+          tipo={estado.tipo}
+          voz={voz}
+          atalhos={atalhos}
+          ajuda={ajuda}
+          onEscrever={escrever}
+          onColar={colar}
+          onAtalho={usarAtalho}
+        />
         {compras ? (
           <VariasCompras compras={compras} hoje={hoje} onUmaSo={() => setUmaSo(true)} />
         ) : (

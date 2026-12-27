@@ -1,7 +1,9 @@
 // Formato único das transações do banco. OFX, CSV e provedores bancários viram isto antes de qualquer regra.
 import { dataReal } from "./datas";
 import { ehLinhaDeSaldo } from "./rodape";
-import { adivinharColunas, lerData, lerValor, pareceFatura, type Celula } from "./planilha";
+import { adivinharColunas } from "./planilha-colunas";
+import { lerData, lerValor, type Celula } from "./planilha-celulas";
+import { pareceFatura } from "./planilha";
 import { normalizar } from "./texto";
 
 export interface TransacaoExtrato {

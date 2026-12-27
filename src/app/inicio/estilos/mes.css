@@ -1,0 +1,131 @@
+/* ---------- cena 2: o mês ---------- */
+.cena-mes {
+  margin-top: var(--respiro);
+}
+.mes-topo {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: end;
+  gap: 40px;
+}
+.mes-topo h2 {
+  max-width: 20ch;
+}
+.mes-topo > div > h2 + p {
+  max-width: 44ch;
+  margin-top: 22px;
+  color: var(--texto-2);
+}
+.mes-leitura {
+  text-align: right;
+  font-size: clamp(2.25rem, 5vw, 4.5rem);
+}
+.mes-leitura > p {
+  color: var(--texto-2);
+  font-size: 16px;
+}
+.mes-grafico {
+  position: relative;
+  height: clamp(220px, 38vh, 400px);
+  margin-top: 48px;
+  overflow-x: clip;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+.mes-grafico svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mes-grafico path {
+  fill: none;
+  stroke: var(--texto);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.mes-grafico .mes-previsto {
+  stroke: var(--marca);
+  stroke-dasharray: 3 8;
+  stroke-linecap: round;
+}
+/* O que já aconteceu se desenha primeiro; a previsão continua dali. */
+.mes-real {
+  clip-path: inset(-10% 100% -10% 0);
+  transition: clip-path 900ms var(--move);
+}
+.mes-previsto {
+  clip-path: inset(-10% 100% -10% 0);
+  transition: clip-path 900ms var(--sai) 780ms;
+}
+.mes-grafico[data-visto] path {
+  clip-path: inset(-10% 0 -10% 0);
+}
+.mes-zero {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--borda-forte);
+}
+.mes-cursor,
+.mes-ponto {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 140ms var(--sai),
+    opacity 300ms ease 1300ms;
+}
+.mes-grafico[data-visto] :is(.mes-cursor, .mes-ponto) {
+  opacity: 1;
+}
+.mes-cursor::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 1px;
+  background: var(--texto-3);
+}
+.mes-ponto::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid var(--fundo);
+  background: var(--marca);
+}
+.mes-grafico input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.mes-grafico:has(input:focus-visible) {
+  outline: 2px solid var(--marca);
+  outline-offset: -2px;
+}
+.mes-contas {
+  position: relative;
+  height: 54px;
+  color: var(--texto-3);
+  font-size: 14px;
+}
+.mes-contas li {
+  position: absolute;
+  top: 12px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+.mes-contas li[data-perto] {
+  color: var(--texto);
+}

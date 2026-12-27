@@ -10,7 +10,7 @@ import type { ModoCartao, TipoMovimento } from "@/lib/financas/tipos";
 import { NINGUEM, SEM_CATEGORIA, filtrarLista, totaisDaLista, type Grupo, type Marcas } from "@/lib/financas/lista";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { baixar, paraXLSX } from "@/lib/exportar";
-import { ListaTransacoes } from "@/components/ListaTransacoes";
+import { ListaTransacoes } from "./ListaTransacoes";
 import { useApp } from "@/components/app/contexto";
 import { AbasFilas, FILAS, type Fila } from "./AbasFilas";
 import { AcoesEmMassa } from "./AcoesEmMassa";

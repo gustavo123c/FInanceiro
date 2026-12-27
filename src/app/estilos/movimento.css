@@ -1,0 +1,264 @@
+/* Tudo o que anda na tela, e o que acontece quando a pessoa prefere menos movimento. */
+@layer components {
+  /* Destaque breve na linha recém-criada */
+  @keyframes destaque {
+    0% {
+      background: var(--marca-suave);
+    }
+    100% {
+      background: transparent;
+    }
+  }
+  .recem-criado {
+    animation: destaque 1.8s var(--ease-suave);
+  }
+
+  @keyframes entrar-baixo {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes entrar-direita {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .anim-baixo {
+    animation: entrar-baixo 220ms var(--ease-suave);
+  }
+
+  /* ---------------------------------------------------------------- movimento
+     Curvas: saída rápida e pouso suave (--ease-saida); telas, listas e gráficos aparecem prontos; só anda o que muda de valor ou de lugar. */
+  @keyframes descer-sair {
+    to {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  @keyframes sumir {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes zoom-sair {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes sair-direita {
+    to {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes onda {
+    from {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    to {
+      transform: scale(1.9);
+      opacity: 0;
+    }
+  }
+  .microfone-onda {
+    background: var(--perigo);
+    animation: onda 1.1s var(--ease-saida) infinite;
+  }
+  @keyframes pilula {
+    from {
+      transform: scaleX(0.4);
+      opacity: 0;
+    }
+  }
+
+  /* Linha excluída deslizando: some e o espaço fecha */
+  .linha-saindo {
+    max-height: 96px;
+    animation: linha-fecha 260ms var(--ease-suave) 120ms forwards;
+  }
+  @keyframes linha-fecha {
+    to {
+      opacity: 0;
+      max-height: 0;
+      margin-block: 0;
+    }
+  }
+
+  /* Pílula/sublinhado que desliza até a aba ativa (ver Indicador.tsx) */
+  .indicador-deslizante {
+    transition:
+      transform 280ms var(--sai),
+      width 280ms var(--sai),
+      height 280ms var(--sai),
+      opacity 200ms linear;
+    will-change: transform;
+  }
+
+  /* Nome do mês no topo: entra pelo lado para onde você foi */
+  .mes-rotulo {
+    display: inline-block;
+  }
+  html[data-direcao="frente"] .mes-rotulo {
+    animation: mes-frente 200ms var(--ease-saida);
+  }
+  html[data-direcao="tras"] .mes-rotulo {
+    animation: mes-tras 200ms var(--ease-saida);
+  }
+  @keyframes mes-frente {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+  @keyframes mes-tras {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+  }
+
+  /* Meta batida: confete (Comemorar.tsx) */
+  .confete {
+    position: fixed;
+    z-index: 90;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+  .confete > i {
+    position: absolute;
+    width: 7px;
+    height: 10px;
+    border-radius: 2px;
+    animation: confete 1.4s var(--ease-saida) forwards;
+  }
+  @keyframes confete {
+    0% {
+      transform: translate(0, 0) rotate(0) scale(0.4);
+      opacity: 1;
+    }
+    55% {
+      opacity: 1;
+    }
+    100% {
+      transform: translate(var(--dx), calc(var(--dy) + 90px)) rotate(var(--giro)) scale(1);
+      opacity: 0;
+    }
+  }
+  .meta-batida {
+    background-color: var(--entrada) !important;
+  }
+
+  /* Barra inferior: a pílula da aba ativa "abre" */
+  .aba-pilula[data-ativa="true"] {
+    animation: pilula 260ms var(--ease-saida);
+  }
+
+  /* Navegando: barra de progresso no topo e a tela atual esmaece (só se demorar) */
+  .barra-progresso {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 70;
+    height: 2px;
+    background: var(--marca);
+    transform: scaleX(0);
+    transform-origin: left;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .barra-progresso[data-estado="indo"] {
+    opacity: 1;
+    transform: scaleX(0.85);
+    transition:
+      transform 2.4s cubic-bezier(0.1, 0.7, 0.2, 1),
+      opacity 120ms linear;
+  }
+  .barra-progresso[data-estado="fim"] {
+    opacity: 0;
+    transform: scaleX(1);
+    transition:
+      transform 200ms var(--ease-suave),
+      opacity 250ms linear 150ms;
+  }
+  #conteudo {
+    transition: opacity 200ms var(--ease-suave);
+  }
+  html[data-navegando] #conteudo {
+    opacity: 0.55;
+    transition-delay: 120ms;
+  }
+
+  /* Janelas também animam ao fechar (ver Folha.tsx) */
+  dialog.folha[data-fechando] {
+    animation: descer-sair 200ms var(--ease-suave) forwards;
+  }
+  dialog.folha[data-fechando]::backdrop {
+    animation: sumir 200ms var(--ease-suave) forwards;
+  }
+  @media (min-width: 768px) {
+    dialog.folha-centro[data-fechando] {
+      animation: zoom-sair 150ms var(--ease-suave) forwards;
+    }
+    dialog.folha-topo[data-fechando] {
+      animation: zoom-sair 140ms var(--ease-suave) forwards;
+    }
+    dialog.folha-lado[data-fechando] {
+      animation: sair-direita 200ms var(--ease-suave) forwards;
+    }
+  }
+
+  /* Movimento reduzido: vem do aparelho ou da opção "Animações" (ver preferencias.ts).
+     Nada desliza, gira ou cresce; as coisas só esmaecem. */
+  :root[data-movimento="reduzido"] {
+    .anim-baixo,
+    .menu,
+    dialog.folha[open] {
+      animation-name: aparecer !important;
+      animation-duration: 180ms !important;
+    }
+    dialog.folha[data-fechando] {
+      animation-name: sumir !important;
+    }
+    .mes-rotulo,
+    .aba-pilula[data-ativa="true"],
+    .esqueleto {
+      animation: none !important;
+    }
+    .btn,
+    .fab-marca,
+    .toque {
+      transition-property: background-color, border-color, color, opacity;
+    }
+    .btn:active:not(:disabled),
+    .fab-marca:active,
+    .toque:active {
+      transform: none;
+    }
+    .numero-fita {
+      transition: none;
+    }
+    .indicador-deslizante {
+      transition: opacity 150ms linear !important;
+    }
+  }
+}

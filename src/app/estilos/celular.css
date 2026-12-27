@@ -1,0 +1,43 @@
+/* Alvos de toque com 44 px e texto de 12 px no mínimo. */
+@layer components {
+  @media (max-width: 767px) {
+    .btn,
+    .btn-sm {
+      height: 44px;
+      padding: 0 14px;
+      font-size: 14px;
+    }
+    .btn-icone {
+      width: 44px;
+      padding: 0;
+    }
+    /* Só o visto no celular: a descrição da conta precisa do espaço (o nome da ação está no aria-label). */
+    .botao-baixa {
+      width: 44px;
+      padding: 0;
+    }
+    .botao-baixa > span {
+      display: none;
+    }
+    .campo {
+      height: 44px;
+    }
+    .chip {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .menu-item {
+      min-height: 44px;
+    }
+    .sobrelinha {
+      font-size: 12px;
+    }
+    /* Ícones do topo e do seletor de mês: área de toque de 44 px sem mudar o desenho */
+    .alvo-44 {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}

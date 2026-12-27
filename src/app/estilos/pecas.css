@@ -1,0 +1,139 @@
+/* Frase do lançamento, selos, navegação lateral e carregamento. */
+@layer components {
+  /* Lançamento em forma de frase: palavras sublinhadas são as escolhas */
+  .frase {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+    font-size: 17px;
+    line-height: 1.3;
+    color: var(--texto-2);
+  }
+  .frase-palavra {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 44px;
+    color: var(--texto);
+    font-weight: 500;
+  }
+  .frase-palavra > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-bottom: 1.5px solid var(--borda-forte);
+    padding-bottom: 1px;
+    transition: border-color 150ms var(--ease-suave);
+  }
+  .frase-palavra:hover > span {
+    border-color: var(--texto-2);
+  }
+  .frase-palavra[data-vazia] {
+    color: var(--marca);
+    font-weight: 400;
+  }
+  .frase-palavra[aria-expanded="true"] > span {
+    border-color: var(--marca);
+  }
+  .frase-opcoes {
+    margin-top: 4px;
+    padding: 12px 0;
+    border-block: 1px solid var(--borda);
+  }
+
+  /* Selo (status, papel): retângulo baixo com ponto colorido; a cor nunca vem sozinha (sempre com texto) */
+  .selo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    background: var(--superficie-2);
+    color: var(--texto-2);
+    border: 1px solid var(--borda);
+  }
+  .selo-ponto {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+  }
+  .selo[data-tom="alerta"] .selo-ponto {
+    background: var(--alerta);
+  }
+  .selo[data-tom="info"] .selo-ponto {
+    background: var(--info);
+  }
+  .selo[data-tom="ok"] .selo-ponto {
+    background: var(--entrada);
+  }
+  .selo[data-tom="neutro"] .selo-ponto {
+    background: var(--marca);
+  }
+  .selo[data-tom="apagado"] {
+    color: var(--texto-3);
+    text-decoration: line-through;
+  }
+  .selo[data-tom="apagado"] .selo-ponto {
+    background: var(--texto-3);
+  }
+
+  /* Rótulo pequeno de seção */
+  .sobrelinha {
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    color: var(--texto-3);
+  }
+
+  /* Navegação lateral */
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--texto-2);
+    transition: color 140ms ease;
+  }
+  .nav-item:hover {
+    color: var(--texto);
+  }
+  .nav-item[aria-current="page"] {
+    color: var(--texto);
+    font-weight: 600;
+  }
+  .nav-item[aria-current="page"] > svg:first-child {
+    color: var(--marca);
+  }
+  /* A marca do item atual é uma só e corre até ele (ver Lateral.tsx) */
+  .nav-marca {
+    border-radius: 9px;
+    background: var(--superficie-3);
+  }
+
+  /* Skeleton */
+  .esqueleto {
+    background: linear-gradient(90deg, var(--superficie-2) 0%, var(--superficie-3) 50%, var(--superficie-2) 100%);
+    background-size: 200% 100%;
+    animation: brilho 1.4s var(--ease-suave) infinite;
+    border-radius: 8px;
+  }
+  @keyframes brilho {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}

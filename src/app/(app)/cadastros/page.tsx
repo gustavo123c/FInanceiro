@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Building, Landmark, Shapes, Tags } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
-import { SecaoClientesFornecedores, SecaoTitulares, type PessoaCadastro, type TitularCadastro } from "@/components/Cadastros";
+import { SecaoClientesFornecedores, type PessoaCadastro } from "@/components/cadastros/ClientesFornecedores";
+import { SecaoTitulares, type TitularCadastro } from "@/components/cadastros/Titulares";
 import { exigirComDados, lerPaginado } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Cadastros" };

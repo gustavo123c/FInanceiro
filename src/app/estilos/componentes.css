@@ -1,0 +1,304 @@
+/* Números, listas, campos e teclas. */
+@layer components {
+  /* Números: sempre tabulares e sem quebrar linha */
+  .valor {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Número que rola: só os algarismos que mudaram andam (ver Numero.tsx) */
+  .numero {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+  }
+  .numero-visor {
+    user-select: none;
+    display: inline-flex;
+    line-height: 1.15;
+  }
+  .numero-casa {
+    display: inline-block;
+    height: 1.15em;
+    /* Corta só em cima e embaixo: o espaço entre letras é negativo e o algarismo passa da própria casa. */
+    overflow-x: visible;
+    overflow-y: clip;
+  }
+  .numero-fita {
+    display: block;
+    transition: transform var(--rolar, 300ms) var(--sai);
+  }
+  .numero-fita > span {
+    display: block;
+    height: 1.15em;
+  }
+
+  /* Modo privacidade (Shift+H): valores borrados */
+  html[data-privado="1"] .valor {
+    filter: blur(7px);
+    user-select: none;
+  }
+
+  /* Densidade da lista */
+  :root {
+    --linha-py: 10px;
+  }
+  html[data-densidade="compacta"] {
+    --linha-py: 6px;
+  }
+
+  /* ---------- Componentes base ---------- */
+  .card {
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: var(--radius-card);
+  }
+  a.card,
+  button.card {
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a.card:hover,
+    button.card:hover {
+      background: var(--superficie-2);
+      border-color: var(--borda-forte);
+    }
+  }
+
+  /* Seção sem caixa: uma linha forte em cima, como no papel */
+  .painel {
+    padding-top: 16px;
+    border-top: 1.5px solid var(--texto);
+  }
+  /* Números lado a lado, cada um pendurado na própria linha */
+  .faixa {
+    gap: 22px clamp(16px, 2vw, 28px);
+  }
+  .faixa > .painel {
+    padding-top: 12px;
+  }
+  .resumo-linhas {
+    border-top: 1.5px solid var(--texto);
+  }
+  .resumo-linhas > li + li {
+    border-top: 1px solid var(--borda-forte);
+  }
+  @media (max-width: 63.99rem) {
+    .resumo-linhas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .resumo-linhas > li:not(.metade) {
+      grid-column: 1 / -1;
+    }
+    .resumo-linhas > .metade > .linha-resumo {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+    .resumo-linhas > .metade + .metade {
+      border-left: 1px solid var(--borda-forte);
+      padding-left: 16px;
+    }
+  }
+  /* Lista solta: pendurada numa linha forte, sem caixa em volta */
+  .solta {
+    border-top: 1.5px solid var(--texto);
+  }
+  .medidor-envio {
+    display: block;
+    width: 100%;
+    height: 6px;
+    appearance: none;
+    border: 0;
+    border-radius: 3px;
+    background: var(--superficie-3);
+    overflow: hidden;
+  }
+  .medidor-envio::-webkit-progress-bar {
+    background: var(--superficie-3);
+  }
+  .medidor-envio::-webkit-progress-value {
+    background: var(--marca);
+    transition: width 200ms ease-out;
+  }
+  .medidor-envio::-moz-progress-bar {
+    background: var(--marca);
+  }
+  /* Bloco que abre e fecha: a mesma ideia, com a linha fina */
+  .dobra {
+    border-top: 1px solid var(--borda-forte);
+  }
+  /* Linha que responde ao toque: o fundo passa um pouco do texto, que continua alinhado com o resto da página */
+  .linha-toque {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    padding-inline: 12px;
+    border-radius: 10px;
+    transition: background-color 150ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .linha-toque:hover {
+      background: var(--superficie-2);
+    }
+  }
+  .linha-resumo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding-block: 10px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 550;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms var(--sai),
+      color 140ms ease,
+      transform 140ms var(--sai);
+    cursor: pointer;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* Teclas: a ação principal e a secundária têm espessura e afundam ao apertar. */
+  .btn-primario {
+    background: var(--tinta);
+    color: var(--tinta-texto);
+    font-weight: 600;
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--tinta-texto) 26%, var(--tinta));
+  }
+  .btn-primario:hover:not(:disabled) {
+    background: var(--tinta-hover);
+  }
+  .btn-secundario {
+    background: var(--superficie);
+    color: var(--texto);
+    border: 1px solid var(--borda-forte);
+    box-shadow: inset 0 -2px 0 var(--borda);
+  }
+  .btn-secundario:hover:not(:disabled) {
+    background: var(--superficie-2);
+  }
+  .btn-primario:active:not(:disabled),
+  .btn-secundario:active:not(:disabled) {
+    transform: translateY(1.5px);
+    box-shadow: inset 0 0 0 transparent;
+  }
+  .btn-fantasma {
+    color: var(--texto-2);
+  }
+  .btn-fantasma:hover:not(:disabled) {
+    background: var(--superficie-2);
+    color: var(--texto);
+  }
+  .btn-perigo {
+    color: var(--perigo);
+    border: 1px solid color-mix(in srgb, var(--perigo) 40%, transparent);
+  }
+  .btn-perigo:hover:not(:disabled) {
+    background: var(--perigo-suave);
+  }
+  .btn-icone {
+    width: 36px;
+    padding: 0;
+  }
+  .btn-sm {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .botao-baixa {
+    flex-shrink: 0;
+  }
+
+  .campo {
+    width: 100%;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--borda-forte);
+    background: var(--superficie);
+    padding: 0 12px;
+    font-size: 16px; /* evita zoom no iOS */
+    color: var(--texto);
+    transition:
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+  @media (min-width: 768px) and (pointer: fine) {
+    .campo {
+      font-size: 14px;
+    }
+  }
+  textarea.campo {
+    height: auto;
+    padding: 10px 12px;
+  }
+  .campo::placeholder {
+    color: var(--texto-3);
+  }
+  .campo:focus,
+  .campo:focus-visible {
+    outline: none;
+    border-color: var(--marca);
+    box-shadow: inset 0 0 0 1px var(--marca);
+  }
+
+  .rotulo {
+    font-size: 13px;
+    color: var(--texto-2);
+    font-weight: 500;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--borda-forte);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--texto-2);
+    white-space: nowrap;
+    transition: background-color 150ms var(--ease-suave);
+  }
+  .chip:hover {
+    background: var(--superficie-2);
+    color: var(--texto);
+  }
+  .chip[aria-pressed="true"],
+  .chip[data-ativo="true"] {
+    background: var(--tinta);
+    border-color: transparent;
+    color: var(--tinta-texto);
+  }
+  .chip[data-ativo="true"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}

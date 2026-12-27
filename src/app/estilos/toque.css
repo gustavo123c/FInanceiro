@@ -1,0 +1,8 @@
+/* No toque, campo com letra menor que 16px faz o iPhone dar zoom na tela. Fora das camadas para valer sobre text-sm e afins. */
+@media (max-width: 767.98px), (pointer: coarse) {
+  select,
+  .campo.text-sm,
+  .campo[class*="text-[13px]"] {
+    font-size: 16px;
+  }
+}

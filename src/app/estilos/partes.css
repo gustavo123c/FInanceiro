@@ -1,0 +1,103 @@
+/* Lateral, botão de adicionar, avisos, "Pergunte" e dica dos gráficos. */
+@layer components {
+  .fundo-lateral {
+    background: var(--lateral);
+  }
+  .fundo-barra {
+    background: var(--fundo);
+  }
+  .logo-marca {
+    display: grid;
+    place-items: center;
+    background: var(--marca);
+    color: var(--marca-texto);
+  }
+
+  /* Botão de adicionar da barra de baixo: a mesma tecla, na terracota da marca */
+  .fab-marca {
+    background: var(--marca);
+    color: var(--marca-texto);
+    box-shadow: inset 0 -4px 0 color-mix(in srgb, #000 24%, var(--marca));
+    transition:
+      transform 140ms var(--sai),
+      box-shadow 140ms var(--sai);
+  }
+  .fab-marca:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 0 0 transparent;
+  }
+
+  /* Aviso (toast) */
+  .aviso-toast {
+    background: var(--tinta);
+    color: var(--tinta-texto);
+  }
+
+  .sublinhado-marca {
+    background: var(--texto);
+  }
+
+  /* "Pergunte": conversa sobre os próprios números */
+  .pergunta-topo {
+    background: var(--superficie);
+  }
+  .pergunta-pronta {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    gap: 12px;
+    border-radius: 10px;
+    margin-inline: -10px;
+    width: calc(100% + 20px);
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 14.5px;
+    transition: background-color 160ms var(--ease-suave);
+  }
+  .pergunta-pronta:hover {
+    background: var(--superficie-2);
+  }
+  .pergunta-seta {
+    color: var(--texto-3);
+    transition: color 160ms var(--ease-suave);
+  }
+  .pergunta-pronta:hover .pergunta-seta {
+    color: var(--marca);
+  }
+  .pergunta-minha {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--texto);
+    font-size: 17px;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+  }
+  .pergunta-pensando i {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--marca);
+    animation: pergunta-ponto 1s var(--ease-suave) infinite alternate;
+  }
+  .pergunta-pensando i:nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .pergunta-pensando i:nth-child(3) {
+    animation-delay: 320ms;
+  }
+  @keyframes pergunta-ponto {
+    from {
+      opacity: 0.25;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Dica dos gráficos */
+  .dica-grafico {
+    background: var(--superficie);
+    border: 1px solid var(--borda-forte);
+  }
+}

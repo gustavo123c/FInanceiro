@@ -51,7 +51,7 @@ export function Folha({
     if (!d.open) return;
     d.setAttribute("data-fechando", "");
     mudouJanela();
-    // Com "reduzir movimento" a saída é só um esmaecer (ver globals.css), com a mesma duração.
+    // Com "reduzir movimento" a saída é só um esmaecer (ver app/estilos/movimento.css), com a mesma duração.
     const t = setTimeout(() => {
       d.close();
       d.removeAttribute("data-fechando");

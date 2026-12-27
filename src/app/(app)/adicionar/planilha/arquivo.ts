@@ -1,7 +1,7 @@
 // O arquivo escolhido vira linhas e colunas aqui no navegador; do servidor vem só a conferência do que já existe.
 import { verificarDuplicatas } from "@/app/acoes-importacao";
 import { ehOFX, lerOFX } from "@/lib/financas/ofx";
-import { lerCSV, type Celula } from "@/lib/financas/planilha";
+import { lerCSV, type Celula } from "@/lib/financas/planilha-celulas";
 import { lerTexto } from "@/lib/ler-texto";
 
 export const numero = new Intl.NumberFormat("pt-BR");

@@ -19,7 +19,7 @@ import {
   type MapaCSV,
 } from "@/lib/financas/extrato";
 import { ehOFX, lerExtratos } from "@/lib/financas/ofx";
-import { lerCSV } from "@/lib/financas/planilha";
+import { lerCSV } from "@/lib/financas/planilha-celulas";
 import { lerTexto } from "@/lib/ler-texto";
 import { semQueda } from "@/lib/acao-cliente";
 

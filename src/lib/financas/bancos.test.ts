@@ -1,7 +1,9 @@
 // Arquivos como os bancos exportam (dados inventados). Os dois leitores precisam chegar aos mesmos valores.
 import { describe, expect, it } from "vitest";
 import { detectarColunasExtrato, lerExtratoCSV, sinalTrocado } from "./extrato";
-import { adivinharColunas, detectarColunas, lerCSV, lerPlanilha, sentidoProvavel } from "./planilha";
+import { adivinharColunas, detectarColunas } from "./planilha-colunas";
+import { lerCSV } from "./planilha-celulas";
+import { lerPlanilha, sentidoProvavel } from "./planilha";
 
 const hoje = "2026-12-25";
 const F: Record<string, string> = {

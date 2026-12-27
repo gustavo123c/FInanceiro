@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRight, MessageSquare, Send, Trash2 } from "lucide-react";
-import { atividadeDoLancamento, comentar, excluirComentario, type ItemAtividade } from "@/app/acoes-equipe";
+import { atividadeDoLancamento, comentar, excluirComentario, type ItemAtividade } from "@/app/acoes-fluxo";
 import { ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS, nomeAgrupador } from "@/lib/atividade";
 import { Avatar } from "@/components/ui/Equipe";
 import type { DadosApp } from "@/lib/tipos-app";

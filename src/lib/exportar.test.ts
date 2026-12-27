@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { paraCSV, textoSeguro } from "./exportar";
-import { detectarColunas, lerCSV, lerPlanilha, sentidoProvavel } from "./financas/planilha";
+import { detectarColunas } from "./financas/planilha-colunas";
+import { lerCSV } from "./financas/planilha-celulas";
+import { lerPlanilha, sentidoProvavel } from "./financas/planilha";
 import type { TransacaoVista } from "./tipos-app";
 
 const base: TransacaoVista = {

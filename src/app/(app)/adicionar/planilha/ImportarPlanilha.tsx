@@ -2,7 +2,9 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
-import { adivinharColunas, detectarColunas, lerPlanilha, sentidoProvavel, type Celula, type MapaColunas, type SentidoPositivo } from "@/lib/financas/planilha";
+import { adivinharColunas, detectarColunas, type MapaColunas } from "@/lib/financas/planilha-colunas";
+import type { Celula } from "@/lib/financas/planilha-celulas";
+import { lerPlanilha, sentidoProvavel, type SentidoPositivo } from "@/lib/financas/planilha";
 import { formatarBRL, parseValorBR } from "@/lib/financas/dinheiro";
 import type { RegraCategorizacao } from "@/lib/financas/categorias";
 import { MAX_LINHAS } from "@/lib/importar-lotes";

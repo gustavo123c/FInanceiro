@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { adivinharColunas, detectarColunas, lerCSV, lerData, lerPlanilha, lerValor, sentidoProvavel, type Celula } from "./planilha";
+import { adivinharColunas, detectarColunas } from "./planilha-colunas";
+import { lerCSV, lerData, lerValor, type Celula } from "./planilha-celulas";
+import { lerPlanilha, sentidoProvavel } from "./planilha";
 import { CATEGORIAS_PADRAO } from "./categorias";
 import { calcularResumo } from "./calculos";
 import { formatarBRL } from "./dinheiro";

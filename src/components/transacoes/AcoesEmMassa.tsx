@@ -1,7 +1,7 @@
 "use client";
 
 import { Ban, Building2, CheckCheck, CircleDot, Download, Layers, Tag, UserRound, X } from "lucide-react";
-import { atualizarFluxo } from "@/app/acoes-equipe";
+import { atualizarFluxo } from "@/app/acoes-fluxo";
 import { alterarCategoriaEmMassa } from "@/app/acoes-lancamentos";
 import { useApp } from "@/components/app/contexto";
 import { semQueda } from "@/lib/acao-cliente";

@@ -9,7 +9,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import { normalizar } from "@/lib/financas/texto";
 import type { Documento } from "@/lib/tipos-app";
 import { EnviarDocumento } from "./EnviarDocumento";
-import { LinhaAnexo } from "./app/Anexos";
+import { LinhaAnexo } from "./app/LinhaAnexo";
 import { useApp } from "./app/contexto";
 
 const SELECT = "chip [&>option]:bg-superficie [&>option]:text-texto max-w-56 max-md:max-w-44 shrink-0 cursor-pointer truncate";

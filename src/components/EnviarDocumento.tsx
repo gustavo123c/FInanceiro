@@ -5,7 +5,7 @@ import { Upload } from "lucide-react";
 import type { TipoVinculo, Vinculo } from "@/lib/anexos";
 import { enviarAnexo } from "@/lib/enviar-anexo";
 import { Folha } from "./ui/Folha";
-import { ArquivosEscolhidos, EscolherArquivos } from "./app/Anexos";
+import { ArquivosEscolhidos, EscolherArquivos } from "./app/EscolherArquivos";
 import { useApp } from "./app/contexto";
 
 /** Envia documentos direto da página Documentos, ligados a um cadastro ou só à empresa. */

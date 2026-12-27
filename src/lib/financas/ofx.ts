@@ -3,7 +3,7 @@
 // - lerExtratos: itens com sinal, período e saldo do banco, para a conciliação.
 import { ehLinhaDeSaldo } from "./rodape";
 import { normalizarTransacao, type ErroLinha, type ExtratoLido, type TransacaoExtrato } from "./extrato";
-import type { Celula } from "./planilha";
+import type { Celula } from "./planilha-celulas";
 
 const ENTIDADES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 

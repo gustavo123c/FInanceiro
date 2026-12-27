@@ -1,6 +1,7 @@
 "use client";
 
-import type { Campo, Celula, MapaColunas } from "@/lib/financas/planilha";
+import type { Campo, MapaColunas } from "@/lib/financas/planilha-colunas";
+import type { Celula } from "@/lib/financas/planilha-celulas";
 
 const CAMPOS: { campo: Campo; rotulo: string }[] = [
   { campo: "data", rotulo: "Data" },
