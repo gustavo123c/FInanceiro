@@ -29,8 +29,8 @@ export function AvisoSaldoInicial({
       <p className="min-w-0 flex-1 basis-60">
         {sugerido ? (
           <>
-            Pelo extrato, a conta começou {formatarData(sugerido.data)} com <b className="valor">{formatarBRL(sugerido.centavos)}</b>. Use esse valor para o
-            site partir do mesmo ponto que o banco.
+            Pelo banco, a conta tinha <b className="valor">{formatarBRL(sugerido.centavos)}</b> no começo de {formatarData(sugerido.data)}. Use esse valor para
+            o site partir do mesmo ponto.
           </>
         ) : (
           "Diga quanto a conta tinha num dia, e o site soma a partir dali. Sem isso, o saldo considera só o que você lançou."

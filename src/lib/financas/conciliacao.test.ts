@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { disputada, efeitoNaConta, efeitoNoPar, saldoNoInicio, sugerirPares, tipoProvavel, type Candidato, type ItemParaCasar } from "./conciliacao";
+import {
+  disputada,
+  efeitoNaConta,
+  efeitoNoPar,
+  partidaDoSaldo,
+  saldoNoInicio,
+  sugerirPares,
+  tipoProvavel,
+  type Candidato,
+  type ItemParaCasar,
+} from "./conciliacao";
 import { lerExtratos, lerOFX } from "./ofx";
 
 const cabecalho = "OFXHEADER:100\nDATA:OFXSGML\n";
@@ -157,5 +167,12 @@ describe("tipo provável e saldo inicial", () => {
     expect(saldoNoInicio({ ...e, saldo: { centavos: 10000, data: "2026-12-10" } })).toEqual({ centavos: 11500, data: "2026-12-01" });
     expect(saldoNoInicio({ ...e, saldo: { centavos: 10000, data: "2026-12-05" } })).toBeNull();
     expect(saldoNoInicio({ ...e, saldo: null })).toBeNull();
+  });
+  it("parte do primeiro lançamento, e não de meses antes", () => {
+    const e = { inicio: "2026-10-01", fim: "2026-12-10" };
+    expect(partidaDoSaldo(e, "2026-12-04")).toBe("2026-12-04");
+    expect(partidaDoSaldo(e, "2026-08-01")).toBe("2026-10-01");
+    expect(partidaDoSaldo(e, "2026-12-20")).toBe("2026-10-01");
+    expect(partidaDoSaldo(e, null)).toBe("2026-10-01");
   });
 });

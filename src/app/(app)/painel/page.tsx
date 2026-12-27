@@ -173,7 +173,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
           detalhe={
             d.saldoHoje === null
               ? "O saldo é da conta inteira. Tire o filtro de categoria, centro ou empreendimento"
-              : d.semSaldoInicial
+              : d.semSaldoInicial.length
                 ? "Só a soma do que foi lançado"
                 : "Contas correntes e carteiras"
           }
@@ -221,12 +221,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       </div>
 
       <div className="grid items-start gap-x-10 gap-y-9 md:grid-cols-2">
-        {folego && !d.semSaldoInicial && <Folegos cenarios={folego} className={temCentros ? "md:col-span-2" : ""} />}
-        {folego && d.semSaldoInicial && (
+        {folego && !d.semSaldoInicial.length && <Folegos cenarios={folego} className={temCentros ? "md:col-span-2" : ""} />}
+        {folego && d.semSaldoInicial.length > 0 && (
           <section aria-label="Fôlego do caixa" className={`painel ${temCentros ? "md:col-span-2" : ""}`}>
             <h2 className="titulo-secao">Fôlego do caixa</h2>
             <p className="text-texto-2 mt-0.5 text-[13.5px]">Para dizer até quando o dinheiro dura, falta saber quanto havia na conta quando você começou.</p>
-            <Link href="/contas" className="text-marca nao-imprimir inline-flex min-h-11 items-center text-[14px] font-medium hover:underline">
+            <Link
+              href={d.semSaldoInicial.length === 1 ? `/contas/${d.semSaldoInicial[0]}` : "/contas"}
+              className="text-marca nao-imprimir inline-flex min-h-11 items-center text-[14px] font-medium hover:underline"
+            >
               Informar o saldo inicial
             </Link>
           </section>

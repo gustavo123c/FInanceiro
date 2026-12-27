@@ -62,7 +62,7 @@ export async function carregarGerencial(supabase: Cliente, f: FiltroGerencial, m
     /** Hoje, nas contas de caixa do filtro */
     saldoHoje: semSaldo ? null : somaDoCaixa(contas),
     /** Falta o saldo inicial de alguma conta: o número é só a soma do que foi lançado, e não o dinheiro que existe. */
-    semSaldoInicial: contas.some((c) => caixa.has(c.id) && !c.saldoInicial.data && c.saldo !== 0),
+    semSaldoInicial: contas.filter((c) => caixa.has(c.id) && !c.saldoInicial.data && c.saldo !== 0).map((c) => c.id),
     vencidasAntes: { pagar: antes("saida"), receber: antes("entrada") },
   };
 }

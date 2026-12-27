@@ -1,5 +1,5 @@
 import "server-only";
-import { disputada, saldoNoInicio } from "@/lib/financas/conciliacao";
+import { disputada, partidaDoSaldo, saldoNoInicio } from "@/lib/financas/conciliacao";
 import { fimDoMes, hojeISO, inicioDoMes, somarDias } from "@/lib/financas/datas";
 import type { ContaComSaldo, Extrato, ItemExtrato, Sincronizacao, TransacaoVista } from "@/lib/tipos-app";
 import { type LinhaTransacao, paraVista, SELECT_TRANSACAO } from "./transacoes";
@@ -201,7 +201,8 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
   const dias = [ultimo.inicio, ultimo.fim, ...pendentes.map((p) => p.data)].sort();
   const daConta = `conta_id.eq.${contaId},conta_destino_id.eq.${contaId}`;
   const base = () => supabase.from("transacoes").select(`${SELECT_TRANSACAO}, itens:extrato_itens(conta_id)`).or(daConta).neq("status", "cancelado");
-  const primeiro = extratos.filter((e) => e.saldo).at(-1);
+  const maisAntigo = extratos.filter((e) => e.saldo).at(-1);
+  const primeiro = maisAntigo && { ...maisAntigo, inicio: partidaDoSaldo(maisAntigo, desde) };
   const [anotadas, doPeriodo, soltos, doPrimeiro] = await Promise.all([
     conta.tipo === "cartao" && pendentes.length ? anotadasFora(supabase, contaId, somarDias(dias[0], -10), somarDias(dias.at(-1)!, 10)) : [],
     lerPaginado<ComItens>((de, ate) =>

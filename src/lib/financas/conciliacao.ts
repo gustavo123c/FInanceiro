@@ -159,6 +159,13 @@ export function tipoProvavel(valorCentavos: number, descricao: string, noCartao 
 }
 
 /**
+ * De que dia o saldo inicial deve partir. O banco traz meses de antes de alguém anotar aqui: partindo do começo do
+ * extrato, tudo o que andou naquele tempo faltaria na conta. Vale o dia do primeiro lançamento.
+ */
+export const partidaDoSaldo = (e: { inicio: string; fim: string }, primeiroLancamento: string | null): string =>
+  primeiroLancamento && primeiroLancamento > e.inicio && primeiroLancamento <= e.fim ? primeiroLancamento : e.inicio;
+
+/**
  * Saldo no começo do extrato = saldo do banco menos tudo o que andou desde então.
  * Só dá para calcular quando o saldo é do fim do período (ou depois) e os itens são todos os do arquivo.
  */
