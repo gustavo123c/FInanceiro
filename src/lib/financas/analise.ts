@@ -70,7 +70,7 @@ export function ritmoDoMes(movsMes: Movimento[], mes: string, anteriores: { mes:
 
 export function fraseRitmo(r: Ritmo): string {
   if (r.media === null) return "Ainda não há meses anteriores para comparar o ritmo.";
-  if (r.variacao === null) return "Sem gastos no período de comparação.";
+  if (r.variacao === null) return r.diaReferencia < 7 ? "Ainda é cedo para comparar com o seu normal." : "Sem gastos no período de comparação.";
   const pct = Math.round(Math.abs(r.variacao) * 100);
   if (pct < 3) return "Você está no seu ritmo normal de gastos.";
   // O dobro ou mais: "3× o seu ritmo normal" lê melhor que "200% acima".

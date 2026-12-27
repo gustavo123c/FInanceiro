@@ -70,14 +70,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
 
   return (
     <div className="space-y-5 md:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:items-end md:gap-4">
-        <div>
+      <div className="flex items-center justify-between gap-4 md:items-end">
+        <div className="min-w-0">
           <h1 className="titulo-pagina">Resumo do mês</h1>
           <p className="text-texto-2 text-[13px]">
             {empresa.nome} · {tituloPeriodo}
             {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
           </p>
-          <p className="text-texto-3 text-[13px]">{temAnterior ? `Comparado com ${rotuloAnt}` : "Ainda não há período anterior para comparar"}</p>
+          {!semNada && (
+            <p className="text-texto-3 text-[13px]">
+              {temAnterior ? `Comparado com ${rotuloAnt}` : `Nada lançado em ${periodo === "mes" ? rotuloAnt : "um período anterior"} para comparar`}
+            </p>
+          )}
         </div>
         <div className="nao-imprimir flex gap-2">
           <BotaoImprimir />

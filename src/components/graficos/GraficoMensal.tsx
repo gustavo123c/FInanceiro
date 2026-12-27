@@ -13,7 +13,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
   const [ref, largura, medido] = useLargura<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const altura = 240;
-  const m = { t: 12, r: 8, b: 26, l: 60 };
+  const m = { t: 12, r: 8, b: 26, l: 70 };
   const w = Math.max(0, largura - m.l - m.r);
   const h = altura - m.t - m.b;
   const max = Math.max(1, ...meses.flatMap((x) => [x.entradas, x.saidas, x.saldo]));

@@ -72,6 +72,12 @@ describe("projeção do mês", () => {
     expect(p.primeiroNegativo?.causa?.descricao).toBe("Aluguel");
     expect(p.porDia).toBe(0);
   });
+  it("na primeira semana vale o gasto de costume, e não o ritmo de poucos dias", () => {
+    const base = { mes: "2027-01", saldoAteDia: Array(8).fill(100_000), gastoAindaPrevisto: 900_000, gastoHabitual: 1_000 };
+    const aluguel = [rec("Aluguel", 30_000, "2027-01-20")];
+    expect(projetarMes({ ...base, hoje: "2027-01-01", recorrencias: aluguel })!.saldoFinal).toBe(100_000 - 30_000 - 30 * 1_000);
+    expect(projetarMes({ ...base, hoje: "2027-01-08", recorrencias: [] })!.saldoFinal).toBe(-800_000);
+  });
   it("só no mês corrente", () => {
     expect(projetarMes({ mes: "2026-10", hoje: "2026-11-10", saldoAteDia, gastoAindaPrevisto: 0, recorrencias: [] })).toBeNull();
   });

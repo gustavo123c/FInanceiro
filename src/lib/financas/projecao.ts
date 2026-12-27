@@ -3,6 +3,7 @@ import { somarDias } from "./datas";
 import { deslocarMes, diasNoMes, limitesDoMes } from "./periodo";
 import { calcularResumo, filtrarPeriodo } from "./calculos";
 import { previsaoDoMes, ritmoDoMes } from "./analise";
+import { gastoHabitual } from "./gasto-habitual";
 import type { ModoCartao, Movimento } from "./tipos";
 
 export interface RecorrenciaBase {
@@ -100,6 +101,8 @@ export function projetarMes(p: {
   hoje: string;
   saldoAteDia: number[];
   gastoAindaPrevisto: number;
+  /** Média dos últimos meses. Vale na primeira semana, quando um gasto grande ainda engana o ritmo do mês. */
+  gastoHabitual?: number;
   recorrencias: RecorrenciaBase[];
   /** Em aberto e ainda fora de `saldoAteDia`. */
   emAberto?: ContaEmAberto[];
@@ -113,10 +116,11 @@ export function projetarMes(p: {
   const aPagar = eventos.filter((e) => e.tipo !== "entrada").reduce((s, e) => s + e.valorCentavos, 0);
   const aReceber = eventos.filter((e) => e.tipo === "entrada").reduce((s, e) => s + e.valorCentavos, 0);
   const diasDepois = n - dia;
-  const variavel = Math.max(0, p.gastoAindaPrevisto - aPagar);
+  const variavel = p.gastoHabitual && dia < 7 ? p.gastoHabitual * diasDepois : Math.max(0, p.gastoAindaPrevisto - aPagar);
   const porDiaVariavel = diasDepois > 0 ? variavel / diasDepois : 0;
 
   const dias: DiaProjetado[] = [];
+  let exato = saldoHoje; // sem arredondar: um centavo por dia vira diferença no fim do mês
   let primeiroNegativo: Projecao["primeiroNegativo"] = null;
   for (let d = 1; d <= n; d++) {
     const data = `${p.mes}-${String(d).padStart(2, "0")}`;
@@ -124,9 +128,9 @@ export function projetarMes(p: {
     let saldo: number;
     if (d < dia) saldo = p.saldoAteDia[d - 1];
     else {
-      const anterior = d === dia ? saldoHoje : dias[d - 2].saldo;
       const fixo = doDia.reduce((s, e) => s + (e.tipo === "entrada" ? e.valorCentavos : -e.valorCentavos), 0);
-      saldo = Math.round(anterior + fixo - (d > dia ? porDiaVariavel : 0));
+      exato += fixo - (d > dia ? porDiaVariavel : 0);
+      saldo = Math.round(exato);
     }
     dias.push({ dia: d, saldo, real: d <= dia, eventos: doDia });
     if (!primeiroNegativo && d >= dia && saldo < 0) {
@@ -172,6 +176,7 @@ export function projecaoDoMesAtual(todas: Movimento[], recorrencias: Recorrencia
     hoje,
     saldoAteDia,
     gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0,
+    gastoHabitual: gastoHabitual(todas, recorrencias, hoje, modo),
     recorrencias,
     emAberto,
   });

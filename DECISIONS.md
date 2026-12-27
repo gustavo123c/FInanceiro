@@ -235,3 +235,10 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Tela que mostra não calcula:** a conta fica numa função à parte (`resumo-dados.ts`, `contas/separar.ts`, `app/novo/ler.ts`), e a tela só junta os blocos.
 - **Estilos:** `globals.css` só importa as partes de `app/estilos/`. A ordem dos imports importa: mudar a ordem muda o visual.
 - **Testes do banco ficam num arquivo só** (`rls.test.ts`): cada parte usa o que a anterior gravou, e separar exigiria montar o banco várias vezes.
+
+## Começo do mês
+
+- Mês corrente vazio não esconde a Visão geral quando há conta a pagar ou movimentação do banco para conferir. No alto, ela diz como fechou o último mês.
+- Sem saldo de conta e sem nada que entrou ou vai entrar, a previsão some: partiria do zero e diria que o dinheiro já acabou.
+- Até o dia 6, "deve fechar com" usa a média diária dos últimos 90 dias (`gasto-habitual.ts`), a mesma dos "Próximos 30 dias". O ritmo de poucos dias engana, e as duas contas não podem se contradizer.
+- Lançamento salvo com data de outro mês diz a data no aviso, porque some da lista que está na tela.

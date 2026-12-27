@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { comCompra, gastoDoDiaADia, montarHorizonte, pontoMaisBaixo } from "./horizonte";
+import { gastoDoDiaADia } from "./gasto-habitual";
+import { comCompra, montarHorizonte, pontoMaisBaixo } from "./horizonte";
 
 const base = { hoje: "2027-01-20", dias: 30, saldo: 100_000, emAberto: [], recorrencias: [], gastoPorDia: 0 };
 const aluguel = { descricao: "Aluguel", tipo: "saida", valorCentavos: 80_000, frequencia: "mensal" as const, proximaData: "2027-01-31", dia: 31, ativa: true };

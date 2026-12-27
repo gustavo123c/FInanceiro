@@ -31,6 +31,8 @@ describe("conta que ainda vai ser paga", () => {
     ["uber até o aeroporto 30", "2026-12-25"],
     ["gasolina 100 dia 20", "2026-12-20"],
     ["almoço 30 sábado passado", "2026-12-19"],
+    ["almoço 30 sexta passada", "2026-12-18"],
+    ["almoço 30 sexta", "2026-12-25"],
     ["segunda almoço 30", "2026-12-21"],
     ["bolo pra amanhã 50", "2026-12-25"],
     ["mercado 90 hoje", "2026-12-25"],

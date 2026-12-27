@@ -65,7 +65,14 @@ export async function carregarResumo(sp: Record<string, string | string[] | unde
   const cores = new Map(todas.filter((t) => t.categoria).map((t) => [t.categoria!, t.categoriaCor ?? "var(--texto-3)"]));
   const pessoas = totaisPorPessoa(doAtual).slice(0, 6);
   const insights = gerarInsights(doAtual, doAnterior, modo, rotuloAnt);
-  const mensal = resumoPorMes(todas, mesesBarras, modo);
+  const todosOsMeses = resumoPorMes(todas, mesesBarras, modo);
+  // Antes do primeiro lançamento não havia nada para mostrar: o gráfico começa nele.
+  const mensal = todosOsMeses.slice(
+    Math.max(
+      0,
+      todosOsMeses.findIndex((m) => m.entradas || m.saidas || m.investido),
+    ),
+  );
   const ritmo =
     periodo === "mes"
       ? ritmoDoMes(

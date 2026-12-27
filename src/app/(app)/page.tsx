@@ -15,7 +15,7 @@ import { AnelDoMes } from "@/components/inicio/AnelDoMes";
 import "@/components/inicio/anel.css";
 import { FazerAgora } from "@/components/inicio/FazerAgora";
 import { Horizonte } from "@/components/inicio/Horizonte";
-import { EstadoVazio } from "@/components/inicio/Interativos";
+import { EstadoVazio, MesAnterior } from "@/components/inicio/Interativos";
 import { MetasDoMes } from "@/components/inicio/MetasDoMes";
 import { SEM_CATEGORIA } from "@/lib/financas/lista";
 
@@ -62,7 +62,7 @@ function LinhaResumo({
 }
 
 /** Quanto dá para gastar por dia. Tocar abre a conta inteira: o número só vale se der para conferir. */
-function PodeGastar({ p }: { p: Projecao }) {
+function PodeGastar({ p, entrou }: { p: Projecao; entrou: boolean }) {
   const linhas: [string, string][] = [
     ["Sobrou no mês até hoje", formatarBRL(p.saldoHoje)],
     ...(p.aReceber ? ([["A receber até o fim do mês", formatarBRL(p.aReceber, { sinal: true })]] as [string, string][]) : []),
@@ -80,7 +80,9 @@ function PodeGastar({ p }: { p: Projecao }) {
               {p.porDia === 0
                 ? p.aPagar > 0
                   ? "As contas já passam do que sobrou"
-                  : "O que entrou no mês já foi usado"
+                  : entrou
+                    ? "O que entrou no mês já foi usado"
+                    : "Ainda não entrou dinheiro neste mês"
                 : p.diasRestantes === 1
                   ? "Hoje é o último dia do mês"
                   : `Nos ${p.diasRestantes} dias que faltam no mês`}
@@ -108,7 +110,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
     return (
       <>
         <h1 className="sr-only">Início</h1>
-        <EstadoVazio rotuloMes={rotuloMes(d.mes).toLowerCase()} temHistorico={!d.nuncaLancou} />
+        <EstadoVazio rotuloMes={rotuloMes(d.mes).toLowerCase()} temHistorico={!d.nuncaLancou} ultimo={d.ultimoMes} />
       </>
     );
   }
@@ -130,6 +132,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             {d.empresa.nome} · {rotuloMes(d.mes)}
             {d.rotuloFiltro && <b className="text-texto font-medium"> · {d.rotuloFiltro}</b>}
           </p>
+          {d.ultimoMes && <MesAnterior {...d.ultimoMes} className="mt-1 text-[14px]" />}
           <FiltroRecorte className="-mx-4 mt-3 w-[calc(100%+2rem)] px-4 lg:mx-0 lg:w-full lg:px-0" />
         </header>
 
@@ -137,12 +140,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
           <ul className="resumo-linhas">
             {projecao && (
               <>
-                <PodeGastar p={projecao} />
+                <PodeGastar p={projecao} entrou={r.entradas > 0} />
                 <LinhaResumo
                   rotulo={`${mes[0].toUpperCase()}${mes.slice(1)} deve fechar com`}
                   valor={formatarBRL(projecao.saldoFinal)}
                   tom={projecao.saldoFinal < 0 ? "text-perigo" : ""}
-                  contexto={projecao.aReceber > 0 ? "Se você seguir no ritmo de agora" : "Neste ritmo, se não entrar mais nada"}
+                  contexto={
+                    Number(d.hoje.slice(8)) < 7
+                      ? `No gasto de costume${projecao.aReceber > 0 ? "" : ", sem novas entradas"}`
+                      : projecao.aReceber > 0
+                        ? "Se você seguir no ritmo de agora"
+                        : "Neste ritmo, se não entrar mais nada"
+                  }
                 />
               </>
             )}

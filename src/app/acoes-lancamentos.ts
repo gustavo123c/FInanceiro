@@ -99,9 +99,11 @@ export async function criarLancamento(
     const sinal = t.tipo === "entrada" ? "+" : t.tipo === "saida" ? "−" : "";
     // Conta em aberto ainda não saiu nem entrou: a mensagem diz quando vence.
     const emAberto = !!t.vencimento && !!t.status && t.status !== "pago" && (t.tipo === "saida" || t.tipo === "entrada");
+    // "Ontem", no dia 1º, cai no mês anterior e some da lista que está na tela: a mensagem diz onde ficou.
+    const emOutroMes = !!t.data && t.data.slice(0, 7) !== hojeISO().slice(0, 7);
     let mensagem = emAberto
       ? `${descricao} ${formatarBRL(t.valorCentavos)} salvo em aberto, ${dizerVencimento(t.tipo, t.vencimento!, hojeISO())}`
-      : `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo`;
+      : `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo${emOutroMes ? ` em ${formatarData(t.data)}` : ""}`;
     // Gasto bem acima do que costuma ser nessa categoria (últimos 4 meses): avisa junto, sem travar nada.
     if (t.tipo === "saida" && t.categoriaId && t.data) {
       const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);

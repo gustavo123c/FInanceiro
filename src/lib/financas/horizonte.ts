@@ -2,7 +2,6 @@
 import { somarDias } from "./datas";
 import { parcelar } from "./parcelas";
 import { compromissos, ocorrenciasNoPeriodo, type ContaEmAberto, type EventoFixo, type RecorrenciaBase } from "./projecao";
-import { normalizar } from "./texto";
 
 export interface DiaHorizonte {
   data: string;
@@ -46,15 +45,4 @@ export function comCompra(dias: DiaHorizonte[], totalCentavos: number, parcelas:
   if (!dias.length || totalCentavos <= 0) return dias;
   const pagas = parcelar(totalCentavos, parcelas, dias[0].data);
   return dias.map((d) => ({ ...d, saldo: d.saldo - pagas.reduce((s, x) => s + (x.data <= d.data ? x.valorCentavos : 0), 0) }));
-}
-
-/**
- * Quanto sai por dia fora das contas: média dos gastos pagos no período, sem o que tem vencimento nem o que é conta fixa
- * (esses já entram no horizonte no dia certo). `dias` é o tamanho do período; com menos de 7 não dá para dizer.
- */
-export function gastoDoDiaADia(gastos: ContaEmAberto[], recorrencias: Pick<RecorrenciaBase, "descricao">[], dias: number): number {
-  if (dias < 7) return 0;
-  const fixas = new Set(recorrencias.map((r) => normalizar(r.descricao)));
-  const total = gastos.filter((g) => !g.vencimento && !fixas.has(normalizar(g.descricao))).reduce((s, g) => s + g.valorCentavos, 0);
-  return Math.round(total / dias);
 }

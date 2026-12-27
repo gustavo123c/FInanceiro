@@ -11,10 +11,11 @@ import {
   transacoesSemData,
 } from "@/lib/dados";
 import { fraseComparacaoSaldo, previsaoDoMes, ritmoDoMes } from "@/lib/financas/analise";
-import { calcularResumo, contaComoSaida, filtrarPeriodo, riscoCartaoEmDobro } from "@/lib/financas/calculos";
+import { calcularResumo, filtrarPeriodo, riscoCartaoEmDobro } from "@/lib/financas/calculos";
 import { compararCategorias } from "@/lib/financas/comparativo";
-import { hojeISO, somarDias } from "@/lib/financas/datas";
-import { gastoDoDiaADia, montarHorizonte } from "@/lib/financas/horizonte";
+import { hojeISO } from "@/lib/financas/datas";
+import { gastoHabitual } from "@/lib/financas/gasto-habitual";
+import { montarHorizonte } from "@/lib/financas/horizonte";
 import { deslocarMes, mesmoDiaEm, limitesDoMes, mesSelecionado } from "@/lib/financas/periodo";
 import { projetarMes } from "@/lib/financas/projecao";
 import { lerRecorte, noRecorte, recorteAtivo } from "@/lib/financas/recorte";
@@ -71,9 +72,8 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
   });
   // No mês corrente, o anterior vale só até o mesmo dia: comparar 5 dias com 30 não diz nada.
   const ateNoAnterior = ehMesAtual && hoje < fim ? mesmoDiaEm(anteriores[0].mes, hoje) : null;
-  const rAnt = anteriores[0].movs.length
-    ? calcularResumo(filtrarPeriodo(anteriores[0].movs, `${anteriores[0].mes}-01`, ateNoAnterior ?? "9999-12-31"), modo)
-    : null;
+  const movsAnt = filtrarPeriodo(anteriores[0].movs, `${anteriores[0].mes}-01`, ateNoAnterior ?? "9999-12-31");
+  const rAnt = movsAnt.length ? calcularResumo(movsAnt, modo) : null;
 
   // Cada categoria contra a média dos 3 meses anteriores; no mês corrente, só até o mesmo dia (comparação justa).
   const top = r.porCategoria.slice(0, 4);
@@ -100,18 +100,16 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
       { length: Number(hoje.slice(8)) },
       (_, i) => calcularResumo(filtrarPeriodo(doMes, inicio, `${mes}-${String(i + 1).padStart(2, "0")}`), modo).saldo,
     );
+    const gastoPorDia = gastoHabitual(todas, recorrencias, hoje, modo);
     projecao = projetarMes({
       mes,
       hoje,
       saldoAteDia,
       gastoAindaPrevisto: previsao ? previsao.gastoPrevisto - previsao.gastoAteHoje : 0,
+      gastoHabitual: gastoPorDia,
       recorrencias,
       emAberto: abertos.filter((t) => !(t.data && t.data <= hoje)), // com data até hoje, já está no saldo
     });
-    const gastos = todas.filter((t) => t.status === "pago" && contaComoSaida(t, modo) && t.data! <= hoje && t.data! > somarDias(hoje, -90));
-    const primeiro = gastos.reduce((m, t) => (t.data! < m ? t.data! : m), hoje);
-    const dias = Math.round((Date.parse(hoje) - Date.parse(primeiro)) / 86_400_000) + 1;
-    const gastoPorDia = gastoDoDiaADia(gastos, recorrencias, dias);
     horizonte = {
       dias: montarHorizonte({
         hoje,
@@ -126,7 +124,25 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     };
   }
 
+  // Sem saldo de conta e sem nada que entrou ou vai entrar no mês, a previsão partiria do zero e diria que o dinheiro já acabou.
+  if (saldoContas === null && r.entradas === 0 && !projecao?.aReceber) {
+    horizonte = null;
+    if (!doMes.length && !projecao?.aPagar) projecao = null;
+  }
+
   const metas = metasDoMes(filtrado ? [] : (metasDb.data ?? []), catsDb.data ?? [], r);
+
+  const tarefas = montarTarefas({
+    hoje,
+    dias: DIAS_TAREFAS,
+    emAberto: abertos,
+    naEspera,
+    recorrencias: filtrado ? [] : recorrencias,
+    diaDaFatura: filtrado ? null : perfil.cartao_dia_vencimento,
+  });
+  const conferirBanco = previsoes ? (doBanco.count ?? 0) : 0;
+  // Nos primeiros dias o mês ainda está vazio: vale lembrar como fechou o último que teve lançamento.
+  const ultimo = ehMesAtual && !doMes.length ? anteriores.find((a) => a.movs.length) : undefined;
 
   const soma = (l: TransacaoVista[]) => l.reduce((s, t) => s + t.valorCentavos, 0);
   return {
@@ -140,7 +156,9 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     rotuloFiltro,
     nuncaLancou: (total.count ?? 0) === 0,
     doMes,
-    vazio: !filtrado && doMes.length === 0 && naEspera.length === 0 && abertos.length === 0,
+    // Com algo a conferir ou a pagar, a página aparece mesmo num mês sem nenhum lançamento.
+    vazio: !filtrado && ![doMes, naEspera, abertos, tarefas].some((l) => l.length) && !conferirBanco,
+    ultimoMes: ultimo ? { mes: ultimo.mes, saldo: calcularResumo(ultimo.movs, modo).saldo } : null,
     resumo: r,
     comparacao: fraseComparacaoSaldo(r.saldo, rAnt?.saldo ?? null, deslocarMes(mes, -1), ateNoAnterior),
     subiu: rAnt ? r.saldo >= rAnt.saldo : true,
@@ -150,16 +168,9 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     aReceber: soma(abertos.filter((t) => t.tipo === "entrada")),
     aprovar: abertos.filter((t) => t.status === "pendente" || t.status === "em_revisao").length,
     /** Movimentações do banco à espera na Conciliação */
-    conferirBanco: previsoes ? (doBanco.count ?? 0) : 0,
+    conferirBanco,
     semCategoria: [...doMes, ...naEspera].filter((t) => t.tipo === "saida" && !t.categoriaId && !t.ehPagamentoFatura).length,
-    tarefas: montarTarefas({
-      hoje,
-      dias: DIAS_TAREFAS,
-      emAberto: abertos,
-      naEspera,
-      recorrencias: filtrado ? [] : recorrencias,
-      diaDaFatura: filtrado ? null : perfil.cartao_dia_vencimento,
-    }),
+    tarefas,
     saldoContas,
     nomesContas: comSaldo.map((c) => c.nome),
     projecao,

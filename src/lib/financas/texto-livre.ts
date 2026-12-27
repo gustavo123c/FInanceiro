@@ -212,8 +212,11 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     }
     if (t in DIAS_SEMANA) {
       data = ultimoDiaDaSemana(hoje, DIAS_SEMANA[t]);
-      // "sábado passado" / "na sexta" → mesma regra
-      if (tokens[i + 1]?.n === "passado" || tokens[i + 1]?.n === "passada") i++;
+      // "sábado passado" é o mesmo de "no sábado"; dito no próprio sábado, é o de uma semana atrás.
+      if (tokens[i + 1]?.n === "passado" || tokens[i + 1]?.n === "passada") {
+        if (data === hoje) data = somarDias(hoje, -7);
+        i++;
+      }
       if (restantes.length && ["no", "na"].includes(restantes[restantes.length - 1].n)) restantes.pop();
       continue;
     }
