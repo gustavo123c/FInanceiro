@@ -119,7 +119,7 @@ async function anotadasFora(supabase: Cliente, cartaoId: string, de: string, ate
 export async function conciliacaoDaConta(supabase: Cliente, qual: string | ContaComSaldo) {
   const contaId = typeof qual === "string" ? qual : qual.id;
   const hoje = hojeISO();
-  const [[conta], extratosDb, pendentes, conferidos, rejeicoes, historico, gastosDoMes] = await Promise.all([
+  const [[conta], extratosDb, pendentes, conferidos, rejeicoes, historico, gastosDoMes, inicioDoUso] = await Promise.all([
     typeof qual === "string" ? saldosDasContas(supabase, contaId) : [qual],
     supabase
       .from("extratos")
@@ -175,9 +175,10 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
             .range(de, ate),
         )
       : [],
+    supabase.from("transacoes").select("data").eq("status", "pago").not("data", "is", null).order("data").limit(1).returns<{ data: string }[]>(),
   ]);
   if (!conta) return null;
-  if (extratosDb.error || conferidos.error) throw new Error("Não foi possível carregar o extrato.");
+  if (extratosDb.error || conferidos.error || inicioDoUso.error) throw new Error("Não foi possível carregar o extrato.");
   const extratos: Extrato[] = extratosDb.data.map((e) => ({
     id: e.id,
     nomeArquivo: e.nome_arquivo,
@@ -190,8 +191,10 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
   }));
   const ultimo = extratos[0];
   const gastoNoMes = gastosDoMes.reduce((s, t) => s + Number(t.valor_centavos), 0);
+  /** O dia do primeiro lançamento da empresa: o que o banco traz de antes é de quando ninguém anotava aqui. */
+  const desde = inicioDoUso.data[0]?.data ?? null;
   const negados = rejeicoes.map((r) => `${r.item_id}|${r.transacao_id}`);
-  if (!ultimo) return { conta, extratos, pendentes: [], conferidos: [], candidatos: [], negados, historico, gastoNoMes, saldoSugerido: null };
+  if (!ultimo) return { conta, extratos, pendentes: [], conferidos: [], candidatos: [], negados, historico, gastoNoMes, desde, saldoSugerido: null };
 
   // Lançamentos desta conta que ainda não fecharam com o banco: os do período e os em aberto ou sem data.
   type ComItens = LinhaTransacao & { itens: { conta_id: string }[] };
@@ -237,6 +240,7 @@ export async function conciliacaoDaConta(supabase: Cliente, qual: string | Conta
     negados,
     historico,
     gastoNoMes,
+    desde,
     saldoSugerido: doPrimeiro && primeiro ? saldoNoInicio({ ...primeiro, itens: doPrimeiro.map((i) => ({ valorCentavos: Number(i.valor_centavos) })) }) : null,
   };
 }

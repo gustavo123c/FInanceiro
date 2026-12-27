@@ -32,6 +32,7 @@ export function FazerAgora({
   hoje,
   aprovar,
   semCategoria,
+  conferirBanco,
   links,
 }: {
   tarefas: Tarefa<TransacaoVista>[];
@@ -39,6 +40,7 @@ export function FazerAgora({
   aprovar: number;
   /** Gastos do mês sem categoria: ficam fora da divisão do Resumo */
   semCategoria: number;
+  conferirBanco: number;
   links: { abertos: string; revisao: string; espera: string; semCategoria: string };
 }) {
   const { toast, abrirEdicao, podeEditar } = useApp();
@@ -72,7 +74,7 @@ export function FazerAgora({
       <h2 id="titulo-fazer" className="titulo-secao">
         O que fazer agora
       </h2>
-      {tarefas.length === 0 && aprovar === 0 && semCategoria === 0 ? (
+      {tarefas.length === 0 && aprovar === 0 && semCategoria === 0 && conferirBanco === 0 ? (
         <p className="text-texto-2 mt-2 text-[14px]">
           Nada vence nos próximos 15 dias. Para ser lembrado de aluguel, internet e outras contas,{" "}
           <Link href="/ajustes#recorrencias" className="underline">
@@ -85,6 +87,11 @@ export function FazerAgora({
           {aprovar > 0 && (
             <LinhaAtalho href={links.revisao}>
               {aprovar} {aprovar === 1 ? "lançamento espera" : "lançamentos esperam"} aprovação
+            </LinhaAtalho>
+          )}
+          {conferirBanco > 0 && (
+            <LinhaAtalho href="/conciliacao">
+              {conferirBanco} {conferirBanco === 1 ? "movimentação do banco" : "movimentações do banco"} para conferir
             </LinhaAtalho>
           )}
           {vistas.map((t) => {

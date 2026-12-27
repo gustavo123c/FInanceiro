@@ -14,6 +14,12 @@ describe("descreverMudancas", () => {
     ]);
   });
 
+  it("campo que não mudou fica de fora", () => {
+    expect(descreverMudancas({ descricao: "Jantar", valor_centavos: 100 }, { descricao: "Jantar", valor_centavos: 200 }).map((m) => m.coluna)).toEqual([
+      "valor_centavos",
+    ]);
+  });
+
   it("ignora colunas técnicas", () => {
     expect(descreverMudancas({ chave_dedup: "a", empresa_id: "x" }, { chave_dedup: "b", empresa_id: "y" })).toEqual([]);
   });

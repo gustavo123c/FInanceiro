@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Building2, Pencil, Plus, Users } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Plus, Users } from "lucide-react";
 import { arquivarAgrupador, salvarAgrupador, salvarEmpresa, type TabelaAgrupador } from "@/app/acoes-equipe";
 import { PAPEIS } from "@/lib/atividade";
 import { BotaoDocumentos } from "@/components/app/Anexos";
@@ -141,13 +141,9 @@ export function SecaoAgrupador({ tabela }: { tabela: TabelaAgrupador }) {
   return (
     <Secao id={t.id} titulo={t.titulo} descricao={t.descricao}>
       {lista.length === 0 ? (
-        <div className="vazio py-6">
-          <span className="vazio-icone">
-            <Building2 className="size-5" aria-hidden />
-          </span>
-          <p className="font-medium">{t.vazio}</p>
-          <p className="text-texto-2 text-[13px]">{t.exemplos}</p>
-        </div>
+        <p className="text-texto-2 mb-4 text-[13.5px]">
+          {t.vazio}. {t.exemplos}
+        </p>
       ) : (
         <ul className="divide-borda border-borda mb-4 divide-y rounded-lg border">
           {ordenada.map((c) =>

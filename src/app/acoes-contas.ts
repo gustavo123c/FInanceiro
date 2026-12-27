@@ -146,11 +146,16 @@ export async function voltarSugestao(item: string, transacao: string): Promise<R
   });
 }
 
-export async function ignorarItem(id: string): Promise<R> {
+export async function ignorarItens(itens: string[]): Promise<R> {
   return editar(async (u) => {
-    const { data, error } = await u.supabase.from("extrato_itens").update({ ignorado: true }).eq("id", uuid.parse(id)).is("transacao_id", null).select("id");
-    falhou(error);
-    if (!data?.length) throw new ErroVisivel("Esse item já foi conciliado. Atualize a página.");
+    let ignorados = 0;
+    for (const lote of lotes(ids.parse(itens), 100)) {
+      const { data, error } = await u.supabase.from("extrato_itens").update({ ignorado: true }).in("id", lote).is("transacao_id", null).select("id");
+      falhou(error);
+      ignorados += data?.length ?? 0;
+    }
+    if (!ignorados)
+      throw new ErroVisivel(itens.length === 1 ? "Esse item já foi conciliado. Atualize a página." : "Esses itens já foram conciliados. Atualize a página.");
     return { ok: true };
   });
 }

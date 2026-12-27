@@ -58,6 +58,12 @@ function pluggy(respostas: { item?: object; transacoes?: Record<string, object>;
 }
 
 describe("Pluggy", () => {
+  it("diz quando o banco foi lido, se a Pluggy informar", async () => {
+    const lido = "2026-12-24T02:13:06.435Z";
+    expect(await pluggy({ item: { status: "UPDATED", lastUpdatedAt: lido } }).provedor.lidoEm!(ITEM)).toBe(lido);
+    expect(await pluggy().provedor.lidoEm!(ITEM)).toBeNull();
+  });
+
   it("conecta pelo código, sem aceitar outra coisa no lugar dele", async () => {
     const { provedor, pedidos } = pluggy();
     expect(await provedor.conectar(` ${ITEM.toUpperCase()} `)).toEqual({ externoId: ITEM, instituicao: "Banco Exemplo" });

@@ -1,5 +1,5 @@
 import type { DadosConciliacao } from "@/lib/dados";
-import { formatarData } from "@/lib/financas/datas";
+import { dataCurta, formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 
 /** Quantos itens entram na tela por vez, em cada lista. */
@@ -76,6 +76,40 @@ export function Bloco({ titulo, descricao, acao, children }: { titulo: string; d
       </div>
       {children}
     </section>
+  );
+}
+
+/** O banco manda semanas de antes de a pessoa começar aqui: um toque tira tudo da frente. */
+export function DeAntes({
+  quantos,
+  desde,
+  ocupado,
+  onIgnorar,
+  onMostrar,
+}: {
+  quantos: number;
+  desde: string;
+  ocupado: boolean;
+  onIgnorar: () => void;
+  onMostrar?: () => void;
+}) {
+  return (
+    <div role="note" className="border-borda-forte flex flex-wrap items-center gap-x-3 gap-y-3 border-y py-4 text-[13.5px]">
+      <p className="min-w-0 flex-1 basis-60">
+        <b className="font-medium">{plural(quantos, "movimentação é", "movimentações são")} de antes do seu primeiro lançamento</b>, em {dataCurta(desde)}.
+        Ignorar não muda nenhum total e dá para desfazer.
+      </p>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-secundario btn-sm" disabled={ocupado} onClick={onIgnorar}>
+          {quantos === 1 ? "Ignorar" : `Ignorar as ${quantos}`}
+        </button>
+        {onMostrar && (
+          <button type="button" className="btn btn-fantasma btn-sm" onClick={onMostrar}>
+            Ver na lista
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

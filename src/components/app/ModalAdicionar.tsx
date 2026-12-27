@@ -41,6 +41,9 @@ const EXEMPLOS: Record<TipoMovimento, string> = {
   investimento: "tesouro 200",
 };
 
+/** "Gasto" e "Entrada" são o que sobra de uma frase só com o valor. Sem nome, o lançamento fica com o da categoria. */
+const nomeOuNada = (descricao: string) => (descricao === "Gasto" || descricao === "Entrada" ? "" : descricao);
+
 export function ModalAdicionar({
   aberta,
   tipoInicial,
@@ -129,7 +132,7 @@ export function ModalAdicionar({
     ...base,
     tipo,
     valorCentavos: lida?.valorCentavos ?? base.valorCentavos,
-    descricao: entreContas ? "" : lida ? lida.descricao : texto,
+    descricao: entreContas ? "" : nomeOuNada(lida ? lida.descricao : texto),
     // null é uma leitura também: "Caio me deve 50" não tem dia certo.
     data: lida && !tocados.has("data") && lida.data !== hoje ? lida.data : base.data,
     // A categoria escolhida para um gasto não serve quando o texto vira uma entrada.
@@ -481,8 +484,8 @@ export function ModalAdicionar({
                     ? `Ouvi: “${ouvido}”. Confira e salve.`
                     : compras
                       ? "Separei uma compra em cada linha."
-                      : lida && !entreContas && lida.descricao && lida.descricao !== texto.trim()
-                        ? `Fica como “${lida.descricao}”`
+                      : lida && !entreContas && estado.descricao && estado.descricao !== texto.trim()
+                        ? `Fica como “${estado.descricao}”`
                         : !texto && "Escreva junto o valor e o dia, ou cole o texto de um comprovante."}
               </p>
             )}

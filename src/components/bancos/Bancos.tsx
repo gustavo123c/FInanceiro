@@ -33,6 +33,9 @@ export interface ConexaoVista {
   contas: ContaDaConexao[];
   erro: string | null;
   ultima: string | null;
+  /** Quando o provedor leu o banco, e de quanto em quanto tempo ele lê */
+  lidoEm: string | null;
+  ritmo: string | null;
   /** Gastos novos viram lançamento sem esperar a conciliação */
   lancaSozinho: boolean;
 }
@@ -173,6 +176,8 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
       if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
       if (r.falhas.length) return toast({ mensagem: r.falhas.join(" · "), tipo: "erro", duracao: 9000 });
       if (r.lancadas) return toast({ mensagem: resumoDoBanco(r.importadas, r.lancadas) });
+      if (!r.importadas && !r.comErro)
+        return toast({ mensagem: c.lidoEm ? `Nada novo. O banco foi lido pela última vez em ${c.lidoEm}` : "Nada novo no banco", duracao: 7000 });
       toast({
         mensagem: `${r.importadas} ${r.importadas === 1 ? "transação nova" : "transações novas"}, ${r.ignoradas} já ${r.ignoradas === 1 ? "estava" : "estavam"} aqui${r.comErro ? `, ${r.comErro} com erro` : ""}`,
       });
@@ -201,6 +206,12 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
           </>
         )}
       </div>
+      {c.ritmo && (
+        <p className="text-texto-2 border-borda border-b py-3 text-[13px]">
+          {c.lidoEm && <b className="text-texto font-medium">Banco lido em {c.lidoEm}. </b>}A leitura acontece {c.ritmo}: uma compra de hoje pode aparecer só
+          amanhã.
+        </p>
+      )}
       {c.erro && (
         <p role="alert" className="text-perigo pt-3 text-[13.5px]">
           {c.erro}
@@ -227,7 +238,8 @@ export function Conexao({ c, livres }: { c: ConexaoVista; livres: { id: string; 
               </span>
               {x.tipo === "cartao" && (
                 <span className="text-texto-2 block text-[12.5px]">
-                  Cartão de crédito. As compras dos cartões virtuais e adicionais vêm junto, por isso o final pode ser outro.
+                  {!x.ligada && <b className="text-alerta font-medium">Enquanto não for ligado, as compras no crédito não chegam ao Saldo. </b>}
+                  As compras dos cartões virtuais e adicionais vêm junto, por isso o final pode ser outro.
                 </span>
               )}
             </span>

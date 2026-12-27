@@ -48,7 +48,7 @@ async function carregar(supabase: Cliente, provedor: ProvedorBancario, empresaId
       };
       try {
         const api = obterProvedor(c.provedor, empresaId);
-        const lista = await api.contas(c.externo_id);
+        const [lista, lido] = await Promise.all([api.contas(c.externo_id), api.lidoEm?.(c.externo_id).catch(() => null)]);
         let erro: string | null = null;
         // O banco fora do ar não derruba a página: a conta aparece sem saldo.
         const comSaldo = await Promise.all(
@@ -61,9 +61,23 @@ async function carregar(supabase: Cliente, provedor: ProvedorBancario, empresaId
             ligada: contas.data.find((k) => k.conexao_id === c.id && k.conta_externa === x.id) ?? null,
           })),
         );
-        return { ...base, simulado: api.simulado, contas: comSaldo.map((x) => ({ ...x, ligada: x.ligada && { id: x.ligada.id, nome: x.ligada.nome } })), erro };
+        return {
+          ...base,
+          lidoEm: lido ? quando.format(new Date(lido)) : null,
+          ritmo: api.ritmo ?? null,
+          simulado: api.simulado,
+          contas: comSaldo.map((x) => ({ ...x, ligada: x.ligada && { id: x.ligada.id, nome: x.ligada.nome } })),
+          erro,
+        };
       } catch (e) {
-        return { ...base, simulado: false, contas: [], erro: e instanceof ErroProvedor ? e.message : "Não foi possível falar com o banco." };
+        return {
+          ...base,
+          lidoEm: null,
+          ritmo: null,
+          simulado: false,
+          contas: [],
+          erro: e instanceof ErroProvedor ? e.message : "Não foi possível falar com o banco.",
+        };
       }
     }),
   );

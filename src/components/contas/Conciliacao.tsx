@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, ChevronLeft, Pencil } from "lucide-react";
-import { conciliarPares, ignorarItem, lancarDoExtrato, reabrirItens, rejeitarSugestao, salvarSaldoInicial, voltarSugestao } from "@/app/acoes-contas";
+import { conciliarPares, ignorarItens, lancarDoExtrato, reabrirItens, rejeitarSugestao, salvarSaldoInicial, voltarSugestao } from "@/app/acoes-contas";
 import { BotaoDocumentos } from "@/components/app/Anexos";
 import { useApp } from "@/components/app/contexto";
 import { ValorLiquido } from "@/components/ui/Valor";
@@ -20,7 +20,7 @@ import { HistoricoSincronizacoes } from "./Historico";
 import { ItemParaLancar, type Edicao } from "./ItemParaLancar";
 import { LinhaPar } from "./LinhaPar";
 import { SaldoInicial } from "./SaldoInicial";
-import { Bloco, PAGINA, plural, QuadrosDaConta, QuadrosDoCartao, VerMais } from "./PecasConciliacao";
+import { Bloco, DeAntes, PAGINA, plural, QuadrosDaConta, QuadrosDoCartao, VerMais } from "./PecasConciliacao";
 import { Conferidos, ExtratosImportados, Recusadas } from "./JaResolvidos";
 import { useRodar } from "./rodar";
 
@@ -35,6 +35,7 @@ export function Conciliacao({
   historico,
   saldoSugerido,
   gastoNoMes,
+  desde,
   hoje,
 }: DadosConciliacao & { hoje: string }) {
   const { dados, podeEditar, toast, abrirEdicao, cancelar } = useApp();
@@ -43,6 +44,7 @@ export function Conciliacao({
   const [edicoes, setEdicoes] = useState<Record<string, Partial<Edicao>>>({});
   const [limites, setLimites] = useState({ pares: PAGINA, faltam: PAGINA, sobram: PAGINA });
   const [saldoAberto, setSaldoAberto] = useState(false);
+  const [comAntigos, setComAntigos] = useState(false);
 
   const porId = useMemo(() => new Map(candidatos.map((t) => [t.id, t])), [candidatos]);
   const pares = useMemo(
@@ -61,7 +63,10 @@ export function Conciliacao({
   const comPar = new Set(pares.map((p) => p.item));
   const usados = new Set(pares.map((p) => p.transacao));
   const certos = pares.filter((p) => p.certeza);
-  const faltam = pendentes.filter((i) => !comPar.has(i.id));
+  const semPar = pendentes.filter((i) => !comPar.has(i.id));
+  // Fora da lista, para "Lançar todos" não trazer sem querer semanas que a pessoa nunca anotou.
+  const antigos = comAntigos || !desde ? [] : semPar.filter((i) => i.data < desde);
+  const faltam = antigos.length ? semPar.filter((i) => i.data >= desde!) : semPar;
   const recusadas = recusados.flatMap((par) => {
     const [item, transacao] = par.split("|");
     const i = itemPorId.get(item);
@@ -109,6 +114,16 @@ export function Conciliacao({
           acao: { rotulo: "Desfazer", executar: () => rodar(() => reabrirItens(lista.map((p) => p.item))) },
         });
       },
+    );
+
+  const ignorar = (lista: string[]) =>
+    rodar(
+      () => ignorarItens(lista),
+      () =>
+        toast({
+          mensagem: plural(lista.length, "item ignorado", "itens ignorados"),
+          acao: { rotulo: "Desfazer", executar: () => rodar(() => reabrirItens(lista)) },
+        }),
     );
 
   const lancar = (lista: typeof prontos) =>
@@ -216,6 +231,16 @@ export function Conciliacao({
         </div>
       )}
 
+      {antigos.length > 0 && podeEditar && (
+        <DeAntes
+          quantos={antigos.length}
+          desde={desde!}
+          ocupado={ocupado}
+          onIgnorar={() => ignorar(antigos.map((i) => i.id))}
+          onMostrar={() => setComAntigos(true)}
+        />
+      )}
+
       {pares.length > 0 && (
         <Bloco
           titulo="Já está lançado?"
@@ -266,9 +291,16 @@ export function Conciliacao({
           descricao="Está no banco e não está no site. Confira o tipo e a categoria antes de lançar."
           acao={
             podeEditar && (
-              <button type="button" className="btn btn-primario btn-sm" disabled={ocupado || !prontos.length} onClick={() => lancar(prontos)}>
-                {ocupado ? "Salvando…" : `Lançar ${prontos.length}`}
-              </button>
+              <div className="flex gap-2">
+                {prontos.length > 1 && (
+                  <button type="button" className="btn btn-fantasma btn-sm" disabled={ocupado} onClick={() => ignorar(prontos.map(({ i }) => i.id))}>
+                    Ignorar {prontos.length}
+                  </button>
+                )}
+                <button type="button" className="btn btn-primario btn-sm" disabled={ocupado || !prontos.length} onClick={() => lancar(prontos)}>
+                  {ocupado ? "Salvando…" : `Lançar ${prontos.length}`}
+                </button>
+              </div>
             )
           }
         >
@@ -312,12 +344,7 @@ export function Conciliacao({
                   outrasContas={outras}
                   ocupado={ocupado}
                   onMudar={(p) => mudar(i.id, p)}
-                  onIgnorar={() =>
-                    rodar(
-                      () => ignorarItem(i.id),
-                      () => toast({ mensagem: "Item ignorado", acao: { rotulo: "Desfazer", executar: () => rodar(() => reabrirItens([i.id])) } }),
-                    )
-                  }
+                  onIgnorar={() => ignorar([i.id])}
                 />
               );
             })}

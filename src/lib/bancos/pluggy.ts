@@ -20,6 +20,7 @@ const PRECISA_RENOVAR = "O banco pediu uma nova autorização. Renove a conexão
 const Item = z.object({
   status: z.string().nullish(),
   executionStatus: z.string().nullish(),
+  lastUpdatedAt: z.string().nullish(),
   error: z.object({ code: z.string().nullish() }).nullish(),
   connector: z.object({ name: z.string().nullish() }).nullish(),
 });
@@ -168,6 +169,11 @@ export function criarProvedorPluggy(
     simulado: false,
     porCodigo: true,
     folga: FOLGA,
+    ritmo: "cerca de uma vez por dia",
+    async lidoEm(externoId) {
+      const quando = (await conferirItem(externoId)).lastUpdatedAt;
+      return quando && !Number.isNaN(Date.parse(quando)) ? quando : null;
+    },
     async instituicoes() {
       return [];
     },

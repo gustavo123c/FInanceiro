@@ -41,6 +41,10 @@ export interface ProvedorBancario {
   porCodigo?: boolean;
   /** Quantos dias voltar a cada sincronização, se o padrão não bastar */
   folga?: number;
+  /** De quanto em quanto tempo o provedor lê o banco, em palavras. Pedir antes disso não traz nada novo. */
+  ritmo?: string;
+  /** Quando o provedor leu o banco pela última vez (ISO), se ele informar */
+  lidoEm?(externoId: string): Promise<string | null>;
   instituicoes(): Promise<Instituicao[]>;
   /** Cria a conexão no provedor. externoId identifica a conexão nas outras chamadas. */
   conectar(instituicaoId: string): Promise<{ externoId: string; instituicao: string }>;

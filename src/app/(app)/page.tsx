@@ -169,6 +169,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             hoje={d.hoje}
             aprovar={d.aprovar}
             semCategoria={d.semCategoria}
+            conferirBanco={d.conferirBanco}
             links={{
               abertos: fila("abertos"),
               revisao: fila("revisao"),

@@ -40,7 +40,9 @@ async function Conteudo() {
           </div>
         </div>
       ) : (
-        pendencias.map((d) => <PendenciasDaConta key={d.conta.id} conta={d.conta} pendentes={d.pendentes} candidatos={d.candidatos} negados={d.negados} />)
+        pendencias.map((d) => (
+          <PendenciasDaConta key={d.conta.id} conta={d.conta} pendentes={d.pendentes} candidatos={d.candidatos} negados={d.negados} desde={d.desde} />
+        ))
       )}
     </div>
   );

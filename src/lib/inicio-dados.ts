@@ -38,7 +38,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
   const {
     empresa,
     perfil,
-    dados: [comCanceladas, esperaTodas, recorrencias, total, abertosTodos, metasDb, catsDb, rotuloFiltro, contas],
+    dados: [comCanceladas, esperaTodas, recorrencias, total, abertosTodos, metasDb, catsDb, rotuloFiltro, contas, doBanco],
   } = await exigirComDados(({ supabase, id }) =>
     Promise.all([
       transacoesDoPeriodo(supabase, `${deslocarMes(mes, -3)}-01`, fim),
@@ -50,6 +50,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
       supabase.from("categorias").select("id, nome, cor"),
       rotuloDoRecorte(supabase, recorte),
       filtrado ? [] : saldosDasContas(supabase).catch(() => []), // sem o saldo das contas, o horizonte parte do saldo do mês
+      supabase.from("extrato_itens").select("id", { count: "exact", head: true }).is("transacao_id", null).eq("ignorado", false).eq("cancelado", false),
     ]),
   );
   const modo = perfil.modo_cartao;
@@ -148,6 +149,8 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     aPagar: soma(abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento")),
     aReceber: soma(abertos.filter((t) => t.tipo === "entrada")),
     aprovar: abertos.filter((t) => t.status === "pendente" || t.status === "em_revisao").length,
+    /** Movimentações do banco à espera na Conciliação */
+    conferirBanco: previsoes ? (doBanco.count ?? 0) : 0,
     semCategoria: [...doMes, ...naEspera].filter((t) => t.tipo === "saida" && !t.categoriaId && !t.ehPagamentoFatura).length,
     tarefas: montarTarefas({
       hoje,

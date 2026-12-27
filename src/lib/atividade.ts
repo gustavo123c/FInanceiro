@@ -112,7 +112,7 @@ function legivel(coluna: string, v: unknown): string | null {
 
 /** Transforma o par antes/depois da auditoria em mudanças legíveis, só nos campos conhecidos. */
 export function descreverMudancas(antes: Record<string, unknown>, depois: Record<string, unknown>): Mudanca[] {
-  const colunas = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].filter((c) => c in CAMPOS);
+  const colunas = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].filter((c) => c in CAMPOS && (antes[c] ?? null) !== (depois[c] ?? null));
   return colunas.map((c) => ({ campo: CAMPOS[c], coluna: c, de: legivel(c, antes[c]), para: legivel(c, depois[c]) }));
 }
 
