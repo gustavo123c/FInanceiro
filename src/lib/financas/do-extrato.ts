@@ -1,5 +1,5 @@
 // O item do extrato que vira lançamento: a linha gravada e quando isso pode acontecer sem a pessoa conferir. Puro.
-import { categoriaDaLista, ehPagamentoDeFatura, sugerirCategoria, type RegraCategorizacao } from "./categorias";
+import { categoriaDaLista, comNomesDasCategorias, ehPagamentoDeFatura, sugerirCategoria, type RegraCategorizacao } from "./categorias";
 import { tipoProvavel } from "./conciliacao";
 import { chaveDuplicata, normalizar } from "./texto";
 import type { TipoMovimento } from "./tipos";
@@ -80,11 +80,9 @@ export function lancaveis<T extends ItemDoBanco & { descricao: string }>(itens: 
   );
 }
 
-/** A mesma sugestão da tela: o que a pessoa ensinou, depois as palavras conhecidas. */
+/** A categoria de um item do banco: o que a pessoa ensinou, o nome das categorias dela e, depois, as palavras conhecidas. */
 export function categoriaSugerida(descricao: string, regras: RegraCategorizacao[], categorias: { id: string; nome: string }[]): string | null {
-  const nome = categoriaDaLista(
-    sugerirCategoria(descricao, regras),
-    categorias.map((c) => c.nome),
-  );
+  const nomes = categorias.map((c) => c.nome);
+  const nome = categoriaDaLista(sugerirCategoria(descricao, comNomesDasCategorias(regras, nomes)), nomes);
   return categorias.find((c) => c.nome === nome)?.id ?? null;
 }

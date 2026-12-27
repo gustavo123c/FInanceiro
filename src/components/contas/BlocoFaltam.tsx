@@ -3,15 +3,17 @@
 import { useState } from "react";
 import { lancarDoExtrato } from "@/app/acoes-contas";
 import { ValorLiquido } from "@/components/ui/Valor";
-import { sugerirCategoria, categoriaDaLista } from "@/lib/financas/categorias";
 import { tipoProvavel } from "@/lib/financas/conciliacao";
 import { dataCurta } from "@/lib/financas/datas";
+import { categoriaSugerida } from "@/lib/financas/do-extrato";
 import { descricaoLimpa } from "@/lib/financas/nome-no-banco";
 import type { ItemExtrato } from "@/lib/tipos-app";
 import { ItemParaLancar, type Edicao } from "./ItemParaLancar";
 import { Bloco, PAGINA, plural, VerMais } from "./PecasConciliacao";
 import { useApp } from "@/components/app/contexto";
 import type { Rodar } from "./rodar";
+
+const lugar = (i: ItemExtrato) => `${i.valorCentavos < 0 ? "saiu" : "entrou"} ${descricaoLimpa(i.descricao)}`;
 
 /** O que está no banco e não está no site: a pessoa confere o tipo e a categoria e lança. */
 export function BlocoFaltam({
@@ -31,21 +33,27 @@ export function BlocoFaltam({
 }) {
   const { dados, podeEditar, toast, cancelar } = useApp();
   const [edicoes, setEdicoes] = useState<Record<string, Partial<Edicao>>>({});
+  // Várias compras no mesmo lugar: o tipo e a categoria escolhidos em uma valem para as outras em que a pessoa não mexeu.
+  const [porLugar, setPorLugar] = useState<Record<string, Partial<Edicao>>>({});
   const [limite, setLimite] = useState(PAGINA);
   if (!faltam.length) return null;
 
-  const catPorNome = new Map(dados.categorias.map((c) => [c.nome, c.id]));
   const outras = dados.contas.filter((c) => c.id !== contaId);
-  const sugerida = (descricao: string) => catPorNome.get(categoriaDaLista(sugerirCategoria(descricao, dados.regras), [...catPorNome.keys()]) ?? "") ?? null;
+  const sugerida = (descricao: string) => categoriaSugerida(descricao, dados.regras, dados.categorias);
   const edicao = (i: ItemExtrato): Edicao => ({
     marcado: true,
     tipo: tipoProvavel(i.valorCentavos, i.descricao, cartao),
     descricao: descricaoLimpa(i.descricao),
     categoriaId: sugerida(i.descricao),
     outraContaId: null,
+    ...porLugar[lugar(i)],
     ...edicoes[i.id],
   });
-  const mudar = (id: string, p: Partial<Edicao>) => setEdicoes((e) => ({ ...e, [id]: { ...e[id], ...p } }));
+  const mudar = (i: ItemExtrato, { marcado, descricao, ...escolha }: Partial<Edicao>) => {
+    const proprio = { ...(marcado !== undefined && { marcado }), ...(descricao !== undefined && { descricao }), ...escolha };
+    setEdicoes((e) => ({ ...e, [i.id]: { ...e[i.id], ...proprio } }));
+    if (Object.keys(escolha).length) setPorLugar((l) => ({ ...l, [lugar(i)]: { ...l[lugar(i)], ...escolha } }));
+  };
   const prontos = faltam.map((i) => ({ i, e: edicao(i) })).filter(({ e }) => e.marcado && e.descricao.trim());
   const somaDosMarcados = prontos.reduce((s, { i, e }) => (e.tipo === "transferencia" ? s : s + i.valorCentavos), 0);
 
@@ -127,7 +135,7 @@ export function BlocoFaltam({
               categorias={dados.categorias}
               outrasContas={outras}
               ocupado={ocupado}
-              onMudar={(p) => mudar(i.id, p)}
+              onMudar={(p) => mudar(i, p)}
               onIgnorar={() => onIgnorar([i.id])}
             />
           );

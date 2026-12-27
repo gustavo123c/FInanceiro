@@ -51,6 +51,7 @@ it("categoria: vale o que a pessoa ensinou; sem pista, fica sem", () => {
   expect(categoriaSugerida("Bar do Zé", [{ padrao: "bar do ze", categoria: "Lazer" }], cats)).toBe("2");
   expect(categoriaSugerida("Supermercado Modelo", [], cats)).toBe("1");
   expect(categoriaSugerida("Xpto 123", [], cats)).toBeNull();
+  expect(categoriaSugerida("Academia Forte", [], [...cats, { id: "9", nome: "Academia" }])).toBe("9");
 });
 
 it("o aviso diz o que entrou e o que espera", () => {
