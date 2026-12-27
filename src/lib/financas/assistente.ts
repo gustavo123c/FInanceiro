@@ -11,6 +11,7 @@ import { assunto, limpar, semContar, termoPedido } from "./assistente-assunto";
 import { datarMeses, removerPeriodo, temPeriodo, trechoPeriodo } from "./assistente-periodo";
 import { brl, lista, montarContexto, type Contexto, type DadosAssistente, type Resposta } from "./assistente-base";
 import { podeGastar, fecharMes, assinaturas, ondeCortar } from "./assistente-planejar";
+import { comoVaoOsCofrinhos, faturaDoCartao } from "./assistente-planos";
 import { comoVaoAsMetas, contasAPagar, quantoGuardado, quemMeDeve } from "./assistente-contas";
 import { porcentagem, entreMeses, variosAssuntos, compararPeriodos, diaQueMais, medias } from "./assistente-comparar";
 import {
@@ -133,6 +134,8 @@ const RESPOSTAS: ((c: Contexto) => Resposta | null)[] = [
   ajuda,
   soRespondo,
   comoVaoAsMetas,
+  comoVaoOsCofrinhos,
+  faturaDoCartao,
   quantoGuardado,
   podeGastar,
   fecharMes,

@@ -1,6 +1,16 @@
 "use server";
 
-import { exigirUsuario, listarRecorrencias, saldosDasContas, transacoesDaFila, transacoesDoPeriodo, transacoesSemData } from "@/lib/dados";
+import { comprasDoCartao, montarCartao } from "@/lib/financas/cartao";
+import {
+  exigirUsuario,
+  listarRecorrencias,
+  saldosDasContas,
+  transacoesDaFila,
+  transacoesDoPeriodo,
+  transacoesSemData,
+  lerCartao,
+  listarCofrinhos,
+} from "@/lib/dados";
 import type { Cliente } from "@/lib/acoes-comum";
 import { calcularResumo, filtrarPeriodo } from "@/lib/financas/calculos";
 import { hojeISO } from "@/lib/financas/datas";
@@ -36,13 +46,15 @@ export async function perguntar(pergunta: string, anterior?: string): Promise<Re
   const mes = limitesDoMes(hoje.slice(0, 7));
   const simples = normalizar(`${p} ${(anterior ?? "").slice(0, 400)}`);
   // Saldos e metas só são lidos quando a pergunta fala deles.
-  const [comData, semData, recorrencias, abertos, contas, metas] = await Promise.all([
+  const [comData, semData, recorrencias, abertos, contas, metas, cofrinhos, cartao] = await Promise.all([
     transacoesDoPeriodo(supabase, `${Number(hoje.slice(0, 4)) - 1}-01-01`, mes.fim),
     transacoesSemData(supabase),
     listarRecorrencias(supabase),
     transacoesDaFila(supabase, "abertos", id),
     /\b(tenho|tem|saldo|guardad[oa])\b/.test(simples) ? saldosDasContas(supabase).catch(() => undefined) : undefined,
     /\b(metas?|limites?)\b/.test(simples) ? lerMetas(supabase) : undefined,
+    /\b(cofrinhos?|falta\w*|guard\w+|junt\w+|objetivo|tenho)\b/.test(simples) ? listarCofrinhos(supabase).catch(() => undefined) : undefined,
+    /\b(faturas?|melhor dia)\b/.test(simples) ? lerCartao(supabase, hoje).catch(() => undefined) : undefined,
   ]);
   const doAno = comData.filter((t) => t.status !== "cancelado");
   const movs = doAno.filter((t) => t.data! <= hoje);
@@ -71,6 +83,15 @@ export async function perguntar(pergunta: string, anterior?: string): Promise<Re
     aPagar: abertos.filter((t) => t.tipo === "saida" || t.tipo === "investimento").map(daConta),
     aReceber: abertos.filter((t) => t.tipo === "entrada").map(daConta),
     contas: contas?.map((c) => ({ nome: c.nome, tipo: c.tipo, saldo: c.saldo, saldoConhecido: !!c.saldoInicial.data })),
+    cofrinhos: cofrinhos?.filter((c) => !c.arquivado),
+    cartao:
+      cartao &&
+      montarCartao({
+        compras: comprasDoCartao(cartao.movs, cartao.cartoes),
+        fechamento: perfil.cartao_dia_fechamento,
+        vencimento: perfil.cartao_dia_vencimento,
+        hoje,
+      }),
     metas: metas && metasDoMes(metas.linhas, metas.categorias, calcularResumo(filtrarPeriodo(doAno, mes.inicio, mes.fim), modo)),
   };
   const ant = anterior?.trim().slice(0, 400) || undefined;

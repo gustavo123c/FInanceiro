@@ -4,6 +4,8 @@ import { calcularResumo, contaComoSaida, filtrarPeriodo } from "./calculos";
 import { formatarBRL } from "./dinheiro";
 import { formatarData } from "./datas";
 import type { MetaDoMes } from "./metas";
+import type { Cartao } from "./cartao";
+import type { Cofrinho } from "./cofrinhos";
 import { diasNoMes, nomeMes } from "./periodo";
 import { type RecorrenciaSimples } from "./assinaturas";
 import { type Projecao, type RecorrenciaBase } from "./projecao";
@@ -61,6 +63,8 @@ export interface DadosAssistente {
   naoPagos?: Movimento[];
   /** Só vêm quando a pergunta fala delas. */
   contas?: { nome: string; tipo: string; saldo: number; saldoConhecido: boolean }[];
+  cofrinhos?: (Cofrinho & { guardado: number })[];
+  cartao?: Cartao;
   metas?: Pick<MetaDoMes, "nome" | "tipo" | "valorCentavos" | "atual">[];
 }
 

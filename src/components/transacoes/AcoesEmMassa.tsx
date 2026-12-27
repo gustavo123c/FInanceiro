@@ -1,12 +1,13 @@
 "use client";
 
-import { Ban, Building2, CheckCheck, CircleDot, Download, Layers, Tag, UserRound, X } from "lucide-react";
+import { Ban, Building2, CheckCheck, CircleDot, CreditCard, Download, Layers, Tag, UserRound, X } from "lucide-react";
 import { atualizarFluxo } from "@/app/acoes-fluxo";
-import { alterarCategoriaEmMassa } from "@/app/acoes-lancamentos";
+import { alterarCategoriaEmMassa, mudarFormaEmMassa } from "@/app/acoes-lancamentos";
 import { useApp } from "@/components/app/contexto";
 import { semQueda } from "@/lib/acao-cliente";
 import { PRIORIDADE, STATUS } from "@/lib/atividade";
 import { baixar, paraXLSX } from "@/lib/exportar";
+import { FORMAS_PAGAMENTO, type FormaPagamento } from "@/lib/financas/tipos";
 import { NINGUEM } from "@/lib/financas/lista";
 import { NENHUM } from "@/lib/financas/recorte";
 import type { Agrupador, Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
@@ -38,6 +39,13 @@ export function AcoesEmMassa({
     toast({ mensagem: `${mensagem} · ${r.alterados} ${r.alterados === 1 ? "lançamento" : "lançamentos"}` });
   }
 
+  async function mudarForma(forma: FormaPagamento) {
+    const r = await semQueda(() => mudarFormaEmMassa([...sel], forma));
+    if (!r.ok) return toast({ mensagem: r.erro, tipo: "erro" });
+    onLimpar();
+    toast({ mensagem: `Forma de pagamento: ${FORMAS_PAGAMENTO[forma]} · ${r.alteradas} ${r.alteradas === 1 ? "lançamento" : "lançamentos"}` });
+  }
+
   return (
     <div className="anim-baixo fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-6">
       <div
@@ -64,6 +72,12 @@ export function AcoesEmMassa({
                 { valor: "nao", rotulo: "Tirar a marca" },
               ]}
               onEscolher={(v) => mudarFluxo({ conferido: v === "sim" }, v === "sim" ? "Conferido" : "Marca de conferido retirada")}
+            />
+            <SeletorMassa
+              rotulo="Forma de pagamento"
+              Icone={CreditCard}
+              opcoes={Object.entries(FORMAS_PAGAMENTO).map(([valor, rotulo]) => ({ valor, rotulo }))}
+              onEscolher={(v) => mudarForma(v as FormaPagamento)}
             />
             <SeletorMassa
               rotulo="Responsável"

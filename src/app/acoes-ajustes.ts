@@ -230,6 +230,33 @@ export async function salvarMeta(e: {
   });
 }
 
+/** Cria (ou troca) o limite mensal de várias categorias de uma vez, a partir do plano. */
+export async function salvarLimites(
+  itens: { categoriaId: string; valorCentavos: number }[],
+): Promise<{ ok: true; total: number } | { ok: false; erro: string }> {
+  return comUsuario(async (u) => {
+    const l = z
+      .array(z.object({ categoriaId: uuid, valorCentavos: valor }))
+      .min(1, "Nenhuma categoria para limitar.")
+      .max(20)
+      .parse(itens);
+    const { data: atuais, error } = await u.supabase
+      .from("metas")
+      .select("id, categoria_id")
+      .eq("tipo", "limite_categoria")
+      .returns<{ id: string; categoria_id: string }[]>();
+    falhou(error);
+    for (const x of l) {
+      const atual = atuais?.find((m) => m.categoria_id === x.categoriaId);
+      const r = atual
+        ? await u.supabase.from("metas").update({ valor_centavos: x.valorCentavos }).eq("id", atual.id).select("id")
+        : await u.supabase.from("metas").insert({ tipo: "limite_categoria", categoria_id: x.categoriaId, valor_centavos: x.valorCentavos }).select("id");
+      mudou(r);
+    }
+    return { ok: true, total: l.length } as const;
+  });
+}
+
 export async function excluirMeta(id: string): Promise<R> {
   return comUsuario(async (u) => {
     falhou((await u.supabase.from("metas").delete().eq("id", uuid.parse(id))).error);

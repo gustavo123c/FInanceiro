@@ -16,6 +16,7 @@ import "@/components/inicio/rio.css";
 import { FazerAgora } from "@/components/inicio/FazerAgora";
 import { Horizonte } from "@/components/inicio/Horizonte";
 import { EstadoVazio, MesAnterior } from "@/components/inicio/Interativos";
+import { CofrinhosDoInicio } from "@/components/inicio/CofrinhosDoInicio";
 import { MetasDoMes } from "@/components/inicio/MetasDoMes";
 import { SEM_CATEGORIA } from "@/lib/financas/lista";
 
@@ -189,6 +190,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
             }}
           />
           {d.metas.length > 0 && <MetasDoMes metas={d.metas} mes={d.mes} />}
+          {d.ehMesAtual && d.cofrinhos.length > 0 && <CofrinhosDoInicio cofrinhos={d.cofrinhos} hoje={d.hoje} />}
         </div>
       </div>
 

@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import "server-only";
 import {
   exigirComDados,
+  listarCofrinhos,
   listarRecorrencias,
   rotuloDoRecorte,
   saldosDasContas,
@@ -39,7 +40,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
   const {
     empresa,
     perfil,
-    dados: [comCanceladas, esperaTodas, recorrencias, total, abertosTodos, metasDb, catsDb, rotuloFiltro, contas, doBanco],
+    dados: [comCanceladas, esperaTodas, recorrencias, total, abertosTodos, metasDb, catsDb, rotuloFiltro, contas, doBanco, cofrinhos],
   } = await exigirComDados(({ supabase, id }) =>
     Promise.all([
       transacoesDoPeriodo(supabase, `${deslocarMes(mes, -3)}-01`, fim),
@@ -52,6 +53,7 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
       rotuloDoRecorte(supabase, recorte),
       filtrado ? [] : saldosDasContas(supabase).catch(() => []), // sem o saldo das contas, o horizonte parte do saldo do mês
       supabase.from("extrato_itens").select("id", { count: "exact", head: true }).is("transacao_id", null).eq("ignorado", false).eq("cancelado", false),
+      filtrado ? [] : listarCofrinhos(supabase).catch(() => []), // é um extra: sem ele, o resto da tela continua
     ]),
   );
   const modo = perfil.modo_cartao;
@@ -176,5 +178,6 @@ export async function carregarInicio(sp: Record<string, string | string[] | unde
     projecao,
     horizonte,
     metas,
+    cofrinhos: cofrinhos.filter((c) => !c.arquivado),
   };
 }

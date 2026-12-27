@@ -2,10 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { salvarLimites } from "@/app/acoes-ajustes";
+import { useAcao } from "@/components/ajustes/comum";
+import { useApp } from "@/components/app/contexto";
 import { formatarData, prazo } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { simularCorte, type BaseDoPlano } from "@/lib/financas/plano";
 
+/** Quantas categorias aparecem e viram limite. */
+const VISIVEIS = 6;
 const CORTES = [0, 10, 20, 30, 40, 50];
 
 export function PlanoParaOAzul({
@@ -23,6 +28,13 @@ export function PlanoParaOAzul({
 }) {
   const inicio = CORTES.find((c) => c >= (sugerido ?? 20)) ?? 20;
   const [corte, setCorte] = useState(inicio || 10);
+  const { dados, podeEditar } = useApp();
+  const { pendente, rodar } = useAcao();
+  const limites = base.cortaveis.slice(0, VISIVEIS).flatMap((c) => {
+    const categoria = dados.categorias.find((x) => x.nome === c.categoria);
+    const valorCentavos = Math.floor((c.porMes * (1 - corte / 100)) / 500) * 500;
+    return categoria && valorCentavos > 0 ? [{ categoriaId: categoria.id, valorCentavos }] : [];
+  });
   const s = simularCorte(base, saldo, corte / 100, hoje);
   const semCorte = simularCorte(base, saldo, 0, hoje);
   const vermelho = saldo < 0;
@@ -84,7 +96,7 @@ export function PlanoParaOAzul({
 
           <h3 className="rotulo mt-6">Por mês, em cada categoria</h3>
           <ul className="divide-borda mt-1 divide-y">
-            {base.cortaveis.slice(0, 6).map((c) => (
+            {base.cortaveis.slice(0, VISIVEIS).map((c) => (
               <li key={c.categoria} className="flex min-h-12 items-center gap-3 py-2 text-[15px]">
                 <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
                 <span className="valor text-texto-3 shrink-0 text-[13px] line-through" aria-label={`de ${formatarBRL(c.porMes)}`}>
@@ -96,9 +108,30 @@ export function PlanoParaOAzul({
               </li>
             ))}
           </ul>
-          <Link href="/ajustes#metas" className="mt-2 inline-flex min-h-11 items-center text-[14px] font-medium underline underline-offset-4">
-            Pôr um limite numa categoria
-          </Link>
+          {podeEditar && limites.length > 0 && (
+            <div className="mt-4">
+              <button
+                type="button"
+                className="btn btn-primario"
+                disabled={pendente}
+                onClick={() =>
+                  rodar(
+                    () => salvarLimites(limites),
+                    (r: { total: number }) => `${r.total === 1 ? "Limite salvo" : `${r.total} limites salvos`}. O site avisa ao chegar perto`,
+                  )
+                }
+              >
+                Usar como limite do mês
+              </button>
+              <p className="text-texto-3 mt-2 text-[13px] text-pretty">
+                Arredonda para baixo, de R$ 5 em R$ 5, e troca o limite que a categoria já tiver.{" "}
+                {Number(hoje.slice(8)) > 15 && "Até o mês virar, algum pode já aparecer como passado. "}
+                <Link href="/ajustes#metas" className="underline">
+                  Ver limites
+                </Link>
+              </p>
+            </div>
+          )}
         </section>
       ) : (
         <p className="painel text-texto-2 text-[15px]">

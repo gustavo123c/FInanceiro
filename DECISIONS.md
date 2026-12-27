@@ -251,3 +251,10 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Calendário:** a sobra é a do mês, como na Visão geral. Conta vencida pesa hoje; valor a receber atrasado não conta.
 - **Plano:** média dos últimos 90 dias, só com uma semana ou mais de lançamentos. Moradia, saúde, educação e contas fixas ficam fora do corte. É conta sobre os gastos da pessoa, e não recomendação.
 - **Limite na hora de lançar** avisa ao chegar a 80% e ao passar, e fica quieto no meio.
+
+## Novidades ligadas ao resto do site (27/12/2026)
+
+- **Forma de pagamento em massa:** `mudarFormaEmMassa` atende a barra de Lançamentos e a lista "Marcar compras que foram no crédito" da tela Cartão. Só muda a forma: valor, data e saldo ficam iguais.
+- **Limites pelo plano:** "Usar como limite do mês" cria ou troca o limite das categorias mostradas, arredondando para baixo de R$ 5 em R$ 5. A pessoa aperta; nada é criado sozinho.
+- **Cofrinhos na Visão geral:** só no mês atual e só quando existe algum aberto. Se a leitura falhar, o resto da tela continua.
+- **Pergunte:** cofrinhos e fatura são lidos só quando a pergunta fala deles (`assistente-planos.ts`).

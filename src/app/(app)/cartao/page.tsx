@@ -5,7 +5,8 @@ import Link from "next/link";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { DiasDoCartao } from "@/components/planejar/DiasDoCartao";
 import { ListaTransacoes } from "@/components/transacoes/ListaTransacoes";
-import { exigirComDados, lerTransacoes } from "@/lib/dados";
+import { MarcarCredito } from "@/components/planejar/MarcarCredito";
+import { exigirComDados, lerCartao, lerTransacoes } from "@/lib/dados";
 import { comprasDoCartao, montarCartao, prazoParaPagar, vencimentoDe, fechamentoDe, type Fatura } from "@/lib/financas/cartao";
 import { dataCurta, hojeISO, prazo, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -18,17 +19,24 @@ async function Conteudo() {
   const hoje = hojeISO();
   const {
     perfil,
-    dados: { movs, cartoes },
-  } = await exigirComDados(async ({ supabase }) => {
-    const { data, error } = await supabase.from("contas").select("id").eq("tipo", "cartao").returns<{ id: string }[]>();
-    if (error) throw new Error("Não foi possível carregar os dados.");
-    const ids = data.map((c) => c.id);
-    const filtro = ["forma_pagamento.eq.credito", ...(ids.length ? [`conta_id.in.(${ids.join(",")})`] : [])].join(",");
-    return {
-      cartoes: new Set(ids),
-      movs: await lerTransacoes(supabase, (q) => q.or(filtro).neq("status", "cancelado").gte("data", somarDias(hoje, -65))),
-    };
-  });
+    papel,
+    dados: [{ movs, cartoes }, recentes],
+  } = await exigirComDados(({ supabase }) =>
+    Promise.all([
+      lerCartao(supabase, hoje),
+      lerTransacoes(supabase, (q) =>
+        q
+          .is("forma_pagamento", null)
+          .eq("tipo", "saida")
+          .eq("status", "pago")
+          .eq("eh_pagamento_fatura", false)
+          .gte("data", somarDias(hoje, -45))
+          .lte("data", hoje),
+      ),
+    ]),
+  );
+  // Numa conta de cartão já se sabe como foi pago.
+  const semForma = papel === "visualizador" ? [] : recentes.filter((t) => !t.contaId || !cartoes.has(t.contaId));
   const { cartao_dia_fechamento: fechamento, cartao_dia_vencimento: vencimento, modo_cartao: modo } = perfil;
   const c = montarCartao({ compras: comprasDoCartao(movs, cartoes), fechamento, vencimento, hoje });
   const porId = new Map(movs.map((t) => [t.id, t]));
@@ -117,6 +125,14 @@ async function Conteudo() {
           <p className="text-texto-2 mt-2 text-[14px]">Nenhuma parcela para os próximos meses. Ao lançar uma compra em várias vezes, ela aparece aqui.</p>
         )}
       </section>
+
+      {semForma.length > 0 && (
+        <MarcarCredito
+          gastos={semForma.map((t) => ({ id: t.id, data: t.data!, descricao: t.descricao, valorCentavos: t.valorCentavos }))}
+          hoje={hoje}
+          aberto={nada}
+        />
+      )}
 
       <section className="painel" aria-labelledby="titulo-dias">
         <h2 id="titulo-dias" className="titulo-secao">

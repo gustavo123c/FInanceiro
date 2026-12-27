@@ -13,7 +13,8 @@ import { cofrinhoNoTexto } from "@/lib/financas/cofrinhos";
 import { CATEGORIA_CARTAO } from "@/lib/financas/categorias";
 import { erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
-import { linhasDoEnvio, numeroDeParcelas } from "@/lib/lancamentos/regras";
+import type { FormaPagamento } from "@/lib/financas/tipos";
+import { FORMAS, linhasDoEnvio, numeroDeParcelas } from "@/lib/lancamentos/regras";
 import { aprenderCategorias, montarLinha, nomeDaCategoria } from "@/lib/lancamentos/servico";
 import { type Cliente, type DadosLancamento, type Resultado, esquemaLancamento, uuid, horaAgora, revalidar } from "@/lib/acoes-comum";
 
@@ -380,6 +381,30 @@ export async function alterarCategoriaEmMassa(ids: string[], categoriaId: string
   }
   revalidar();
   return { ok: !falhou && alteradas > 0, alteradas };
+}
+
+/** Diz como os lançamentos escolhidos foram pagos. Transferência não tem forma de pagamento. */
+export async function mudarFormaEmMassa(ids: string[], forma: FormaPagamento | null): Promise<{ ok: true; alteradas: number } | { ok: false; erro: string }> {
+  const u = await usuarioAtual();
+  if (!u) return { ok: false, erro: "Sua sessão expirou. Entre de novo." };
+  const e = z.object({ ids: z.array(uuid).min(1).max(1000), forma: z.enum(FORMAS).nullable() }).safeParse({ ids, forma });
+  if (!e.success) return { ok: false, erro: "Dados inválidos" };
+  let alteradas = 0;
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await u.supabase
+      .from("transacoes")
+      .update({ forma_pagamento: e.data.forma })
+      .in("id", e.data.ids.slice(i, i + 150))
+      .neq("tipo", "transferencia")
+      .select("id");
+    if (error) {
+      registrarErro("forma de pagamento em massa", error);
+      break;
+    }
+    alteradas += data.length;
+  }
+  revalidar();
+  return alteradas ? { ok: true, alteradas } : { ok: false, erro: "Nada mudou. Atualize a página e tente de novo." };
 }
 
 // ---------------------------------------------------------------- busca (⌘K)
