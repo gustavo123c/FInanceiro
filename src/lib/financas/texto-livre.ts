@@ -49,6 +49,8 @@ const ME_PAGOU =
 const VAI_ME_PAGAR = /^(?:[oa]\s+)?(\p{L}+(?:\s+\p{L}+){0,2}?)\s+(?:vai|ficou\s+de)\s+me\s+(?:pagar|devolver|mandar|passar|transferir|dar)\s+/iu;
 /** Lugares onde se guarda dinheiro: mandar para lá é investir, tirar de lá não é gastar. */
 const GUARDADO = /^(?:poupanca|reserva|cofrinho|caixinha)$/;
+/** "ganhei 50 de natal": é o motivo, e não quem deu. */
+const OCASIAO = /^(?:natal|aniversario|pascoa|formatura|casamento)$/;
 /** Verbos que viram o nome do lançamento quando não sobra outro. */
 const VIRAM_NOME: Record<string, string> = {
   emprestei: "Empréstimo",
@@ -127,9 +129,26 @@ function semAcento(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
+/** "1,2 mil" → "1200". Sem isto, o "mil" sobrava no nome e o valor virava R$ 1,20. */
+const comMil = (texto: string) =>
+  texto.replace(/(?<![\d/.,])(\d{1,3})(?:[.,](\d{1,3}))?\s+mil(?=\s|$)/gi, (_, i: string, d = "") => String(Number(i) * 1000 + Number(d.padEnd(3, "0"))));
+
+/** "uber 12 + 15" é uma compra de 27. "gás 110 + água 20" são duas, e quem separa é `separarCompras`. */
+function somarParcelas(texto: string): string {
+  return texto.replace(
+    /(?<![\d/.,])\d[\d.]*(?:,\d{1,2})?(?:\s*\+\s*\d[\d.]*(?:,\d{1,2})?)+(?=$|\s+(?:reais|hoje|hj|ontem|anteontem|no|na|em|dia)(?:\s|$))/gi,
+    (conta) => {
+      const partes = conta.split("+").map((p) => parseValorBR(p.trim()));
+      if (partes.some((p) => p === null)) return conta;
+      const total = partes.reduce<number>((s, p) => s + p!, 0);
+      return `${Math.floor(total / 100)},${String(total % 100).padStart(2, "0")}`;
+    },
+  );
+}
+
 /** Como se fala e como o celular transcreve: "12 reais e 90 centavos" → "12,90 reais", "24 e 50" → "24,50", "90 centavos" → "0,90". */
 export function juntarCentavos(texto: string): string {
-  return texto
+  return somarParcelas(comMil(texto))
     .replace(
       /(?<![\d/.,])(\d[\d.]*)\s*(?:reais|real|contos?|pilas?)\s+e\s+(\d{1,2})\s+centavos?\b/gi,
       (_, r: string, c: string) => `${r},${c.padStart(2, "0")} reais`,
@@ -167,6 +186,12 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
   if (vai) original = `receber ${original.slice(vai[0].length)} de ${vai[1]}`;
   // Comprado para outro dia ("bolo pra amanhã 50") foi pago hoje.
   original = original.replace(/\s+(?:pra|para)\s+amanh[aã](?=\s|$)/gi, "");
+  // "luz 180 ainda não paguei": fica em aberto.
+  const semPagar = original.replace(/\s+(?:(?:mas|e)\s+)?(?:(?:ainda\s+)?n[aã]o\s+(?:paguei|foi\s+pag[oa])|falta\s+pagar)(?:\s+ainda)?(?=[.!]*$)/i, "");
+  const naoPago = semPagar !== original;
+  original = semPagar.replace(/(?<=\d)\s+(?:j[aá]\s+)?pag[oa](?=[.!]*$)/i, "");
+  // "todo dia 10", "todo mês": aqui só se lança a vez de agora.
+  original = original.replace(/\s+todo\s+(?=dia\s+\d)/gi, " ").replace(/\s+(?:todo\s+m[eê]s|por\s+m[eê]s|todos\s+os\s+meses)(?=\s|$)/gi, "");
   const aVencer = lerVencimento(original, hoje);
   if (aVencer) original = `${aVencer.receber ? "recebi " : ""}${aVencer.texto}`;
   // A guia do MEI: aqui "das" é o nome dela, e não uma ligação.
@@ -223,10 +248,14 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     // "dia 3 de novembro", "3 de novembro"
     const inicio = t === "dia" ? i + 1 : i;
     const dia = /^\d{1,2}$/.test(tokens[inicio]?.n ?? "") ? Number(tokens[inicio].n) : 0;
-    const mesDito = dia && tokens[inicio + 1]?.n === "de" ? MESES_NOME.indexOf(tokens[inicio + 2]?.n) + 1 : 0;
+    // "25 dezembro panetone 30": sem o "de", só se sobrar outro número para ser o valor.
+    const direto =
+      dia > 0 && MESES_NOME.includes(tokens[inicio + 1]?.n) && tokens.some((x, k) => k !== inicio && parseValorBR(x.n.replace(/^r\$/, "")) !== null);
+    const doMesDito = tokens[inicio + 1]?.n === "de" ? 2 : direto ? 1 : 0;
+    const mesDito = dia && doMesDito ? MESES_NOME.indexOf(tokens[inicio + doMesDito]?.n) + 1 : 0;
     if (mesDito) {
       data = dataPerto(dia, mesDito, hoje) ?? data;
-      i = inicio + 2;
+      i = inicio + doMesDito;
       continue;
     }
     if (t === "dia" && dia) {
@@ -273,7 +302,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
   const palavras = tokens.map((t) => t.n);
   const textoN = normalizar(palavras.join(" "));
   let tipo: TipoMovimento = "saida";
-  if (palavras.some((p) => VERBOS_INVEST.includes(p))) tipo = "investimento";
+  if (palavras.some((p) => VERBOS_INVEST.includes(p)) || (palavras.length === 1 && GUARDADO.test(palavras[0]))) tipo = "investimento";
   else if (
     palavras.some((p) => VERBOS_ENTRADA.includes(p) || SINAIS_ENTRADA.includes(p) || ME_PAGARAM.includes(p)) ||
     /^(bolsa familia|auxilio brasil|decimo terceiro)\b/.test(textoN) ||
@@ -328,7 +357,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
       tokens.splice(i, j - i, { ...tokens[i], orig: destino, n: normalizar(destino) });
       break;
     }
-    if (nome.length && !PALAVRAS_SALARIO.includes(normalizar(nome.join(" ")))) {
+    if (nome.length && !PALAVRAS_SALARIO.includes(normalizar(nome.join(" "))) && !OCASIAO.test(normalizar(nome[0]))) {
       pessoa = capitalizar(nome.join(" ").toLowerCase());
       tokens.splice(i, j - i);
       break;
@@ -379,6 +408,8 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
       categoria =
         (destino && sugerirCategoria(descricao.replace(destino, ""), regras)) || sugerirCategoria(descricao, regras) || (pessoa ? CATEGORIA_PESSOAS : null);
   }
+  // Uma garrafinha não é a conta de água.
+  if (categoria === "Moradia" && valorCentavos !== null && valorCentavos <= 1000 && normalizar(descricao) === "agua") categoria = "Alimentação";
   if (tipo === "entrada" && PALAVRAS_SALARIO.includes(normalizar(descricao))) descricao = "Salário";
 
   if (aVencer) data = aVencer.data;
@@ -386,7 +417,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
     tipo,
     valorCentavos,
     data,
-    vencimento: aVencer || data > hoje ? data : null,
+    vencimento: aVencer || naoPago || data > hoje ? data : null,
     descricao,
     categoria,
     pessoa,
