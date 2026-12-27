@@ -6,6 +6,7 @@ import { lerVencimento } from "./a-vencer";
 import { somarDias, ultimoDiaDaSemana } from "./datas";
 import { CATEGORIA_CARTAO, CATEGORIA_PESSOAS, ehPagamentoDeFatura, sugerirCategoria, type RegraCategorizacao } from "./categorias";
 import { diasNoMes } from "./periodo";
+import { TAMBEM_NOMES } from "./nome-no-banco";
 import { capitalizar, normalizar } from "./texto";
 
 export interface LancamentoInterpretado {
@@ -120,6 +121,21 @@ const SE_DA_A_ALGUEM =
 const DE_IR_A_UM_LUGAR = /^(?:passage(?:m|ns)|viagem|corrida|uber|99|taxi|onibus|metro|trem|gasolina|combustivel|pedagio|estacionamento)$/;
 const FAMILIA =
   /^(?:mae|pai|avo|vo|voo?|filh[oa]s?|irma|irmao|tia|tio|prim[oa]|sobrinh[oa]|sogr[oa]|cunhad[oa]|espos[oa]|marido|mulher|namorad[oa]|noiv[oa]|amig[oa]|afilhad[oa]|madrinha|padrinho)$/;
+
+const COMERCIO = /^(?:loja|lojinha|cantina|banca|barraca|quiosque|empresa|firma|escola|faculdade|igreja|oficina|clinica|consultorio|salao)$/;
+
+/**
+ * "pix pra padaria": quem recebe é um comércio, e não alguém. O que diz isso é a primeira palavra ("Bar do Zé") ou o
+ * nome todo ("Casas Bahia"): em "Ana Mercado", Ana é gente.
+ */
+function ehComercio(nome: string[]): boolean {
+  const palavras = nome.map(normalizar);
+  if (!palavras[0] || FAMILIA.test(palavras[0]) || GUARDADO.test(palavras.join(" "))) return false;
+  if (COMERCIO.test(palavras[0])) return true;
+  if (TAMBEM_NOMES.has(palavras[0])) return false;
+  if (sugerirCategoria(palavras[0])) return true;
+  return palavras.length > 1 && !palavras.slice(1).some((p) => sugerirCategoria(p)) && !!sugerirCategoria(palavras.join(" "));
+}
 
 /** Ligações que podem fazer parte de um nome; artigo e moeda soltos, não. */
 const NO_MEIO = /^(?:e|de|do|da|dos|das|no|na|em|com|por|pel[oa]s?)$/;
@@ -344,6 +360,7 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
       nome.push(tokens[j].orig);
       j++;
     }
+    const inicio = j - nome.length;
     const coisas = tokens.slice(0, i).filter((t) => !LIGACOES.has(t.n) && !VERBOS_SAIDA.includes(t.n) && !(t.n in VIRAM_NOME) && !SE_DA_A_ALGUEM.test(t.n));
     const ehPessoa =
       !coisas.length ||
@@ -355,6 +372,11 @@ export function interpretarTexto(textoOriginal: string, hoje: string, regras: Re
         .map((t) => t.orig)
         .join(" ");
       tokens.splice(i, j - i, { ...tokens[i], orig: destino, n: normalizar(destino) });
+      break;
+    }
+    // O nome do comércio fica na descrição, e é ele que diz a categoria.
+    if (tipo === "saida" && ehComercio(nome)) {
+      tokens.splice(i, inicio - i);
       break;
     }
     if (nome.length && !PALAVRAS_SALARIO.includes(normalizar(nome.join(" "))) && !OCASIAO.test(normalizar(nome[0]))) {

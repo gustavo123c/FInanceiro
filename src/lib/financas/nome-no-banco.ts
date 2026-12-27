@@ -71,7 +71,7 @@ export function descricaoLimpa(descricao: string): string {
 
 const EMPRESA = /\b(ltda|me|epp|mei|sa|s a|eireli|cia|comercio|com|servicos|industria|associacao|instituto|igreja|prefeitura|tecnologia|pagamentos|banco)\b/;
 /** Palavras da lista de categorias que também são nome ou sobrenome de gente. */
-const TAMBEM_NOMES = new Set("leite luz claro peixe barba feira marisa zara bolsa natura prime ramos".split(" "));
+export const TAMBEM_NOMES = new Set("leite luz claro peixe barba feira marisa zara bolsa natura prime ramos".split(" "));
 
 /** Palavras do nome para comparar com as conhecidas, e se ele parece o de uma pessoa. */
 export function pistasDoNome({ forma, nome }: NomeNoBanco): { texto: string; ignorar: ReadonlySet<string>; pessoa: boolean; cortada: string | null } {
