@@ -1,4 +1,4 @@
-// Atalhos do "Novo lançamento": o que você mais repete, com o valor e a categoria de sempre.
+// Atalhos do "Novo lançamento": o que você mais repete, com a categoria de sempre e, quando não muda, o valor.
 import { normalizar } from "./texto";
 
 export interface LinhaRecente {
@@ -11,9 +11,13 @@ export interface LinhaRecente {
 export interface Atalho {
   descricao: string;
   tipo: "saida" | "entrada" | "investimento";
-  valorCentavos: number;
+  /** null = o valor muda de uma vez para outra: quem lança digita. */
+  valorCentavos: number | null;
   categoriaId: string | null;
 }
+
+/** Parte das vezes em que o mesmo valor precisa aparecer para valer como "o de sempre". */
+const VALOR_FIXO = 0.6;
 
 const TIPOS = new Set(["saida", "entrada", "investimento"]);
 
@@ -22,6 +26,11 @@ function maisComum<T>(v: T[]): T {
   v.forEach((x) => n.set(x, (n.get(x) ?? 0) + 1));
   // Em empate fica o primeiro (as linhas vêm do mais recente para o mais antigo).
   return [...n.entries()].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
+function valorDeSempre(valores: number[]): number | null {
+  const v = maisComum(valores);
+  return valores.filter((x) => x === v).length / valores.length >= VALOR_FIXO ? v : null;
 }
 
 /**
@@ -47,7 +56,7 @@ export function atalhosFrequentes(linhas: LinhaRecente[], max = 8): Atalho[] {
       return {
         descricao: g.linhas[0].descricao!.trim(),
         tipo: g.linhas[0].tipo as Atalho["tipo"],
-        valorCentavos: maisComum(g.linhas.map((l) => Number(l.valor_centavos))),
+        valorCentavos: valorDeSempre(g.linhas.map((l) => Number(l.valor_centavos))),
         categoriaId: cats.length ? maisComum(cats) : null,
       };
     });

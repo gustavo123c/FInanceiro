@@ -147,7 +147,17 @@ export function AbasTipo({ tipo, onTipo }: { tipo: TipoMovimento; onTipo: (t: Ti
   );
 }
 
-export function CampoValor({ valor, onValor, autoFoco }: { valor: number; onValor: (c: number) => void; autoFoco?: boolean }) {
+export function CampoValor({
+  valor,
+  onValor,
+  autoFoco,
+  ref,
+}: {
+  valor: number;
+  onValor: (c: number) => void;
+  autoFoco?: boolean;
+  ref?: React.Ref<HTMLInputElement>;
+}) {
   const id = useId();
   return (
     <div>
@@ -158,6 +168,7 @@ export function CampoValor({ valor, onValor, autoFoco }: { valor: number; onValo
         <span className="text-texto-3 text-2xl font-medium">R$</span>
         <input
           id={id}
+          ref={ref}
           autoFocus={autoFoco}
           data-foco={autoFoco || undefined}
           inputMode="numeric"

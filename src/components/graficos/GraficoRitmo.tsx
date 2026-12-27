@@ -106,7 +106,7 @@ export function GraficoRitmo({
     <GraficoOuTabela
       titulo={
         <>
-          <h2 className="titulo-secao">Estou gastando mais rápido que o normal?</h2>
+          <h2 className="titulo-secao">{media ? "Estou gastando mais rápido que o normal?" : "Como o gasto cresceu no mês"}</h2>
           <p className="text-texto-2 mt-0.5 text-[13px]">{frase}</p>
         </>
       }
@@ -122,8 +122,8 @@ export function GraficoRitmo({
       }
       tabela={
         <Tabela
-          colunas={["Dia", "Este mês", rotuloMedia]}
-          linhas={Array.from({ length: dias }, (_, i) => [i + 1, i < atual.length ? formatarBRL(atual[i]) : "—", media ? formatarBRL(media[i]) : "—"])}
+          colunas={["Dia", "Este mês", ...(media ? [rotuloMedia] : [])]}
+          linhas={Array.from({ length: dias }, (_, i) => [i + 1, i < atual.length ? formatarBRL(atual[i]) : "—", ...(media ? [formatarBRL(media[i])] : [])])}
         />
       }
     />

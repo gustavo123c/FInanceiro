@@ -113,6 +113,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         )
       : null;
   const semNada = doAtual.length === 0;
+  // Sem nada antes, não há o que comparar: diz isso uma vez, no alto, e não em cada número.
+  const temAnterior = doAnterior.length > 0;
   // De um mês vazio, um toque leva ao último mês com lançamentos.
   const ultimoMes = semNada
     ? todas.reduce<string | null>((m, t) => (t.data && t.data < atual.inicio && t.data.slice(0, 7) > (m ?? "") ? t.data.slice(0, 7) : m), null)
@@ -158,7 +160,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
             {empresa.nome} · {tituloPeriodo}
             {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
           </p>
-          <p className="text-texto-3 text-[13px]">Comparado com {rotuloAnt}</p>
+          <p className="text-texto-3 text-[13px]">{temAnterior ? `Comparado com ${rotuloAnt}` : "Ainda não há período anterior para comparar"}</p>
         </div>
         <div className="nao-imprimir flex gap-2">
           <BotaoImprimir />
@@ -235,14 +237,20 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
               <div key={rotulo} className="painel min-w-0">
                 <p className="text-texto-3 text-[12px]">{rotulo}</p>
                 <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{formatarBRL(v)}</p>
-                <Variacao atual={v} anterior={a} bomSubir={bom} />
+                {temAnterior && <Variacao atual={v} anterior={a} bomSubir={bom} />}
               </div>
             ))}
             <div className="painel col-span-2 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:justify-between max-lg:gap-x-3 lg:col-span-1">
               <p className="text-texto-3 text-[12px]">Taxa de economia</p>
               <p className="valor mt-1 text-[18px] font-medium md:text-[22px]">{taxa === null ? "—" : pct(taxa)}</p>
               <p className="text-texto-3 mt-1 text-[12px] max-lg:mt-0 max-lg:w-full">
-                {taxa === null ? "Sem entradas no período" : taxaAnt === null ? "do que entrou não virou gasto" : `antes, ${pct(taxaAnt)}`}
+                {taxa === null
+                  ? "Sem entradas no período"
+                  : taxaAnt !== null
+                    ? `antes, ${pct(taxaAnt)}`
+                    : taxa < 0
+                      ? "você gastou mais do que entrou"
+                      : "do que entrou não virou gasto"}
               </p>
             </div>
           </section>
@@ -277,7 +285,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
         </>
       )}
 
-      {mensal.some((m) => m.entradas || m.saidas || m.investido) && (
+      {mensal.filter((m) => m.entradas || m.saidas || m.investido).length > 1 && (
         <section className="painel">
           <GraficoMensal meses={mensal} />
         </section>
@@ -298,7 +306,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
               <h2 id="titulo-cats" className="titulo-secao">
                 Em que categorias gastei?
               </h2>
-              <p className="text-texto-2 mt-0.5 mb-4 text-[13px]">A parte de cada uma e quanto mudou.</p>
+              <p className="text-texto-2 mt-0.5 mb-4 text-[13px]">{temAnterior ? "A parte de cada uma e quanto mudou." : "A parte de cada uma no total."}</p>
               {categorias.length === 0 ? (
                 <p className="text-texto-2 text-[14px]">Nenhum gasto no período.</p>
               ) : (
@@ -324,14 +332,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
                               <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
                               <span className="valor font-medium">{formatarBRL(c.total)}</span>
                               <span className="tabular text-texto-3 w-10 text-right text-[12px]">{pct(c.participacao)}</span>
-                              <span
-                                className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`}
-                                title={`Antes: ${formatarBRL(c.anterior)}`}
-                              >
-                                {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
-                              </span>
+                              {temAnterior && (
+                                <span
+                                  className={`tabular w-14 text-right text-[12px] ${v === null ? "text-texto-3" : "text-texto-2"}`}
+                                  title={`Antes: ${formatarBRL(c.anterior)}`}
+                                >
+                                  {v === null ? "novo" : `${v > 0 ? "▲" : v < 0 ? "▼" : "="} ${Math.abs(Math.round(v * 100))}%`}
+                                </span>
+                              )}
                             </div>
-                            <div className="bg-superficie-2 mt-1.5 mr-28 ml-4 h-1.5 rounded-full">
+                            <div className={`bg-superficie-2 mt-1.5 ml-4 h-1.5 rounded-full ${temAnterior ? "mr-28" : "mr-12"}`}>
                               <div className="h-full rounded-full" style={{ width: `${Math.max(2, (c.total / maxCat) * 100)}%`, background: cor }} />
                             </div>
                           </Link>

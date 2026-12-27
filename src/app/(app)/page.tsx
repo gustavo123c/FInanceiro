@@ -78,7 +78,9 @@ function PodeGastar({ p }: { p: Projecao }) {
             <span className="block text-[15px] font-medium">Pode gastar por dia</span>
             <span className="text-texto-3 block text-[13px]">
               {p.porDia === 0
-                ? "As contas já passam do que sobrou"
+                ? p.aPagar > 0
+                  ? "As contas já passam do que sobrou"
+                  : "O que entrou no mês já foi usado"
                 : p.diasRestantes === 1
                   ? "Hoje é o último dia do mês"
                   : `Nos ${p.diasRestantes} dias que faltam no mês`}
@@ -140,7 +142,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
                   rotulo={`${mes[0].toUpperCase()}${mes.slice(1)} deve fechar com`}
                   valor={formatarBRL(projecao.saldoFinal)}
                   tom={projecao.saldoFinal < 0 ? "text-perigo" : ""}
-                  contexto="Se você seguir no ritmo de agora"
+                  contexto={projecao.aReceber > 0 ? "Se você seguir no ritmo de agora" : "Neste ritmo, se não entrar mais nada"}
                 />
               </>
             )}

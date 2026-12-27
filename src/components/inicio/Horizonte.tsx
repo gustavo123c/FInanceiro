@@ -114,7 +114,7 @@ export function Horizonte({ dias, origem, gastoPorDia }: { dias: DiaHorizonte[];
             , mais <span className="valor">{formatarBRL(gastoPorDia)}</span> por dia de outros gastos, a sua média
           </>
         )}
-        . É uma previsão, não uma garantia.
+        . Dinheiro que ainda vai entrar só conta se já estiver lançado.
       </p>
     </section>
   );

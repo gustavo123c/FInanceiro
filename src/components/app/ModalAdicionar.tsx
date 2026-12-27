@@ -77,6 +77,7 @@ export function ModalAdicionar({
   const [umaSo, setUmaSo] = useState(false);
   const salvarVarias = useSalvarVarias();
   const outroRef = useRef(false);
+  const valorRef = useRef<HTMLInputElement>(null);
   const [ouvido, setOuvido] = useState<string | null>(null);
   const [avisoFora, setAvisoFora] = useState<string | null>(null);
   const voz = useVoz(aplicarFala, (mensagem) => toast({ mensagem, tipo: "erro" }));
@@ -182,7 +183,9 @@ export function ModalAdicionar({
   function preencher(p: Partial<EstadoLancamento>) {
     setBase((b) => ({ ...b, categoriaId: null, ...p }));
     setTexto(p.descricao ?? "");
-    setTocados(new Set(["valorCentavos", "tipo", ...Object.keys(p).filter((c) => c !== "categoriaId" || p.categoriaId)]));
+    // Sem valor e sem número no nome, ainda dá para completar no texto: "Ônibus" + " 4,50".
+    const semValor = p.valorCentavos === undefined && !/\d/.test(p.descricao ?? "");
+    setTocados(new Set([...(semValor ? [] : ["valorCentavos"]), "tipo", ...Object.keys(p).filter((c) => c !== "categoriaId" || p.categoriaId)]));
   }
 
   function aplicarFala(frase: string) {
@@ -266,14 +269,19 @@ export function ModalAdicionar({
     navigator.vibrate?.(8);
     setErro(null);
     setDuplicata(null);
-    preencher({ tipo: a.tipo, descricao: a.descricao, valorCentavos: a.valorCentavos, categoriaId: a.categoriaId });
+    const { valorCentavos, ...resto } = a;
+    preencher(valorCentavos === null ? resto : { ...resto, valorCentavos });
+    // O foco tem de sair daqui, dentro do toque: é assim que o teclado do iPhone abre.
+    if (valorCentavos === null) valorRef.current?.focus();
   }
   // Sem texto, os de sempre; escrevendo, só os que combinam. Com o valor já lido, não há o que completar.
   const termo = normalizar(texto);
   const atalhos =
     estado.valorCentavos || voz.ouvindo || ouvido
       ? []
-      : dados.atalhos.filter((a) => a.tipo === estado.tipo && (!termo || normalizar(a.descricao).includes(termo))).slice(0, 6);
+      : dados.atalhos
+          .filter((a) => a.tipo === estado.tipo && (!termo || (normalizar(a.descricao).includes(termo) && normalizar(a.descricao) !== termo)))
+          .slice(0, 6);
   const extras = [estado.empreendimentoId, estado.centroCustoId, estado.responsavelId, estado.vencimento, estado.status !== "pago"].filter(Boolean).length;
 
   /** Continua mesmo com a janela fechada: o lançamento já está salvo. */
@@ -470,7 +478,7 @@ export function ModalAdicionar({
                 {atalhos.map((a) => (
                   <button key={a.descricao} type="button" onClick={() => usarAtalho(a)} className="chip shrink-0">
                     <span className="max-w-[9rem] truncate">{a.descricao}</span>
-                    <span className="valor text-texto-3">{formatarBRL(a.valorCentavos)}</span>
+                    {a.valorCentavos !== null && <span className="valor text-texto-3">{formatarBRL(a.valorCentavos)}</span>}
                   </button>
                 ))}
               </div>
@@ -495,7 +503,7 @@ export function ModalAdicionar({
           <VariasCompras compras={compras} hoje={hoje} onUmaSo={() => setUmaSo(true)} />
         ) : (
           <>
-            <CampoValor valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} />
+            <CampoValor ref={valorRef} valor={estado.valorCentavos} onValor={(valorCentavos) => mudar({ valorCentavos })} />
             <FraseLancamento
               key={`frase-${chave}`}
               estado={estado}

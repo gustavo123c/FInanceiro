@@ -24,6 +24,13 @@ describe("atalhos do novo lançamento", () => {
     ]);
   });
 
+  it("não sugere valor quando ele muda de uma vez para outra", () => {
+    const valor = (...v: number[]) => atalhosFrequentes(v.map((x) => l("Ônibus", x)))[0].valorCentavos;
+    expect(valor(1800, 960)).toBeNull();
+    expect(valor(1800, 1800, 960, 1420)).toBeNull();
+    expect(valor(960, 1800, 1800)).toBe(1800);
+  });
+
   it("ignora transferência, sem descrição e o que só aconteceu uma vez", () => {
     expect(atalhosFrequentes([l(null, 100), l(null, 100), l("Pix", 100, null, "transferencia"), l("Pix", 100, null, "transferencia"), l("Único", 5)])).toEqual(
       [],
