@@ -85,7 +85,7 @@ export function LinhaAnexo({
             href={endereco}
             target="_blank"
             rel="noopener"
-            className="block truncate text-[14px] font-medium hover:underline max-md:-mt-2.5 max-md:pt-2.5 max-md:pb-1"
+            className="block truncate text-[14px] font-medium hover:underline max-md:-mt-2.5 max-md:-mb-1.5 max-md:pt-2.5 max-md:pb-3"
             title={a.nome}
           >
             {a.nome}
@@ -99,7 +99,7 @@ export function LinhaAnexo({
           {podeEditar && (
             <span className="relative -ml-1 inline-flex items-center">
               <select
-                className="text-texto-2 hover:text-texto [&>option]:bg-superficie [&>option]:text-texto [field-sizing:content] min-h-9 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-1 text-[13px] md:min-h-7"
+                className="text-texto-2 hover:text-texto [&>option]:bg-superficie [&>option]:text-texto [field-sizing:content] min-h-11 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-1 text-[13px] md:min-h-7"
                 aria-label={`Tipo de documento de ${a.nome}`}
                 value={a.categoria}
                 onChange={(e) => void trocar(e.target.value as CategoriaAnexo)}

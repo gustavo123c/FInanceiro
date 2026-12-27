@@ -164,13 +164,19 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
           <BotaoImprimir />
         </div>
       </div>
-      <Filtros rota="/painel" lido={lido} />
+      <Filtros rota="/painel" lido={lido} vazio={!d.linhas.length} />
 
       <section aria-label="Números do período" className="faixa grid grid-cols-2 xl:grid-cols-4">
         <Indicador
           rotulo="Saldo em caixa hoje"
           valor={d.saldoHoje === null ? "—" : formatarBRL(d.saldoHoje)}
-          detalhe={d.saldoHoje === null ? "O saldo é da conta inteira. Tire o filtro de categoria, centro ou empreendimento" : "Contas correntes e carteiras"}
+          detalhe={
+            d.saldoHoje === null
+              ? "O saldo é da conta inteira. Tire o filtro de categoria, centro ou empreendimento"
+              : d.semSaldoInicial
+                ? "Só a soma do que foi lançado"
+                : "Contas correntes e carteiras"
+          }
         />
         <Indicador rotulo="Receitas" valor={formatarBRL(r.receitas.realizado)} detalhe={previsto(r.receitas)} />
         <Indicador rotulo="Despesas" valor={formatarBRL(r.despesas.realizado)} detalhe={previsto(r.despesas)} />
@@ -215,7 +221,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       </div>
 
       <div className="grid items-start gap-x-10 gap-y-9 md:grid-cols-2">
-        {folego && <Folegos cenarios={folego} className={temCentros ? "md:col-span-2" : ""} />}
+        {folego && !d.semSaldoInicial && <Folegos cenarios={folego} className={temCentros ? "md:col-span-2" : ""} />}
+        {folego && d.semSaldoInicial && (
+          <section aria-label="Fôlego do caixa" className={`painel ${temCentros ? "md:col-span-2" : ""}`}>
+            <h2 className="titulo-secao">Fôlego do caixa</h2>
+            <p className="text-texto-2 mt-0.5 text-[13.5px]">Para dizer até quando o dinheiro dura, falta saber quanto havia na conta quando você começou.</p>
+            <Link href="/contas" className="text-marca nao-imprimir inline-flex min-h-11 items-center text-[14px] font-medium hover:underline">
+              Informar o saldo inicial
+            </Link>
+          </section>
+        )}
         <Despesas titulo="Despesas por categoria" grupos={agrupar(d.linhas, "categoria")} href={relatorio("categorias")} />
         {/* Quem não usa centro de custo veria uma linha só, "Sem centro de custo". */}
         {temCentros && <Despesas titulo="Despesas por centro de custo" grupos={porCentro} href={relatorio("centros")} />}

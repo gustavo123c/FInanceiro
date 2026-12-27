@@ -266,7 +266,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorios
           </Link>
         ))}
       </TrilhoAbas>
-      <Filtros rota="/relatorios" lido={lido} manter={{ rel }} />
+      <Filtros rota="/relatorios" lido={lido} manter={{ rel }} vazio={!d.linhas.length} />
       <section aria-label={RELATORIOS[rel]} className="solta">
         <h2 className="titulo-secao pt-4 pb-4">{RELATORIOS[rel]}</h2>
         <Corpo rel={rel} d={d} hoje={hoje} />

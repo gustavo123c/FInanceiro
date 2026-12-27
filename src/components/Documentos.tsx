@@ -147,7 +147,7 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                       <button
                         type="button"
                         onClick={() => abrirEdicao(d.transacao!)}
-                        className="text-texto-2 hover:text-texto flex min-h-8 max-w-full items-center text-left text-[12.5px] md:min-h-0"
+                        className="text-texto-2 hover:text-texto flex min-h-11 max-w-full items-center text-left text-[12.5px] md:min-h-0"
                       >
                         <span className="truncate underline decoration-dotted underline-offset-2">
                           {d.transacao.descricao} · {formatarBRL(d.transacao.valorCentavos)}
