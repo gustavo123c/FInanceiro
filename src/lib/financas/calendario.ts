@@ -25,7 +25,7 @@ export interface DiaDoCalendario {
 }
 
 export interface CalendarioDoMes {
-  /** Quadradinhos vazios antes do dia 1º (a semana começa no domingo). */
+  /** Lugares vazios antes do dia 1º (a semana começa no domingo). */
   vazios: number;
   dias: DiaDoCalendario[];
   pior: DiaDoCalendario | null;

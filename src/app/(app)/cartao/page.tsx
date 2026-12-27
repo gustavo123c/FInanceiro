@@ -3,13 +3,16 @@ import { io } from "next/cache";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EsqueletoPagina } from "@/components/Esqueleto";
+import { FiosDasParcelas } from "@/components/planejar/FiosDasParcelas";
+import "@/components/planejar/planejar.css";
 import { DiasDoCartao } from "@/components/planejar/DiasDoCartao";
 import { ListaTransacoes } from "@/components/transacoes/ListaTransacoes";
 import { MarcarCredito } from "@/components/planejar/MarcarCredito";
 import { exigirComDados, lerCartao, lerTransacoes } from "@/lib/dados";
-import { comprasDoCartao, montarCartao, prazoParaPagar, vencimentoDe, fechamentoDe, type Fatura } from "@/lib/financas/cartao";
+import { comprasDoCartao, montarCartao, prazoParaPagar, vencimentoDe, fechamentoDe } from "@/lib/financas/cartao";
 import { dataCurta, hojeISO, prazo, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
+import { fiosDoCartao } from "@/lib/financas/fios";
 import { rotuloMes } from "@/lib/financas/periodo";
 
 export const metadata: Metadata = { title: "Cartão de crédito" };
@@ -41,12 +44,12 @@ async function Conteudo() {
   const c = montarCartao({ compras: comprasDoCartao(movs, cartoes), fechamento, vencimento, hoje });
   const porId = new Map(movs.map((t) => [t.id, t]));
   const dia = (iso: string) => dataCurta(iso, hoje);
-  const nomeDa = (f: Fatura) => {
+  const nomeDa = (f: { fecha: string }) => {
     // Sem o fechamento, a "fatura" que fecha no dia 1º é o mês anterior a ele.
-    const mes = c.porMes ? somarDias(f.fecha, -1).slice(0, 7) : (f.vence ?? f.fecha).slice(0, 7);
+    const mes = c.porMes ? somarDias(f.fecha, -1).slice(0, 7) : (vencimento && fechamento ? vencimentoDe(f.fecha, vencimento) : f.fecha).slice(0, 7);
     return rotuloMes(mes);
   };
-  const maior = Math.max(1, ...c.proximas.map((f) => f.total));
+  const fios = fiosDoCartao(c);
   const nada = !c.aberta.compras.length && !c.fechada && !c.proximas.length;
 
   return (
@@ -98,29 +101,8 @@ async function Conteudo() {
         <h2 id="titulo-proximas" className="titulo-secao">
           Já comprometido nos próximos meses
         </h2>
-        {c.proximas.length ? (
-          <>
-            <p className="text-texto-2 mt-1 text-[14px]">
-              <span className="valor text-texto font-medium">{formatarBRL(c.comprometido)}</span> em compras que ainda vão cair.
-            </p>
-            <ul className="divide-borda mt-2 divide-y">
-              {c.proximas.map((f) => (
-                <li key={f.fecha} className="py-3">
-                  <div className="flex items-baseline justify-between gap-3 text-[15px]">
-                    <span>{nomeDa(f)}</span>
-                    <span className="valor font-medium">{formatarBRL(f.total)}</span>
-                  </div>
-                  <div className="bg-superficie-2 mt-2 h-1.5 rounded-full" aria-hidden>
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${Math.max(2, (Math.max(0, f.total) / maior) * 100)}%`, background: "var(--marca)" }}
-                    />
-                  </div>
-                  <p className="text-texto-3 mt-1.5 truncate text-[12px]">{f.compras.map((x) => x.descricao).join(" · ")}</p>
-                </li>
-              ))}
-            </ul>
-          </>
+        {fios ? (
+          <FiosDasParcelas dados={fios} nomes={fios.meses.map(nomeDa)} comprometido={c.comprometido} />
         ) : (
           <p className="text-texto-2 mt-2 text-[14px]">Nenhuma parcela para os próximos meses. Ao lançar uma compra em várias vezes, ela aparece aqui.</p>
         )}

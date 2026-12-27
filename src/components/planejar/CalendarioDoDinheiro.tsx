@@ -8,12 +8,8 @@ import { rotuloDiaLongo } from "@/lib/financas/periodo";
 
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
-/** No quadradinho cabe pouco: sem centavos, e milhares como "1,2 mil". O valor inteiro aparece ao tocar. */
-function curto(centavos: number): string {
-  const reais = Math.round(Math.abs(centavos) / 100);
-  const texto = reais < 1000 ? String(reais) : `${(reais / 1000).toLocaleString("pt-BR", { maximumFractionDigits: reais < 10_000 ? 1 : 0 })} mil`;
-  return centavos < 0 && reais > 0 ? `−${texto}` : texto;
-}
+/** Parte da célula que a bolha ocupa: a área cresce com o dinheiro que se mexeu, e o número sempre cabe dentro. */
+const tamanho = (centavos: number, maior: number) => (centavos > 0 ? 56 + 40 * Math.sqrt(centavos / maior) : 56);
 
 const descrever = (d: DiaDoCalendario, hoje: string) =>
   [
@@ -28,6 +24,7 @@ const descrever = (d: DiaDoCalendario, hoje: string) =>
 export function CalendarioDoDinheiro({ vazios, dias, pior, hoje }: CalendarioDoMes & { hoje: string }) {
   const [escolhido, setEscolhido] = useState(() => (dias.find((d) => d.data === hoje) ?? dias.find((d) => d.itens.length) ?? dias[0]).data);
   const dia = dias.find((d) => d.data === escolhido)!;
+  const maior = Math.max(1, ...dias.map((d) => Math.max(d.entra, d.sai)));
   return (
     <div className="grid gap-7 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <div>
@@ -53,31 +50,34 @@ export function CalendarioDoDinheiro({ vazios, dias, pior, hoje }: CalendarioDoM
             </span>
           ))}
         </div>
-        <ol className="border-borda-forte grid grid-cols-7 border-t">
+        <ol className="grid grid-cols-7">
           {dias.map((d, i) => {
             const ativo = d.data === escolhido;
+            const mexeu = Math.max(d.entra, d.sai);
+            const entrou = d.entra > d.sai;
+            // Dia de gasto pequeno fica claro: assim salário, aluguel e contas saltam à vista.
+            const forte = mexeu >= maior * 0.15;
             return (
-              <li key={d.data} className="border-borda border-b" style={i === 0 ? { gridColumnStart: vazios + 1 } : undefined}>
+              <li key={d.data} className="flex justify-center" style={i === 0 ? { gridColumnStart: vazios + 1 } : undefined}>
                 <button
                   type="button"
                   aria-pressed={ativo}
                   aria-current={d.data === hoje ? "date" : undefined}
                   onClick={() => setEscolhido(d.data)}
-                  className={`toque flex h-[68px] w-full flex-col items-center gap-1 rounded-lg pt-1.5 md:h-[84px] ${ativo ? "bg-superficie-3" : ""}`}
+                  className={`toque grid aspect-square w-full max-w-[72px] place-items-center rounded-full ${ativo ? "bg-superficie-3" : ""}`}
                 >
                   <span className="sr-only">{descrever(d, hoje)}</span>
                   <span
                     aria-hidden
-                    className={`grid size-6 place-items-center rounded-full text-[13px] ${d.data === hoje ? "bg-(--tinta) font-semibold text-(--tinta-texto)" : d.previsto ? "text-texto-2" : "font-medium"}`}
+                    className={`bolha text-[14px] ${forte ? "text-fundo font-semibold" : d.previsto ? "text-texto-2" : ""} ${d.data === hoje ? "underline decoration-2 underline-offset-3" : ""}`}
+                    data-falta={d.sobra < 0}
+                    style={{
+                      width: `${tamanho(mexeu, maior)}%`,
+                      height: `${tamanho(mexeu, maior)}%`,
+                      background: mexeu ? `var(--${entrou ? "entrada" : "marca"}${forte ? "" : "-suave"})` : undefined,
+                    }}
                   >
                     {Number(d.data.slice(8))}
-                  </span>
-                  <span aria-hidden className="flex h-1.5 gap-1">
-                    {d.entra > 0 && <span className="bg-entrada size-1.5 rounded-full" />}
-                    {d.sai > 0 && <span className="size-1.5 rounded-full" style={{ background: "var(--serie-gasto)" }} />}
-                  </span>
-                  <span aria-hidden className={`valor text-[11px] whitespace-nowrap md:text-[13px] ${d.sobra < 0 ? "text-perigo" : "text-texto-2"}`}>
-                    {curto(d.sobra)}
                   </span>
                 </button>
               </li>
@@ -86,12 +86,15 @@ export function CalendarioDoDinheiro({ vazios, dias, pior, hoje }: CalendarioDoM
         </ol>
         <p className="text-texto-3 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
           <span className="flex items-center gap-1.5">
-            <span className="bg-entrada size-1.5 rounded-full" aria-hidden /> entra
+            <span className="bg-entrada size-2.5 rounded-full" aria-hidden /> entra mais
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full" style={{ background: "var(--serie-gasto)" }} aria-hidden /> sai
+            <span className="bg-marca size-2.5 rounded-full" aria-hidden /> sai mais
           </span>
-          <span>O número é o que sobra no fim do dia.</span>
+          <span className="flex items-center gap-1.5">
+            <span className="border-perigo size-2.5 rounded-full border-2" aria-hidden /> falta dinheiro
+          </span>
+          <span>Hoje está sublinhado. Bolha maior e mais forte, mais dinheiro.</span>
         </p>
       </div>
 

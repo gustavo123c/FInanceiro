@@ -1,0 +1,30 @@
+/* Fios das parcelas, pote dos cofrinhos e bolhas do calendário. */
+.fio {
+  cursor: pointer;
+  transition: opacity 240ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.pote-nivel {
+  transition: transform 900ms var(--sai);
+}
+.pote-onda {
+  animation: pote-onda 7s linear infinite;
+}
+@keyframes pote-onda {
+  to {
+    transform: translateX(60px);
+  }
+}
+.bolha {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.bolha[data-falta="true"] {
+  outline: 2px solid var(--perigo);
+  outline-offset: 2px;
+}
+:root[data-movimento="reduzido"] :is(.fio, .pote-nivel, .pote-onda) {
+  animation: none;
+  transition: none;
+}

@@ -258,3 +258,11 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - **Limites pelo plano:** "Usar como limite do mês" cria ou troca o limite das categorias mostradas, arredondando para baixo de R$ 5 em R$ 5. A pessoa aperta; nada é criado sozinho.
 - **Cofrinhos na Visão geral:** só no mês atual e só quando existe algum aberto. Se a leitura falhar, o resto da tela continua.
 - **Pergunte:** cofrinhos e fatura são lidos só quando a pergunta fala deles (`assistente-planos.ts`).
+
+## Fios, Pote e Bolhas (27/12/2026)
+
+Escolhidos entre nove ideias mostradas antes de mudar o site.
+
+- **Fios (Cartão):** cada compra parcelada segue pelos meses; quem acaba depois fica por cima. Mostra até seis meses e quatro ou cinco compras; o resto vira "Outras parcelas" e "Depois de…", sem perder valor (`fios.ts`).
+- **Pote (Cofrinhos):** grande quando há um só, pequeno ao lado do texto quando há vários. O desenho não diz nada que o texto não diga.
+- **Bolhas (Calendário):** a área é o dinheiro que se mexeu. Abaixo de 15% do maior dia, a cor fica clara, para salário e contas se destacarem. O aro rosa é saldo negativo. A sobra do dia aparece ao tocar.

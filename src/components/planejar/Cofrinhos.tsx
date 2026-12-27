@@ -11,6 +11,7 @@ import { formatarBRL } from "@/lib/financas/dinheiro";
 import type { CofrinhoComSaldo } from "@/lib/dados/cofrinhos";
 import { FormCofrinho } from "./FormCofrinho";
 import { MoverCofrinho } from "./MoverCofrinho";
+import { Pote } from "./Pote";
 
 function Ritmo({ s, prazo }: { s: SituacaoDoCofrinho; prazo: string | null }) {
   const valor = (c: number) => <span className="valor text-texto font-medium">{formatarBRL(c)}</span>;
@@ -41,6 +42,8 @@ export function Cofrinhos({ cofrinhos, hoje }: { cofrinhos: CofrinhoComSaldo[]; 
   const { pendente, rodar } = useAcao();
   const ativos = cofrinhos.filter((c) => !c.arquivado);
   const arquivados = cofrinhos.filter((c) => c.arquivado);
+  /** Um cofrinho só ganha o pote grande. */
+  const so = ativos.length === 1;
   const total = ativos.reduce((s, c) => s + c.guardado, 0);
   return (
     <div className="mx-auto max-w-[760px] space-y-6">
@@ -83,32 +86,28 @@ export function Cofrinhos({ cofrinhos, hoje }: { cofrinhos: CofrinhoComSaldo[]; 
         const pct = Math.floor(s.fracao * 100);
         return (
           <section key={c.id} className="painel" aria-label={c.nome}>
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="titulo-secao min-w-0 truncate">{c.nome}</h2>
-              <span className="text-texto-2 shrink-0 text-[14px]">{pct}%</span>
-            </div>
-            <p className="mt-2">
-              <span className="valor text-[30px] leading-tight font-semibold tracking-tight">{formatarBRL(c.guardado)}</span>{" "}
-              <span className="text-texto-2 text-[14px] whitespace-nowrap">
-                de <span className="valor">{formatarBRL(c.objetivoCentavos)}</span>
-              </span>
-            </p>
-            <div
-              className="bg-superficie-3 my-3 h-2 rounded-full"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-              aria-label={`Guardado em ${c.nome}`}
-            >
-              <div
-                className="h-full rounded-full transition-[width] duration-300"
-                style={{ width: `${s.fracao * 100}%`, background: s.ritmo === "completo" ? "var(--entrada)" : "var(--marca)" }}
+            <div className={so ? "md:flex md:items-center md:gap-10" : "flex items-center gap-5 md:gap-8"}>
+              <Pote
+                id={c.id}
+                fracao={s.fracao}
+                completo={s.ritmo === "completo"}
+                className={so ? "mx-auto w-[210px] md:order-2 md:mr-6 md:w-[240px]" : "w-[96px] shrink-0 md:w-[140px]"}
               />
+              <div className={`min-w-0 flex-1 ${so ? "mt-5 md:mt-0" : ""}`}>
+                <h2 className="titulo-secao truncate">{c.nome}</h2>
+                <p className="mt-1">
+                  <span className="valor block text-[30px] leading-tight font-semibold tracking-tight">{formatarBRL(c.guardado)}</span>
+                  <span className="text-texto-2 text-[14px]">
+                    de <span className="valor">{formatarBRL(c.objetivoCentavos)}</span> · {pct}%
+                  </span>
+                </p>
+                <div className="mt-2">
+                  <Ritmo s={s} prazo={c.prazo} />
+                </div>
+              </div>
             </div>
-            <Ritmo s={s} prazo={c.prazo} />
             {podeEditar && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" className="btn btn-secundario" onClick={() => setMover({ aberto: true, cofrinho: c, tirar: false })}>
                   Guardar
                 </button>

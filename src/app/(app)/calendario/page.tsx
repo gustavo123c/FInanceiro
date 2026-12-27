@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import type { Metadata } from "next";
 import { EsqueletoPagina } from "@/components/Esqueleto";
+import "@/components/planejar/planejar.css";
 import { CalendarioDoDinheiro } from "@/components/planejar/CalendarioDoDinheiro";
 import { exigirComDados, lerTransacoes, listarRecorrencias, transacoesDoPeriodo } from "@/lib/dados";
 import { calendarioDoMes } from "@/lib/financas/calendario";

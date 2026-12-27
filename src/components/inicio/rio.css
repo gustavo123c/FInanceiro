@@ -41,7 +41,7 @@
 .rio-corrente {
   transition: d 300ms var(--sai);
 }
-/* A água corre devagar: mostra o sentido do dinheiro. É o único movimento contínuo do site. */
+/* A água corre devagar: mostra o sentido do dinheiro. Fora ela, só a água do pote (planejar.css) se mexe sem parar. */
 .rio-corrente {
   fill: none;
   stroke: var(--fundo);
