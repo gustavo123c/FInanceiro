@@ -6,7 +6,7 @@ import { ChevronRight, FileSpreadsheet, Plus } from "lucide-react";
 import type { Atalho } from "@/lib/financas/atalhos";
 import { interpretarFala, numerosPorExtenso } from "@/lib/financas/fala";
 import { useVoz } from "./Voz";
-import { lerComprovante, type ComprovanteLido } from "@/lib/financas/comprovante";
+import { avisoSemLancamento, lerComprovante, pareceDoBanco, type ComprovanteLido } from "@/lib/financas/comprovante";
 
 import { Folha } from "@/components/ui/Folha";
 import { hojeISO } from "@/lib/financas/datas";
@@ -90,6 +90,7 @@ export function ModalAdicionar({
           pessoa: l.pessoa ?? "",
           ...(l.formaPagamento && { formaPagamento: l.formaPagamento }),
         });
+      if (l?.parcelas) setParcelasEscolhidas(l.parcelas);
       setArquivos([]);
       setErro(null);
       setDuplicata(null);
@@ -169,7 +170,12 @@ export function ModalAdicionar({
   /** Texto de comprovante (copiado do print ou do app do banco) preenche tudo; frase curta entra como digitada. */
   function colar(e: React.ClipboardEvent<HTMLInputElement>) {
     const colado = e.clipboardData.getData("text");
-    if (!/\n|comprovante|voc[eê] (enviou|recebeu|transferiu)|compra aprovada/i.test(colado.trim()) || !/r\$/i.test(colado)) return;
+    if (!pareceDoBanco(colado)) return;
+    const naoLanca = avisoSemLancamento(colado);
+    if (naoLanca) {
+      e.preventDefault();
+      return setAvisoFora(naoLanca);
+    }
     const l = lerComprovante(colado, hoje);
     if (!l?.valorCentavos) return;
     e.preventDefault();
@@ -183,6 +189,7 @@ export function ModalAdicionar({
       pessoa: l.pessoa ?? "",
       ...(l.formaPagamento && { formaPagamento: l.formaPagamento }),
     });
+    setParcelasEscolhidas(l.parcelas ?? null);
     setAvisoFora("Lido do texto que você colou. Confira e salve.");
   }
 

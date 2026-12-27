@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { lerComprovante, type ComprovanteLido } from "@/lib/financas/comprovante";
+import { avisoSemLancamento, lerComprovante, type ComprovanteLido } from "@/lib/financas/comprovante";
 import { hojeISO } from "@/lib/financas/datas";
 import { iaDisponivel, lerComprovanteComIA, reservarIA } from "@/lib/ia";
 import { usuarioAtual } from "@/lib/supabase/server";
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
             : "Ler foto de comprovante precisa da IA ligada (veja Ajustes). Preencha o valor.";
     }
     if (!lido && texto) lido = lerComprovante(texto, hoje);
-    if (!lido && !aviso) aviso = "Não encontrei um valor no que foi compartilhado. Preencha à mão.";
+    if (!lido && !aviso) aviso = avisoSemLancamento(texto) ?? "Não encontrei um valor no que foi compartilhado. Preencha à mão.";
   } catch {
     aviso = "Não consegui abrir o que foi compartilhado.";
   }
