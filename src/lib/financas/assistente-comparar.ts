@@ -148,6 +148,22 @@ function comparar(p: string, d: DadosAssistente, per: Periodo, alvo: Assunto | n
   const [va, vb] = [total(a, ra), total(b, rb)];
   const com = alvo ? ` com ${alvo.nome}` : "";
   const periodo = `${diaMes(a.inicio)} a ${formatarData(a.fim)} × ${diaMes(b.inicio)} a ${formatarData(b.fim)}`;
+  // No começo do mês, os mesmos dias do mês passado dizem pouco: mostra quanto ele deu inteiro.
+  const mesDe = (l: Lado) => l.inicio.slice(0, 7);
+  if (mesDe(a) === mesAtual && b.inicio.endsWith("-01") && (!vb || !de(b).length)) {
+    const antes = inteiro(mesDe(b));
+    const deu = total(antes, calcularResumo(de(antes), d.modo));
+    const mesB = rotuloDoMes(mesDe(b), hoje);
+    if (deu)
+      return {
+        texto: `${va ? `Ainda é cedo para comparar: você gastou ${brl(va)}${com} este mês` : `Este mês ainda não tem gastos${com}`}. Em ${mesB}, o mês inteiro deu ${brl(deu)}.`,
+        barras: [
+          { nome: "Este mês", valor: va },
+          { nome: antes.nome, valor: deu },
+        ],
+        sugestoes: ["Em que posso cortar?", "Como vou fechar o mês?"],
+      };
+  }
   if (!va && !vb) return { texto: `Não há gastos${com} em nenhum dos dois períodos.`, periodo };
   if (!de(b).length)
     return {
@@ -237,10 +253,15 @@ function media(p: string, d: DadosAssistente, per: Periodo): Resposta {
   }
   if (/\b(por|cada) dia\b|\bdiari[oa]\b/.test(p)) {
     const fim = per.fim > hoje ? hoje : per.fim;
-    const dias = diasEntre(per.inicio, fim) + 1;
-    const total = soma(filtrarPeriodo(movs, per.inicio, fim));
+    // Na primeira semana do mês, a média do mês diz pouco: vale a dos últimos 30 dias.
+    const cedo = per.rotulo === "este mês" && diasEntre(per.inicio, fim) < 6;
+    const primeira = d.movs.reduce((min, m) => (m.data! < min ? m.data! : min), hoje);
+    const recuo = somarDias(hoje, -29);
+    const inicio = cedo ? (primeira > recuo ? primeira : recuo) : per.inicio;
+    const dias = diasEntre(inicio, fim) + 1;
+    const total = soma(filtrarPeriodo(movs, inicio, fim));
     return {
-      texto: `Em média, você ${verbo} ${brl(Math.round(total / dias))} por dia ${per.rotulo}.`,
+      texto: `Em média, você ${verbo} ${brl(Math.round(total / dias))} por dia ${cedo ? `nos últimos ${dias} dias` : per.rotulo}.`,
       itens: [`${brl(total)} em ${dias} ${dias === 1 ? "dia" : "dias"}`],
       sugestoes: ["Quanto posso gastar por dia?", "Qual minha média por mês?"],
     };

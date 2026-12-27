@@ -63,8 +63,10 @@ export function quantoCusta({ p, saidasDe, d, alvoGasto }: Contexto): Resposta |
 /** Última vez */
 export function ultimaVez({ p, d, hoje }: Contexto): Resposta | null {
   if (/ultima vez|ultimo (gasto|pagamento|lancamento)|ultima compra|\bquando (foi|eu|comprei|paguei|gastei|recebi)/.test(p)) {
-    const alvo = assunto(p, d.movs);
-    const pedido = alvo ? null : termoPedido(p);
+    // "a última vez que cortei o cabelo", "quando comprei o tênis": o assunto vem depois do verbo.
+    const doVerbo = p.match(/(?:ultima vez que|\bquando) (?:eu )?(?!foi\b)\w+ (?:(?:o|a|os|as|um|uma|no|na|com|de|em|meu|minha) )*(\w{3}.*)$/)?.[1];
+    const alvo = assunto(p, d.movs) ?? (doVerbo ? assunto(`com ${doVerbo}`, d.movs) : null);
+    const pedido = alvo ? null : (termoPedido(p) ?? doVerbo);
     if (pedido) return { texto: `Não encontrei lançamentos com "${pedido}".` };
     const l = maisNovos(d.movs.filter((m) => m.tipo !== "transferencia" && (!alvo || alvo.filtro(m))));
     if (!l.length) return { texto: "Ainda não há lançamentos." };
@@ -264,6 +266,13 @@ export function recebi(c: Contexto): Resposta | null {
 export function sobrou(c: Contexto): Resposta | null {
   const { p, per, datas, r, ganhoContraGasto } = c;
   if (ganhoContraGasto || /(sobrou|sobraram|saldo|economizei|guardei|fechei)|^quanto (eu )?(ainda )?tenho$/.test(p)) {
+    if (!r.entradas && !r.saidas && !r.investido)
+      return {
+        texto: `Ainda não há lançamentos ${per.rotulo}.`,
+        itens: foraDaConta(c, ["saida", "entrada"]),
+        periodo: datas,
+        sugestoes: ["E no mês passado?"],
+      };
     return {
       texto: r.saldo >= 0 ? `Sobraram ${brl(r.saldo)} ${per.rotulo}.` : `${maiuscula(per.rotulo)} saiu ${brl(-r.saldo)} a mais do que entrou.`,
       itens: [

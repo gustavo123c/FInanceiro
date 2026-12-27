@@ -99,10 +99,18 @@ export function rotuloDoMes(mes: string, hoje: string): string {
   return mes.slice(0, 4) === hoje.slice(0, 4) ? nome : `${nome} de ${mes.slice(0, 4)}`;
 }
 
+/** Festas com dia certo. Só com "no/na" ou "dia de" antes: "presente de natal" é um assunto. */
+const FESTAS: [RegExp, string][] = [
+  [/\b(?:n[oa]|(?:no )?dia (?:de|do)) (?:(?:vespera|noite) de) natal\b/g, "no dia 24 de dezembro"],
+  [/\b(?:no|(?:no )?dia (?:de|do)) natal\b/g, "no dia 25 de dezembro"],
+  [/\b(?:n[oa]|(?:no )?dia (?:de|do)) (?:reveillon|virada(?: (?:do|de) ano)?|vespera de ano novo)\b/g, "no dia 31 de dezembro"],
+  [/\b(?:no|(?:no )?dia (?:de|do)) ano novo\b/g, "no dia 1 de janeiro"],
+];
+
 /** "dezembro do ano passado" → "dezembro de 2025"; "dezembro passado", dito em dezembro, também. */
 export function datarMeses(p: string, hoje: string): string {
   const ano = Number(hoje.slice(0, 4));
-  return p
+  return FESTAS.reduce((t, [re, dia]) => t.replace(re, dia), p)
     .replace(new RegExp(`\\b${MES} (?:do|de|no) ano (?:passado|anterior)\\b`, "g"), `$1 de ${ano - 1}`)
     .replace(new RegExp(`\\b${MES} passado\\b`, "g"), (_, nome: string) => (indiceMes(nome) + 1 === Number(hoje.slice(5, 7)) ? `${nome} de ${ano - 1}` : nome));
 }

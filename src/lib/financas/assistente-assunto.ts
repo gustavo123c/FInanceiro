@@ -114,6 +114,15 @@ export function assunto(p: string, movs: Movimento[]): Assunto | null {
   const cat = categoriaDaLista(sugerirCategoria(pedido) ?? CATEGORIAS_PADRAO.find((c) => normalizar(c.nome) === pedido)?.nome ?? null, nomes);
   if (cat && candidatos.has(normalizar(cat))) return { termo: normalizar(cat), ...candidatos.get(normalizar(cat))! };
 
+  // "cabelo" acha o Barbeiro, mesmo que ele esteja em Lazer: vale o que o site sabe sobre os dois nomes.
+  // Só nestas palavras: "netflix" não pode responder com outra assinatura.
+  const familia = /^(cabelo|barba|unhas?)\b/.test(pedido) ? sugerirCategoria(pedido) : null;
+  if (familia) {
+    const filtro = (x: Movimento) => sugerirCategoria(x.descricao) === familia;
+    const achados = [...new Set(movs.filter(filtro).map((m) => m.descricao))];
+    if (achados.length) return { termo: pedido, nome: achados.length === 1 ? achados[0] : familia, filtro };
+  }
+
   // Erro de digitação: "ubre", "alimentaçao", "mercdo"
   let perto: { c: string; d: number } | null = null;
   for (const palavra of [pedido, ...pedido.split(" ")]) {
