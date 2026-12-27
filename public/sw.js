@@ -1,14 +1,14 @@
 /* Saldo — service worker: abre as telas sem internet e mostra as notificações. */
-const VERSAO = "saldo-v1";
+const VERSAO = "saldo-v2";
 const ESTATICO = `${VERSAO}-estatico`;
 const PAGINAS = `${VERSAO}-paginas`;
 
 const SEM_INTERNET = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sem internet · Saldo</title><style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#0e0f12;color:#e9eaee;text-align:center;padding:24px}
-main{max-width:340px}h1{font-size:22px;margin:16px 0 8px}p{color:#a3a7b3;margin:0 0 20px}
-button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:12px 22px;background:#5b7cff;color:#fff}
-</style></head><body><main><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#a3a7b3" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#24170f;color:#f6ede5;text-align:center;padding:24px}
+main{max-width:340px}h1{font-size:22px;margin:16px 0 8px}p{color:#cab6a6;margin:0 0 20px}
+button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:12px 22px;background:#f58f5c;color:#2f1204}
+</style></head><body><main><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#cab6a6" stroke-width="2" stroke-linecap="round" aria-hidden="true">
 <path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M2 2l20 20"/></svg>
 <h1>Sem internet</h1><p>Esta tela ainda não foi aberta neste aparelho. Volte ao Início: as telas que você já abriu funcionam sem internet, e o que você lançar é enviado depois.</p>
 <button onclick="location.href='/'">Ir para o Início</button></main></body></html>`;

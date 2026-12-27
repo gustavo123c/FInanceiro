@@ -1,4 +1,4 @@
-/* Página inicial: um extrato vivo. Tinta sobre papel, linhas de livro-caixa e o cobalto da marca numa cena só.
+/* Página inicial: um extrato vivo. Tinta sobre papel, linhas de livro-caixa e a terracota da marca numa cena só.
    Movimento: cada cena tem um protagonista e ele explica algo (o papel anda, a linha entra no total, o mês se desenha).
    Só transform, opacity e clip-path; o que responde à pessoa usa transição, para poder ser interrompido. */
 
@@ -122,7 +122,7 @@
   gap: 16px;
   padding-block: 10px;
 }
-/* A linha onde se escreve. No foco, o cobalto passa por cima dela, da esquerda para a direita. */
+/* A linha onde se escreve. No foco, a terracota passa por cima dela, da esquerda para a direita. */
 .livro-campo::before,
 .livro-campo::after {
   content: "";
@@ -218,7 +218,7 @@
   letter-spacing: -0.03em;
   text-align: right;
 }
-/* O que está sendo escrito já aparece na linha, em cobalto. Ao lançar, vira tinta. */
+/* O que está sendo escrito já aparece na linha, em terracota. Ao lançar, vira tinta. */
 .livro-previa {
   position: relative;
   z-index: 1;
@@ -536,7 +536,7 @@
   color: var(--texto);
 }
 
-/* ---------- cena 3: o negócio, em cobalto ---------- */
+/* ---------- cena 3: o negócio, em terracota ---------- */
 .cena-negocio {
   margin-top: var(--respiro);
   padding-block: clamp(80px, 10vw, 150px);
@@ -563,7 +563,7 @@
   letter-spacing: -0.04em;
   line-height: 1.05;
 }
-/* A folha azul abre até as bordas conforme entra. Sem suporte, ela só já está aberta. */
+/* A folha terracota abre até as bordas conforme entra. Sem suporte, ela só já está aberta. */
 @supports (animation-timeline: view()) {
   :root:not([data-movimento="reduzido"]) .cena-negocio {
     animation: ini-abre linear both;
@@ -868,5 +868,23 @@
   }
   to {
     clip-path: inset(0 0 round 0);
+  }
+}
+
+/* Com "Ligar animações" no topo, os três botões precisam caber na tela estreita. */
+@media (max-width: 480px) {
+  .ini-topo nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .ini-topo .ini-animacoes,
+  .ini-topo nav > a:not(.ini-botao) {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .ini-topo .ini-botao {
+    padding-inline: 14px;
+    white-space: nowrap;
   }
 }

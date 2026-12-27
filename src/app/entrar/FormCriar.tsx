@@ -6,7 +6,7 @@ import { PADRAO_USUARIO } from "@/lib/login";
 import { forcaSenha } from "@/lib/senha";
 import { CampoSenha } from "./CampoSenha";
 
-const COR_FORCA = ["", "var(--perigo)", "var(--alerta)", "var(--marca)", "var(--entrada)"];
+const COR_FORCA = ["", "var(--perigo)", "var(--alerta)", "var(--info)", "var(--entrada)"];
 
 export function FormCriar({ aoErrar, aoNomear }: { aoErrar: () => void; aoNomear: (nome: string) => void }) {
   const [estado, acao, enviando] = useActionState(criarConta, null);

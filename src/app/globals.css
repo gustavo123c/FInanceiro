@@ -2,8 +2,8 @@
 
 /* ============================================================
    Saldo — design system
-   Monocromático por padrão (como um livro-razão): a interface é tinta sobre papel,
-   o acento cobalto só marca foco, seleção e a marca. Cores semânticas (entrada,
+   Tema Terra. Um tom só por padrão (como um livro-razão): a interface é tinta sobre papel,
+   a terracota só marca foco, seleção e a marca. Cores semânticas (entrada,
    alerta, perigo) aparecem apenas quando carregam significado.
    O tema vem de html[data-theme] (definido antes da pintura por um script).
    ============================================================ */
@@ -11,64 +11,64 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --fundo: #09090b;
-  --superficie: #111113;
-  --superficie-2: #18181b;
-  --superficie-3: #222226;
-  --lateral: #0c0c0e;
-  --borda: rgba(255, 255, 255, 0.07);
-  --borda-forte: rgba(255, 255, 255, 0.12);
-  --texto: #ededef;
-  --texto-2: #a0a0a8;
-  --texto-3: #888892; /* 4,5:1 ou mais em todos os fundos */
-  --tinta: #ededef; /* botão primário: tinta clara sobre fundo escuro */
+  --fundo: #24170f;
+  --superficie: #2f2016;
+  --superficie-2: #3d2b1f;
+  --superficie-3: #4a3627;
+  --lateral: #1f130c;
+  --borda: rgba(246, 237, 229, 0.1);
+  --borda-forte: rgba(246, 237, 229, 0.17);
+  --texto: #f6ede5;
+  --texto-2: #cab6a6;
+  --texto-3: #bda795; /* 4,5:1 ou mais em todos os fundos */
+  --tinta: #f6ede5; /* botão primário: tinta clara sobre fundo escuro */
   --tinta-hover: #ffffff;
-  --tinta-texto: #09090b;
-  --marca: #7b93ff;
-  --marca-texto: #0a0f2b;
-  --marca-suave: rgba(123, 147, 255, 0.13);
-  --entrada: #3fcf8e;
-  --entrada-suave: rgba(63, 207, 142, 0.12);
-  --alerta: #f0b13d;
-  --alerta-suave: rgba(240, 177, 61, 0.12);
-  --perigo: #ff6369;
-  --perigo-suave: rgba(255, 99, 105, 0.12);
-  --info: #5eb0ef;
-  --invest: #b18cff;
-  --sombra-flutuante: 0 16px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--borda-forte);
-  --grade: rgba(255, 255, 255, 0.05);
-  --serie-gasto: #8b8b95;
+  --tinta-texto: #24170f;
+  --marca: #f58f5c;
+  --marca-texto: #2f1204;
+  --marca-suave: rgba(245, 143, 92, 0.14);
+  --entrada: #5fd6b0; /* puxado para o azul: não se confunde com a terracota no daltonismo */
+  --entrada-suave: rgba(95, 214, 176, 0.13);
+  --alerta: #efd050;
+  --alerta-suave: rgba(239, 208, 80, 0.13);
+  --perigo: #ff7ba7;
+  --perigo-suave: rgba(255, 123, 167, 0.14);
+  --info: #8fc4f0;
+  --invest: #8fb8f0;
+  --sombra-flutuante: 0 16px 48px rgba(12, 6, 2, 0.55), 0 0 0 1px var(--borda-forte);
+  --grade: rgba(246, 237, 229, 0.08);
+  --serie-gasto: #8f8680;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --fundo: #fafaf9;
+  --fundo: #faf5ef;
   --superficie: #ffffff;
-  --superficie-2: #f4f4f3;
-  --superficie-3: #e9e9e7;
-  --lateral: #f4f4f2;
-  --borda: rgba(20, 20, 15, 0.08);
-  --borda-forte: rgba(20, 20, 15, 0.14);
-  --texto: #18181b;
-  --texto-2: #5f5f66;
-  --texto-3: #66666d; /* 4,5:1 ou mais em todos os fundos */
-  --tinta: #18181b;
-  --tinta-hover: #2c2c31;
+  --superficie-2: #f0e6da;
+  --superficie-3: #e6d9ca;
+  --lateral: #f3eadf;
+  --borda: rgba(42, 28, 19, 0.11);
+  --borda-forte: rgba(42, 28, 19, 0.19);
+  --texto: #2a1c13;
+  --texto-2: #665243;
+  --texto-3: #6c5849; /* 4,5:1 ou mais em todos os fundos */
+  --tinta: #2a1c13;
+  --tinta-hover: #43301f;
   --tinta-texto: #ffffff;
-  --marca: #3654e0;
+  --marca: #a34113;
   --marca-texto: #ffffff;
-  --marca-suave: rgba(54, 84, 224, 0.09);
-  --entrada: #128256;
-  --entrada-suave: rgba(18, 130, 86, 0.09);
-  --alerta: #a06000;
-  --alerta-suave: rgba(196, 128, 0, 0.1);
-  --perigo: #d4343b;
-  --perigo-suave: rgba(212, 52, 59, 0.08);
-  --info: #1f6fb2;
-  --invest: #7047d6;
-  --sombra-flutuante: 0 16px 48px rgba(20, 20, 15, 0.12), 0 0 0 1px var(--borda-forte);
-  --grade: rgba(20, 20, 15, 0.06);
-  --serie-gasto: #6b6b73;
+  --marca-suave: rgba(163, 65, 19, 0.09);
+  --entrada: #0a6b57;
+  --entrada-suave: rgba(10, 107, 87, 0.1);
+  --alerta: #6b5c00;
+  --alerta-suave: rgba(150, 128, 0, 0.13);
+  --perigo: #b01a56;
+  --perigo-suave: rgba(176, 26, 86, 0.08);
+  --info: #1f5f9a;
+  --invest: #335c9f;
+  --sombra-flutuante: 0 16px 48px rgba(42, 28, 19, 0.14), 0 0 0 1px var(--borda-forte);
+  --grade: rgba(42, 28, 19, 0.08);
+  --serie-gasto: #8c837b;
 }
 
 @theme inline {
@@ -876,7 +876,7 @@ body {
     animation: entrar-baixo 220ms var(--ease-suave);
   }
   dialog.folha::backdrop {
-    background: rgba(5, 6, 8, 0.55);
+    background: rgba(18, 9, 4, 0.62);
     animation: aparecer 180ms var(--ease-suave);
   }
   @media (min-width: 768px) {
@@ -1174,7 +1174,7 @@ body {
     color: var(--marca-texto);
   }
 
-  /* Botão de adicionar da barra de baixo: a mesma tecla, no cobalto da marca */
+  /* Botão de adicionar da barra de baixo: a mesma tecla, na terracota da marca */
   .fab-marca {
     background: var(--marca);
     color: var(--marca-texto);

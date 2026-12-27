@@ -19,7 +19,7 @@ export default function Previa() {
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        background: "#3654e0",
+        background: "#a34113",
         color: "#fff",
         padding: "56px 64px",
       }}
