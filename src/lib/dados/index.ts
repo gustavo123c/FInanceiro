@@ -6,4 +6,5 @@ export * from "./conciliacao";
 export * from "./cadastros";
 export * from "./documentos";
 export * from "./casco";
+export * from "./cofrinhos";
 export type { Categoria } from "@/lib/tipos-app";

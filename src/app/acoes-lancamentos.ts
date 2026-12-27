@@ -4,10 +4,12 @@ import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { chaveDuplicata, normalizar } from "@/lib/financas/texto";
 import { lerProcura, nomesQueCasam } from "@/lib/financas/busca";
-import { formatarData, hojeISO } from "@/lib/financas/datas";
+import { fimDoMes, formatarData, hojeISO, inicioDoMes } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { dizerVencimento } from "@/lib/financas/frase";
 import { foraDoNormal } from "@/lib/financas/comparativo";
+import { avisoDoLimite } from "@/lib/financas/limite";
+import { cofrinhoNoTexto } from "@/lib/financas/cofrinhos";
 import { CATEGORIA_CARTAO } from "@/lib/financas/categorias";
 import { erroDoBanco, mensagemSegura, registrarErro } from "@/lib/seguranca";
 import { mesCurto } from "@/lib/financas/periodo";
@@ -21,6 +23,46 @@ async function jaSalvo(supabase: Cliente, envioId: string): Promise<{ ok: true; 
   const { data, error } = await supabase.from("transacoes").select("id, descricao").eq("envio_id", envioId).maybeSingle<{ id: string; descricao: string }>();
   if (error) throw error;
   return data && { ok: true, id: data.id, mensagem: `${data.descricao} já estava salvo` };
+}
+
+async function cofrinhoCitado(supabase: Cliente, texto: string) {
+  const { data } = await supabase.from("cofrinhos").select("id, nome").eq("arquivado", false).returns<{ id: string; nome: string }[]>();
+  return cofrinhoNoTexto(texto, data ?? []);
+}
+
+/** O aviso do limite da categoria, com o que já foi gasto nela no mês do lançamento. */
+async function limiteAoLancar(
+  supabase: Cliente,
+  t: { id: string; categoriaId: string; data: string; gasto: number; ehFatura: boolean },
+): Promise<string | null> {
+  if (t.ehFatura || t.data.slice(0, 7) !== hojeISO().slice(0, 7)) return null;
+  const { data: metas } = await supabase
+    .from("metas")
+    .select("valor_centavos")
+    .eq("tipo", "limite_categoria")
+    .eq("categoria_id", t.categoriaId)
+    .order("valor_centavos")
+    .limit(1)
+    .returns<{ valor_centavos: number }[]>();
+  if (!metas?.length) return null;
+  const { data: doMes, error } = await supabase
+    .from("transacoes")
+    .select("valor_centavos")
+    .eq("tipo", "saida")
+    .eq("categoria_id", t.categoriaId)
+    .neq("status", "cancelado")
+    .eq("eh_pagamento_fatura", false)
+    .neq("id", t.id)
+    .gte("data", inicioDoMes(t.data))
+    .lte("data", fimDoMes(t.data))
+    .returns<{ valor_centavos: number }[]>();
+  if (error || !doMes) return null;
+  return avisoDoLimite({
+    categoria: (await nomeDaCategoria(supabase, t.categoriaId)) ?? "esta categoria",
+    limite: Number(metas[0].valor_centavos),
+    antes: doMes.reduce((s, x) => s + Number(x.valor_centavos), 0),
+    gasto: t.gasto,
+  });
 }
 
 export async function criarLancamento(
@@ -70,9 +112,11 @@ export async function criarLancamento(
         return { ok: false, duplicata: `Já existe "${descricao}" de ${formatarBRL(t.valorCentavos)} em ${formatarData(t.data)}.` };
       }
     }
+    // "Guardei 50 pra viagem" vai para o cofrinho Viagem.
+    const cofrinho = t.tipo === "investimento" ? await cofrinhoCitado(supabase, `${descricao} ${t.pessoa ?? ""}`) : null;
     const { data: criadas, error } = await supabase
       .from("transacoes")
-      .insert(linhas.map((l) => ({ ...l, origem: "manual" })))
+      .insert(linhas.map((l) => ({ ...l, origem: "manual", ...(cofrinho && { cofrinho_id: cofrinho.id }) })))
       .select("id, data")
       .order("data")
       .returns<{ id: string; data: string | null }[]>();
@@ -105,6 +149,7 @@ export async function criarLancamento(
     let mensagem = emAberto
       ? `${descricao} ${formatarBRL(t.valorCentavos)} salvo em aberto, ${dizerVencimento(t.tipo, t.vencimento!, hojeISO())}`
       : `${descricao} ${sinal}${formatarBRL(t.valorCentavos)} salvo${emOutroMes ? ` em ${formatarData(t.data)}` : ""}`;
+    if (cofrinho) mensagem += ` no cofrinho ${cofrinho.nome}`;
     // Gasto bem acima do que costuma ser nessa categoria (últimos 4 meses): avisa junto, sem travar nada.
     if (t.tipo === "saida" && t.categoriaId && t.data) {
       const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
@@ -122,7 +167,9 @@ export async function criarLancamento(
         (hist ?? []).map((h) => Number(h.valor_centavos)),
         (hist ?? []).filter((h) => h.descricao_normalizada === normalizar(descricao)).map((h) => Number(h.valor_centavos)),
       );
-      if (mediana) {
+      const limite = await limiteAoLancar(supabase, { id, categoriaId: t.categoriaId, data: t.data, gasto: t.valorCentavos, ehFatura: t.ehPagamentoFatura });
+      if (limite) mensagem += `. ${limite}`;
+      else if (mediana) {
         const cat = await nomeDaCategoria(supabase, t.categoriaId);
         mensagem += `. Bem acima do normal em ${cat ?? "esta categoria"}: costuma ser ${formatarBRL(mediana)}`;
       }

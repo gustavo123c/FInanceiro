@@ -48,6 +48,15 @@ describe("avisos", () => {
     expect(montarAvisos({ ...base, semana: 50000, semana_anterior: 60000 })).toEqual([]);
     const [a] = montarAvisos({ ...base, hoje: "2026-12-13", semana: 50000, semana_anterior: 60000 });
     expect(a.titulo).toBe("Sua semana: R$ 500,00 em gastos");
-    expect(a.corpo).toBe("17% a menos que na semana anterior. Mandou bem! Toque para ver para onde foi.");
+    expect(a.corpo).toBe("17% a menos que na semana anterior. Mandou bem!");
+  });
+  it("domingo: onde pesou e quanto dá para gastar", () => {
+    const domingo = { ...base, hoje: "2026-12-13", semana: 50000, semana_maior: { categoria: "Lazer", total: 21000 } };
+    const corpo = (x: object) => montarAvisos({ ...domingo, ...x })[0].corpo;
+    // 19 dias até o fim do mês: (570 − 190) ÷ 19 × 7
+    expect(corpo({ sobra_do_mes: 57000, a_pagar_no_mes: 19000 })).toBe("Pesou mais em Lazer: R$ 210,00. Dá para gastar R$ 140,00 nesta semana.");
+    expect(corpo({ sobra_do_mes: 10000, a_pagar_no_mes: 19000 })).toBe("Pesou mais em Lazer: R$ 210,00. O que entrou no mês já está comprometido.");
+    expect(corpo({ hoje: "2026-12-27", sobra_do_mes: 10000, a_pagar_no_mes: 0 })).toContain("Dá para gastar R$ 100,00 até o mês acabar.");
+    expect(corpo({ hoje: "2027-01-03", sobra_do_mes: -5000, a_pagar_no_mes: 0 })).toBe("Pesou mais em Lazer: R$ 210,00.");
   });
 });

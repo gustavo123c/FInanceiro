@@ -1586,3 +1586,39 @@ describe("API para outros programas", () => {
     expect((await como(J, () => db.query(`select id, nome, inicio from public.chaves_api`))).rows.length).toBeGreaterThan(0);
   });
 });
+
+describe("cofrinhos e resumo de domingo", () => {
+  const criar = (quem: string, nome = "Viagem") =>
+    como(quem, () => db.query<{ id: string }>(`insert into public.cofrinhos (nome, objetivo_centavos) values ($1, 200000) returning id`, [nome]));
+
+  it("quem edita cria e altera; ninguém apaga; o autor é quem está logado", async () => {
+    const { id } = (await criar(D)).rows[0];
+    const lido = await como(A, () => db.query<{ usuario_id: string }>(`select usuario_id from public.cofrinhos where id = $1`, [id]));
+    expect(lido.rows[0].usuario_id).toBe(D);
+    await expect(criar(C)).rejects.toThrow(/row-level security/);
+    expect((await como(C, () => db.query(`update public.cofrinhos set nome = 'x' where id = $1`, [id]))).affectedRows).toBe(0);
+    await expect(como(A, () => db.query(`delete from public.cofrinhos where id = $1`, [id]))).rejects.toThrow(/permission denied/);
+    await expect(comoAnon(() => db.query(`select * from public.cofrinhos`))).rejects.toThrow(/permission denied/);
+  });
+
+  it("outra empresa não vê nem liga lançamento ao cofrinho", async () => {
+    const { id } = (await criar(A, "Carro")).rows[0];
+    expect((await como(B, () => db.query(`select 1 from public.cofrinhos where id = $1`, [id]))).rows).toHaveLength(0);
+    const outra = `(select id from public.empresas where id <> (select empresa_id from public.cofrinhos where id = '${id}') limit 1)`;
+    const alheio = await db.query<{ id: string }>(
+      `insert into public.cofrinhos (empresa_id, nome, objetivo_centavos) values (${outra}, 'Alheio', 100) returning id`,
+    );
+    await expect(como(A, () => inserirTransacao(", cofrinho_id", `, '${alheio.rows[0].id}'`))).rejects.toThrow(/transacoes_cofrinho_fk/);
+    expect((await como(A, () => inserirTransacao(", cofrinho_id", `, '${id}'`))).rows).toHaveLength(1);
+  });
+
+  it("os avisos trazem onde a semana pesou e o que sobra", async () => {
+    const r = await comoAnon(() => db.query<{ d: Record<string, unknown>[] }>(`select public.dados_avisos('segredo-teste') d`));
+    expect(r.rows[0].d.length).toBeGreaterThan(0);
+    for (const u of r.rows[0].d) {
+      expect(u).toHaveProperty("semana_maior");
+      expect(typeof u.sobra_do_mes).toBe("number");
+      expect(typeof u.a_pagar_no_mes).toBe("number");
+    }
+  });
+});

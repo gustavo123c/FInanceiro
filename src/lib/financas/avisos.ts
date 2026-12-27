@@ -1,6 +1,6 @@
 // Notificações do dia: contas que vencem amanhã, o que não entrou no prazo, limites de categoria e o resumo de domingo.
 import { formatarBRL } from "./dinheiro";
-import { diaDaSemana } from "./datas";
+import { diaDaSemana, fimDoMes } from "./datas";
 
 export interface DadosAvisoUsuario {
   usuario_id: string;
@@ -12,6 +12,12 @@ export interface DadosAvisoUsuario {
   limites: { id: string; categoria: string; limite: number; gasto: number }[];
   semana: number;
   semana_anterior: number;
+  /** Onde a semana pesou mais. */
+  semana_maior?: { categoria: string; total: number } | null;
+  /** Entrou menos saiu e investiu, do dia 1º até hoje, só o que foi pago. */
+  sobra_do_mes?: number;
+  /** Contas em aberto e fixas até o fim do mês. */
+  a_pagar_no_mes?: number;
 }
 
 export interface Aviso {
@@ -27,6 +33,16 @@ const brl = (c: number) => formatarBRL(c).replace(/ /g, " ");
 
 function lista(nomes: string[]) {
   return nomes.length <= 1 ? (nomes[0] ?? "") : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
+}
+
+/** Quanto dá para gastar nos próximos 7 dias (ou até o mês acabar) sem ficar devendo. */
+function paraGastar(u: DadosAvisoUsuario): string {
+  if (u.sobra_do_mes === undefined) return "";
+  const livre = Number(u.sobra_do_mes) - Number(u.a_pagar_no_mes ?? 0);
+  const dias = Number(fimDoMes(u.hoje).slice(8)) - Number(u.hoje.slice(8)) + 1;
+  // Nos primeiros dias, o que vai entrar costuma ainda não estar lançado.
+  if (livre <= 0) return Number(u.hoje.slice(8)) <= 7 ? "" : "O que entrou no mês já está comprometido.";
+  return dias <= 7 ? `Dá para gastar ${brl(livre)} até o mês acabar.` : `Dá para gastar ${brl(Math.floor((livre / dias) * 7))} nesta semana.`;
 }
 
 export function montarAvisos(u: DadosAvisoUsuario): Aviso[] {
@@ -102,10 +118,12 @@ export function montarAvisos(u: DadosAvisoUsuario): Aviso[] {
       else if (v < 0) comparacao = `${Math.round(-v * 100)}% a menos que na semana anterior. Mandou bem!`;
       else comparacao = `${Math.round(v * 100)}% a mais que na semana anterior.`;
     }
+    const maior = u.semana_maior;
+    const pesou = maior && Number(maior.total) > 0 && semana > 0 ? `Pesou mais em ${maior.categoria}: ${brl(Number(maior.total))}.` : "";
     avisos.push({
       chaves: [`semana:${u.hoje}`],
       titulo: `Sua semana: ${brl(semana)} em gastos`,
-      corpo: `${comparacao} Toque para ver para onde foi.`.trim(),
+      corpo: [comparacao, pesou, paraGastar(u)].filter(Boolean).join(" ") || "Toque para ver para onde foi.",
       url: "/resumo",
       tag: "semana",
     });

@@ -132,6 +132,7 @@ const TABELAS = [
   "transacoes",
   "recorrencias",
   "metas",
+  "cofrinhos",
   "regras_categorizacao",
   "comentarios",
   "anexos",

@@ -6,6 +6,8 @@ import {
   BarChart3,
   BookUser,
   CalendarClock,
+  CalendarDays,
+  CreditCard,
   FileBarChart,
   FileText,
   Gauge,
@@ -13,9 +15,11 @@ import {
   Hourglass,
   Inbox,
   Landmark,
+  LifeBuoy,
   Link2,
   List,
   ListChecks,
+  PiggyBank,
   Settings,
   UserRoundCheck,
 } from "lucide-react";
@@ -53,8 +57,17 @@ const GRUPOS: { titulo: string | null; telas: Tela[] }[] = [
       { href: "/vencimentos", rotulo: "A pagar e a receber", Icone: CalendarClock, contagem: "vencidos" },
       { href: "/transacoes", fila: "espera", rotulo: "Na espera", Icone: Hourglass, contagem: "espera" },
       { href: "/contas", rotulo: "Contas", Icone: Landmark },
+      { href: "/cartao", rotulo: "Cartão de crédito", Icone: CreditCard },
       { href: "/conciliacao", rotulo: "Conciliação", Icone: ListChecks },
       { href: "/bancos", rotulo: "Bancos", Icone: Link2, quando: (d) => d.bancos },
+    ],
+  },
+  {
+    titulo: "Planejar",
+    telas: [
+      { href: "/calendario", rotulo: "Calendário", Icone: CalendarDays },
+      { href: "/cofrinhos", rotulo: "Cofrinhos", Icone: PiggyBank },
+      { href: "/plano", rotulo: "Plano para o azul", Icone: LifeBuoy },
     ],
   },
   {

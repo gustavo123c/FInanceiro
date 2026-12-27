@@ -242,3 +242,12 @@ Decidido sem perguntar, como pedido. O que muda o comportamento de algo que já 
 - Sem saldo de conta e sem nada que entrou ou vai entrar, a previsão some: partiria do zero e diria que o dinheiro já acabou.
 - Até o dia 6, "deve fechar com" usa a média diária dos últimos 90 dias (`gasto-habitual.ts`), a mesma dos "Próximos 30 dias". O ritmo de poucos dias engana, e as duas contas não podem se contradizer.
 - Lançamento salvo com data de outro mês diz a data no aviso, porque some da lista que está na tela.
+
+## Planejar: cartão, calendário, cofrinhos e plano
+
+- **Fatura:** a compra feita no dia do fechamento cai na fatura seguinte. Sem o dia informado, vale o mês do calendário, e a tela não fala em "fatura". Conta como cartão o gasto com a forma "crédito" ou lançado numa conta de cartão.
+- **Cofrinho não tem saldo próprio:** o que está guardado é a soma dos lançamentos ligados a ele (`transacoes.cofrinho_id`): investimento põe, entrada tira. Assim ele nunca diverge do resto do site. Arquiva, não apaga.
+- **Cofrinho citado na frase** ("guardei 50 pra viagem") só é ligado quando um único nome serve.
+- **Calendário:** a sobra é a do mês, como na Visão geral. Conta vencida pesa hoje; valor a receber atrasado não conta.
+- **Plano:** média dos últimos 90 dias, só com uma semana ou mais de lançamentos. Moradia, saúde, educação e contas fixas ficam fora do corte. É conta sobre os gastos da pessoa, e não recomendação.
+- **Limite na hora de lançar** avisa ao chegar a 80% e ao passar, e fica quieto no meio.

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { rotuloDiaLongo } from "@/lib/financas/periodo";
@@ -115,6 +116,16 @@ export function Horizonte({ dias, origem, gastoPorDia }: { dias: DiaHorizonte[];
           </>
         )}
         . Dinheiro que ainda vai entrar só conta se já estiver lançado.
+      </p>
+      <p className="mt-2 flex flex-wrap gap-x-5">
+        {agora.negativo && (
+          <Link href="/plano" className="inline-flex min-h-11 items-center text-[14px] font-medium underline underline-offset-4">
+            Montar um plano
+          </Link>
+        )}
+        <Link href="/calendario" className="inline-flex min-h-11 items-center text-[14px] font-medium underline underline-offset-4">
+          Ver dia a dia
+        </Link>
       </p>
     </section>
   );
