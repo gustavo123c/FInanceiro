@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { usuarioAtual } from "@/lib/supabase/server";
 import { chaveDuplicata, normalizar } from "@/lib/financas/texto";
+import { lerProcura, nomesQueCasam } from "@/lib/financas/busca";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { dizerVencimento } from "@/lib/financas/frase";
@@ -346,19 +347,40 @@ export interface ResultadoBusca {
 
 export async function buscarLancamentos(q: string): Promise<ResultadoBusca[]> {
   const u = await usuarioAtual();
-  const termo = normalizar(q).slice(0, 60);
-  if (!u || termo.length < 2) return [];
-  const { data } = await u.supabase
-    .from("transacoes")
-    .select("id, descricao, data, valor_centavos, tipo, categoria:categorias(nome)")
-    .ilike("descricao_normalizada", `%${termo.replace(/[%_]/g, "")}%`)
-    .neq("status", "cancelado")
-    .order("data", { ascending: false, nullsFirst: true })
-    .limit(12)
-    .returns<
-      { id: string; descricao: string; data: string | null; valor_centavos: number; tipo: DadosLancamento["tipo"]; categoria: { nome: string } | null }[]
-    >();
-  return (data ?? []).map((t) => ({
+  const { palavras, valorCentavos } = lerProcura(q);
+  if (!u || !palavras.length) return [];
+  const base = () =>
+    u.supabase
+      .from("transacoes")
+      .select("id, descricao, data, valor_centavos, tipo, categoria:categorias(nome)")
+      .neq("status", "cancelado")
+      .order("data", { ascending: false, nullsFirst: true })
+      .limit(12);
+  type Linha = {
+    id: string;
+    descricao: string;
+    data: string | null;
+    valor_centavos: number;
+    tipo: DadosLancamento["tipo"];
+    categoria: { nome: string } | null;
+  };
+  const [pelaDescricao, peloValor, categorias, pessoas] = await Promise.all([
+    palavras.reduce((busca, p) => busca.ilike("descricao_normalizada", `%${p}%`), base()).returns<Linha[]>(),
+    valorCentavos ? base().eq("valor_centavos", valorCentavos).returns<Linha[]>() : null,
+    u.supabase.from("categorias").select("id, nome"),
+    u.supabase.from("pessoas").select("id, nome"),
+  ]);
+  if (pelaDescricao.error) throw pelaDescricao.error;
+  const ids = (l: { id: string; nome: string }[] | null) => nomesQueCasam(l ?? [], palavras).map((x) => x.id);
+  const [cats, gente] = [ids(categorias.data), ids(pessoas.data)];
+  const [pelaCategoria, pelaPessoa] = await Promise.all([
+    cats.length ? base().in("categoria_id", cats).returns<Linha[]>() : null,
+    gente.length ? base().in("pessoa_id", gente.slice(0, 50)).returns<Linha[]>() : null,
+  ]);
+  // Primeiro o que tem o nome ou o valor digitado; categoria e pessoa completam a lista.
+  const unicas = new Map<string, Linha>();
+  for (const l of [peloValor, pelaDescricao, pelaPessoa, pelaCategoria]) for (const t of l?.data ?? []) if (!unicas.has(t.id)) unicas.set(t.id, t);
+  return [...unicas.values()].slice(0, 12).map((t) => ({
     id: t.id,
     descricao: t.descricao,
     data: t.data,

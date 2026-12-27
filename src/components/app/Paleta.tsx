@@ -2,7 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, EyeOff, FileSpreadsheet, Mic, PiggyBank, Plus, Search, Sparkles, X, type LucideIcon } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  EyeOff,
+  FileSpreadsheet,
+  Mic,
+  PiggyBank,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Folha } from "@/components/ui/Folha";
 import { buscarLancamentos, type ResultadoBusca } from "@/app/acoes-lancamentos";
 import { normalizar } from "@/lib/financas/texto";
@@ -20,12 +34,35 @@ import { useTelas } from "./telas";
 interface Comando {
   id: string;
   rotulo: string;
+  /** Outros jeitos de pedir a mesma coisa */
+  outros?: string;
+  /** Só aparece quando a pessoa procura: a lista inicial continua curta. */
+  soBusca?: boolean;
   /** Segunda linha, com o que foi entendido do texto */
   detalhe?: string;
   grupo: string;
   Icone: LucideIcon;
   tecla?: string;
   executar: () => void;
+}
+
+/** Partes de Ajustes que se procura pelo nome, e não pela tela. */
+const NOS_AJUSTES: [id: string, rotulo: string, outros: string][] = [
+  ["metas", "Metas e limites", "orcamento"],
+  ["recorrencias", "Contas fixas", "recorrencia assinatura todo mes"],
+  ["categorias", "Categorias", "cor icone"],
+  ["cartao", "Cartão de crédito", "fatura vencimento"],
+  ["pix", "Chave Pix", "cobrar"],
+  ["seguranca", "Senha e duas etapas", "trocar seguranca codigo"],
+  ["aparencia", "Aparência", "tema escuro claro cor animacoes"],
+  ["notificacoes", "Notificações", "aviso lembrete"],
+  ["dados", "Exportar meus dados", "backup copia baixar"],
+];
+
+/** Já em Ajustes, o roteador não avisa a página que só o "#" mudou. */
+function abrirAjuste(id: string, ir: (href: string) => void) {
+  if (window.location.pathname === "/ajustes") window.location.hash = id;
+  else ir(`/ajustes#${id}`);
 }
 
 const VERBO = { saida: "Lançar gasto", entrada: "Lançar entrada", transferencia: "Lançar transferência", investimento: "Lançar investimento" };
@@ -44,6 +81,10 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const [achados, setResultados] = useState<ResultadoBusca[]>([]);
+  /** Para qual texto a última busca respondeu, e se deu certo: antes disso, "nada encontrado" seria mentira. */
+  const [respondida, setRespondida] = useState<{ q: string; falhou: boolean } | null>(null);
+  const procurando = q.trim().length >= 2 && respondida?.q !== q;
+  const falhou = !procurando && q.trim().length >= 2 && !!respondida?.falhou;
   const resultados = q.trim().length >= 2 ? achados : [];
 
   // Limpa a busca a cada abertura (ajuste durante a renderização, sem efeito).
@@ -54,6 +95,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
       setQ("");
       setSel(0);
       setResultados([]);
+      setRespondida(null);
     }
   }
 
@@ -62,8 +104,10 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
     if (q.trim().length < 2) return;
     let vivo = true;
     const t = setTimeout(async () => {
-      const r = await buscarLancamentos(q);
-      if (vivo) setResultados(r);
+      const r = await buscarLancamentos(q).catch(() => null);
+      if (!vivo) return;
+      setResultados(r ?? []);
+      setRespondida({ q, falhou: !r });
     }, 180);
     return () => {
       vivo = false;
@@ -93,13 +137,22 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
       ...telas
         .flatMap((g) => g.telas)
         .map((t) => ({ id: `tela-${t.chave}`, rotulo: `Ir para ${t.rotulo}`, grupo: "Páginas", Icone: t.Icone, executar: () => router.push(t.href) })),
+      ...NOS_AJUSTES.map(([id, rotulo, outros]) => ({
+        id: `ajuste-${id}`,
+        rotulo,
+        outros,
+        grupo: "Ajustes",
+        Icone: Settings,
+        soBusca: true,
+        executar: () => abrirAjuste(id, (href) => router.push(href)),
+      })),
     ];
   }, [router, telas, podeEditar, abrirAdicionar, abrirAssistente]);
 
   const termo = normalizar(q);
   const hoje = hojeISO();
   const intencao = intencaoDaBusca(q, hoje, dados.regras);
-  const achou = termo ? comandos.filter((c) => normalizar(c.rotulo).includes(termo)) : comandos;
+  const achou = termo ? comandos.filter((c) => normalizar(`${c.rotulo} ${c.outros ?? ""}`).includes(termo)) : comandos.filter((c) => !c.soBusca);
   const lancarTexto = (rotulo: string, detalhe: string): Comando => ({
     id: "lancar-texto",
     rotulo,
@@ -136,7 +189,7 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
               resumoDaFrase({ ...intencao.lancar, categoria: categoriaDaLista(intencao.lancar.categoria, nomesCats) }, hoje),
             ),
     );
-  } else if (termo.length > 2 && !achou.length && !resultados.length) agora.push(perguntarTexto);
+  } else if (termo.length > 2 && !achou.length && !resultados.length && !procurando && !falhou) agora.push(perguntarTexto);
   const filtrados = [...agora, ...achou];
   const itens: { chave: string; executar: () => void }[] = [
     ...filtrados.map((c) => ({ chave: c.id, executar: c.executar })),
@@ -260,7 +313,17 @@ export function Paleta({ aberta, onFechar }: { aberta: boolean; onFechar: () => 
             })}
           </div>
         )}
-        {itens.length === 0 && <p className="text-texto-3 px-3 py-8 text-center text-sm">Nada encontrado para “{q}”.</p>}
+        {falhou ? (
+          <p role="status" className="text-texto-2 px-3 py-4 text-center text-sm">
+            Não deu para buscar nos lançamentos. Veja sua conexão e tente de novo.
+          </p>
+        ) : (
+          itens.length === 0 && (
+            <p role="status" className="text-texto-3 px-3 py-8 text-center text-sm">
+              {procurando ? "Procurando…" : `Nada encontrado para “${q}”.`}
+            </p>
+          )
+        )}
       </div>
     </Folha>
   );
