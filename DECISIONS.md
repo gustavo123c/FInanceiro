@@ -277,4 +277,5 @@ Escolhidos entre nove ideias mostradas antes de mudar o site.
 - **Uma cor de destaque.** A terracota marca a ação principal, a seleção e os desenhos (as categorias são tons dela). Verde é só dinheiro que entra, e rosa é só problema. As cores das categorias continuam nos cadastros e nos filtros.
 - **Fonte Instrument Sans** no lugar da Geist, com peso médio nos títulos.
 - **Menu do computador:** as três telas do dia a dia à vista e as outras recolhidas por assunto; o grupo da tela aberta abre sozinho.
+- **Barra de cima do computador** só com mês, Buscar, Pergunte e Novo. O nome da tela já está nela e no menu; compartilhar fica em Empresa → Equipe e acesso. Menu e página têm o mesmo fundo, sem linha entre eles.
 - Seguiu as regras da taste-skill (um foco por tela, sem cartão dentro de cartão, ação junto do que ela muda). Rio, Fios, Pote e Bolhas ficaram: foram escolha de quem usa.

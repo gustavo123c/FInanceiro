@@ -16,7 +16,7 @@ export function useIndicadorDeslizante<C extends HTMLElement = HTMLElement>(chav
     if (!c || !ind) return;
     const posicionar = (animar: boolean) => {
       const alvo = c.querySelector<HTMLElement>('[data-alvo-ativo="true"]');
-      if (!alvo?.offsetWidth) {
+      if (!alvo?.offsetWidth || alvo.closest("details:not([open])")) {
         ind.style.opacity = "0";
         return;
       }

@@ -796,9 +796,10 @@ describe("importação de extratos", () => {
     await importar([it1()], { com_erro: 2, erros: [{ linha: 3, motivo: "Data inválida" }] });
     await como(D, () => db.query(`select public.registrar_falha_sincronizacao($1, null, 'simulado', now(), 'Fora do ar')`, [conta]));
     const h = await como(C, () =>
-      db.query(`select origem, situacao, importadas, ignoradas, com_erro from public.sincronizacoes where conta_id = $1 order by terminada_em desc limit 2`, [
-        conta,
-      ]),
+      db.query(
+        `select origem, situacao, importadas, ignoradas, com_erro from public.sincronizacoes where conta_id = $1 order by terminada_em desc, com_erro limit 2`,
+        [conta],
+      ),
     );
     expect(h.rows).toEqual([
       { origem: "simulado", situacao: "falhou", importadas: 0, ignoradas: 0, com_erro: 0 },

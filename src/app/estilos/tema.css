@@ -13,7 +13,6 @@
   --superficie: #2f2016;
   --superficie-2: #3d2b1f;
   --superficie-3: #4a3627;
-  --lateral: #1f130c;
   --borda: rgba(246, 237, 229, 0.1);
   --borda-forte: rgba(246, 237, 229, 0.17);
   --texto: #f6ede5;
@@ -44,7 +43,6 @@
   --superficie: #ffffff;
   --superficie-2: #f0e6da;
   --superficie-3: #e6d9ca;
-  --lateral: #f3eadf;
   --borda: rgba(42, 28, 19, 0.11);
   --borda-forte: rgba(42, 28, 19, 0.19);
   --texto: #2a1c13;
@@ -79,7 +77,6 @@
   --color-texto: var(--texto);
   --color-texto-2: var(--texto-2);
   --color-texto-3: var(--texto-3);
-  --color-lateral: var(--lateral);
   --color-tinta: var(--tinta);
   --color-tinta-texto: var(--tinta-texto);
   --color-info: var(--info);

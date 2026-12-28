@@ -1,7 +1,7 @@
 /* Lateral, botão de adicionar, avisos, "Pergunte" e dica dos gráficos. */
 @layer components {
   .fundo-lateral {
-    background: var(--lateral);
+    background: var(--fundo);
   }
   .fundo-barra {
     background: var(--fundo);

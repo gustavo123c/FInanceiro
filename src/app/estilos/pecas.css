@@ -97,10 +97,10 @@
     align-items: center;
     gap: 10px;
     position: relative;
-    height: 34px;
+    height: 38px;
     padding: 0 10px;
     border-radius: 9px;
-    font-size: 13.5px;
+    font-size: 15px;
     font-weight: 500;
     color: var(--texto-2);
     transition: color 140ms ease;

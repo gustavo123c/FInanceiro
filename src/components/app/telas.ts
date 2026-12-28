@@ -95,11 +95,6 @@ const GRUPOS: { titulo: string | null; telas: Tela[] }[] = [
   },
 ];
 
-export const tituloDaTela = (caminho: string) =>
-  caminho.startsWith("/adicionar")
-    ? "Importar planilha"
-    : (GRUPOS.flatMap((g) => g.telas).find((t) => !t.fila && t.href !== "/" && caminho.startsWith(t.href))?.rotulo ?? "Visão geral");
-
 export interface TelaPronta {
   chave: string;
   href: string;

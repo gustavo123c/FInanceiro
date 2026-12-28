@@ -2,8 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ChevronDown, ChevronsUpDown, Eye, EyeOff, Keyboard, LogOut, Plus, Search, Settings, Share2, Sparkles, Users } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Eye, EyeOff, Keyboard, LogOut, Plus, Search, Settings, Sparkles, Users } from "lucide-react";
 import { sair } from "@/app/acoes-sessao";
 import { limparPaginasOffline } from "@/lib/fila-offline";
 import { alternarPrivado, assinarPreferencias, privadoAtivo } from "@/lib/preferencias";
@@ -15,7 +14,7 @@ import { ItemAnimacoes } from "./ItemAnimacoes";
 import { useApp } from "./contexto";
 import { SeletorEmpresa } from "./SeletorEmpresa";
 import { SeletorMes } from "./Header";
-import { tituloDaTela, useTelas } from "./telas";
+import { useTelas } from "./telas";
 import { useFora } from "./useFora";
 
 function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
@@ -106,7 +105,7 @@ export function Lateral({ onAtalhos }: { onAtalhos: () => void }) {
   const { caixa, indicador } = useIndicadorDeslizante<HTMLElement>(ativa, true);
 
   return (
-    <aside className="border-borda fundo-lateral fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r lg:flex">
+    <aside className="fundo-lateral fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col lg:flex">
       <div className="flex items-center gap-2 px-4 pt-4 pb-2">
         <span className="logo-marca size-7 rounded-[7px]">
           <SimboloSaldo className="size-4" />
@@ -139,18 +138,16 @@ export function Lateral({ onAtalhos }: { onAtalhos: () => void }) {
         ))}
       </nav>
 
-      <div className="border-borda border-t p-2.5">
+      <div className="p-2.5">
         <CartaoUsuario onAtalhos={onAtalhos} />
       </div>
     </aside>
   );
 }
 
-/** Barra superior do computador: contexto da página, período, busca, equipe e ação principal. */
+/** Barra superior do computador: período, busca e ação principal. O nome da tela já está nela e no menu; a equipe, no menu. */
 export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
-  const caminho = usePathname();
-  const { dados, abrirAdicionar, abrirCompartilhar, abrirAssistente, podeEditar } = useApp();
-  const titulo = tituloDaTela(caminho);
+  const { abrirAdicionar, abrirAssistente, podeEditar } = useApp();
   const mac = useSyncExternalStore(
     () => () => {},
     () => /Mac|iPhone|iPad/.test(navigator.platform),
@@ -158,36 +155,17 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
   );
 
   return (
-    <div className="nao-imprimir border-borda fundo-barra sticky top-0 z-20 hidden h-14 items-center gap-3 border-b px-6 lg:flex">
-      <nav aria-label="Você está em" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
-        {/* Falta espaço: quem encolhe é a empresa, que já está no menu ao lado. O nome da tela fica inteiro. */}
-        <span className="text-texto-3 min-w-0 truncate max-xl:hidden">{dados.empresa.nome}</span>
-        <span className="text-texto-3 max-xl:hidden" aria-hidden>
-          /
-        </span>
-        <span className="shrink-0 font-medium whitespace-nowrap">{titulo}</span>
-      </nav>
-      <div className="ml-2">
-        <SeletorMes compacto />
-      </div>
+    <div className="nao-imprimir fundo-barra sticky top-0 z-20 hidden h-16 items-center gap-2 px-8 lg:flex">
+      <SeletorMes compacto />
       <div className="flex-1" />
-      <button
-        type="button"
-        onClick={onBuscar}
-        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
-        className="border-borda-forte text-texto-3 hover:bg-superficie-2 hover:text-texto-2 flex h-8 shrink-0 items-center gap-2 rounded-lg border px-2.5 text-[13px] whitespace-nowrap xl:w-[220px]"
-      >
-        <Search className="size-3.5" aria-hidden /> <span className="max-xl:sr-only">Buscar, lançar…</span>
-        <kbd aria-hidden className="ml-auto hidden xl:inline">
+      <button type="button" onClick={onBuscar} aria-keyshortcuts={mac ? "Meta+K" : "Control+K"} className="btn btn-fantasma btn-sm gap-1.5">
+        <Search className="size-3.5" aria-hidden /> Buscar
+        <kbd aria-hidden className="hidden xl:inline">
           {mac ? "⌘K" : "Ctrl K"}
         </kbd>
       </button>
       <button type="button" onClick={abrirAssistente} className="btn btn-fantasma btn-sm gap-1.5" data-dica="Perguntar sobre seus gastos">
         <Sparkles className="size-3.5" aria-hidden /> Pergunte
-      </button>
-      <button type="button" onClick={abrirCompartilhar} className="btn btn-fantasma btn-sm gap-2">
-        <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />
-        <Share2 className="size-3.5" aria-hidden /> <span className="max-xl:sr-only">Compartilhar</span>
       </button>
       {podeEditar && (
         <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario btn-sm" data-dica="Novo lançamento (N)">
