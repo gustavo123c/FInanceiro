@@ -80,10 +80,7 @@ export function SecaoMetas({ metas, rotuloMes }: { metas: MetaAjustes[]; rotuloM
                   aria-valuenow={Math.round(Math.min(1, Math.max(0, f)) * 100)}
                   aria-label={m.nome}
                 >
-                  <div
-                    className="h-full rounded-full transition-[width] duration-300"
-                    style={{ width: `${Math.min(100, Math.max(0, f * 100))}%`, background: cor }}
-                  />
+                  <div className="barra-cresce h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, f * 100))}%`, background: cor }} />
                 </div>
                 <p className="text-texto-3 mt-1 flex items-center gap-1 text-[12px]">
                   {estourou ? (

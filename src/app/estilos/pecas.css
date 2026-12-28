@@ -24,7 +24,6 @@
     white-space: nowrap;
     border-bottom: 1.5px solid var(--borda-forte);
     padding-bottom: 1px;
-    transition: border-color 150ms var(--ease-suave);
   }
   .frase-palavra:hover > span {
     border-color: var(--texto-2);
@@ -103,7 +102,6 @@
     font-size: 15px;
     font-weight: 500;
     color: var(--texto-2);
-    transition: color 140ms ease;
   }
   .nav-item:hover {
     color: var(--texto);
@@ -121,19 +119,15 @@
     background: var(--superficie-3);
   }
 
-  /* Skeleton */
+  /* Carregando: o bloco respira (só opacidade) */
   .esqueleto {
-    background: linear-gradient(90deg, var(--superficie-2) 0%, var(--superficie-3) 50%, var(--superficie-2) 100%);
-    background-size: 200% 100%;
-    animation: brilho 1.4s var(--ease-suave) infinite;
+    background: var(--superficie-3);
+    animation: respirar 900ms ease-in-out infinite alternate;
     border-radius: 8px;
   }
-  @keyframes brilho {
+  @keyframes respirar {
     from {
-      background-position: 200% 0;
-    }
-    to {
-      background-position: -200% 0;
+      opacity: 0.4;
     }
   }
 }

@@ -95,12 +95,12 @@
   --font-mono: var(--font-geist-mono);
   --radius-card: 14px;
   --radius-modal: 18px;
-  --ease-suave: cubic-bezier(0.2, 0, 0, 1);
-  --ease-saida: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-saida: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
-  --sai: cubic-bezier(0.23, 1, 0.32, 1);
+  --sai: cubic-bezier(0.22, 1, 0.36, 1);
   --move: cubic-bezier(0.77, 0, 0.175, 1);
   background: var(--fundo);
   color: var(--texto);

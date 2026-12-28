@@ -38,11 +38,11 @@
   dialog.folha[open] {
     display: flex;
     flex-direction: column;
-    animation: entrar-baixo 220ms var(--ease-suave);
+    animation: folha-sobe 220ms var(--sai);
   }
   dialog.folha::backdrop {
     background: rgba(18, 9, 4, 0.62);
-    animation: aparecer 180ms var(--ease-suave);
+    animation: aparecer 180ms var(--sai);
   }
   @media (min-width: 768px) {
     dialog.folha-centro {
@@ -65,7 +65,7 @@
       border-radius: 0;
     }
     dialog.folha-lado[open] {
-      animation: entrar-direita 220ms var(--ease-suave);
+      animation: entrar-direita 220ms var(--sai);
     }
     dialog.folha-topo {
       inset: 12vh 0 auto 0;
@@ -94,13 +94,12 @@
     position: relative;
   }
   @media (hover: hover) {
-    [data-dica]:hover::after,
-    [data-dica]:focus-visible::after {
+    [data-dica]::after {
       content: attr(data-dica);
+      display: none;
       position: absolute;
       top: calc(100% + 8px);
       left: 50%;
-      transform: translateX(-50%);
       padding: 4px 8px;
       border-radius: 8px;
       background: var(--tinta);
@@ -110,7 +109,24 @@
       white-space: nowrap;
       pointer-events: none;
       z-index: 50;
-      animation: aparecer 150ms var(--ease-suave) 300ms both;
+      opacity: 0;
+      transform: translate(-50%, -4px);
+      /* Sai junto com o mouse: "display" espera o esmaecer terminar. */
+      transition:
+        opacity 150ms var(--sai),
+        transform 150ms var(--sai),
+        display 150ms allow-discrete;
+    }
+    [data-dica]:hover::after,
+    [data-dica]:focus-visible::after {
+      display: block;
+      opacity: 1;
+      transform: translate(-50%, 0);
+      transition-delay: 300ms, 300ms, 0ms;
+      @starting-style {
+        opacity: 0;
+        transform: translate(-50%, -4px);
+      }
     }
   }
 
@@ -240,19 +256,6 @@
     }
     .trilho > * {
       scroll-snap-align: start;
-    }
-  }
-
-  /* Toque: retorno imediato ao apertar (linhas, blocos de categoria) */
-  .toque {
-    transition:
-      transform 120ms var(--ease-suave),
-      background-color 150ms var(--ease-suave);
-  }
-  @media (hover: none) {
-    .toque:active {
-      transform: scale(0.98);
-      background: var(--superficie-2);
     }
   }
 }

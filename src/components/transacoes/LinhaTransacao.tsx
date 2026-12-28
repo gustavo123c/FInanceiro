@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Ban, CheckCheck, Copy, Pencil, Repeat, Paperclip } from "lucide-react";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import { contaComoSaida } from "@/lib/financas/calculos";
+import { anotarVizinhos } from "@/components/ui/movimento";
 import { ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "@/components/app/contexto";
 import { Avatar, IconePrioridade, SeloStatus } from "@/components/ui/Equipe";
@@ -38,6 +40,7 @@ export function LinhaTransacao({
   const [dx, setDx] = useState(0);
   const [arrastando, setArrastando] = useState(false);
   const [saindo, setSaindo] = useState(false);
+  const li = useRef<HTMLLIElement>(null);
   const passouDoPonto = useRef(false);
   const inicio = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
   // Segurar a linha (toque longo) seleciona; o clique que vem logo depois é ignorado.
@@ -104,9 +107,13 @@ export function LinhaTransacao({
             inicio.current = null;
             if (dx <= -LIMIAR_DESLIZE) {
               // A linha sai pela esquerda e some; o aviso traz "Desfazer".
-              setSaindo(true);
               setDx(-window.innerWidth);
-              setTimeout(() => void cancelar([t.id]), 220);
+              setTimeout(() => {
+                const acompanhar = anotarVizinhos(li.current!);
+                flushSync(() => setSaindo(true));
+                acompanhar();
+                void cancelar([t.id]);
+              }, 200);
               return;
             }
             if (dx >= LIMIAR_DESLIZE) void duplicar(t.id);
@@ -137,7 +144,7 @@ export function LinhaTransacao({
   }
 
   return (
-    <li className={`relative overflow-hidden rounded-lg ${saindo ? "linha-saindo" : ""}`}>
+    <li ref={li} className={`relative overflow-hidden rounded-lg ${saindo ? "hidden" : ""}`}>
       {deslizar && dx !== 0 && (
         <div
           aria-hidden
@@ -169,13 +176,13 @@ export function LinhaTransacao({
           dx || !arrastando
             ? {
                 transform: dx ? `translateX(${dx}px)` : undefined,
-                transition: arrastando ? "none" : "transform 380ms var(--ease-saida), background-color 150ms",
+                transition: arrastando ? "none" : "transform 220ms var(--sai)",
               }
             : undefined
         }
-        className={`linha bg-fundo hover:bg-superficie-2 toque relative flex items-center gap-3 px-1 transition-[background-color] duration-150 md:px-2 ${
+        className={`linha bg-fundo toque flex items-center gap-3 px-1 md:px-2 ${
           destacado === t.id ? "recem-criado" : ""
-        } ${selecao?.marcada ? "bg-marca-suave hover:bg-marca-suave" : ""}`}
+        } ${selecao?.marcada ? "bg-marca-suave before:hidden" : ""}`}
       >
         {selecao && (
           <input

@@ -110,7 +110,7 @@ export function BotaoMicrofone({ ouvindo, onClick, className = "" }: { ouvindo: 
       onClick={onClick}
       aria-pressed={ouvindo}
       aria-label={ouvindo ? "Parar de ouvir" : "Falar o lançamento"}
-      className={`toque relative grid size-11 shrink-0 place-items-center rounded-full transition-colors ${
+      className={`toque relative grid size-11 shrink-0 place-items-center rounded-full ${
         ouvindo ? "bg-perigo text-white" : "text-marca hover:bg-marca-suave"
       } ${className}`}
     >

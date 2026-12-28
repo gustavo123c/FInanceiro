@@ -46,7 +46,10 @@ export function RespostaPergunta({ resposta: r, onSair }: { resposta: RespostaAs
                 </span>
               </div>
               <div className="bg-superficie-3 mt-1 h-1.5 overflow-hidden rounded-full" aria-hidden>
-                <div className="h-full rounded-full" style={{ width: `${Math.max(b.valor > 0 ? 2 : 0, (b.valor / maior) * 100)}%`, background: cor(b.nome) }} />
+                <div
+                  className="barra-cresce h-full rounded-full"
+                  style={{ width: `${Math.max(b.valor > 0 ? 2 : 0, (b.valor / maior) * 100)}%`, background: cor(b.nome) }}
+                />
               </div>
             </li>
           ))}

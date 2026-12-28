@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useState, useTransition } from "react";
 import { Ban, Copy, Split } from "lucide-react";
+import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import { Folha } from "@/components/ui/Folha";
 import { aplicarCategoriaSemelhantes, atualizarLancamento, contarSemelhantes } from "@/app/acoes-lancamentos";
 import { hojeISO } from "@/lib/financas/datas";
@@ -52,6 +53,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
   }
 
   const t = transacao;
+  const { caixa: abas, indicador } = useIndicadorDeslizante<HTMLDivElement>(`${aba}-${t?.id}`, false, '[aria-selected="true"]');
 
   function salvar() {
     if (!t || !estado) return;
@@ -168,7 +170,9 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
           className="border-borda bg-superficie sticky top-0 z-10 flex items-center gap-1 border-b px-5 md:px-6"
           role="tablist"
           aria-label="Seções do lançamento"
+          ref={abas}
         >
+          <span ref={indicador} className="indicador-deslizante indicador-linha" aria-hidden />
           {(
             [
               ["detalhes", "Detalhes"],
@@ -182,7 +186,7 @@ export function PainelEdicao({ transacao, onFechar }: { transacao: TransacaoVist
               role="tab"
               aria-selected={aba === id}
               onClick={() => setAba(id)}
-              className={`-mb-px flex h-10 items-center gap-1.5 border-b-2 px-2 text-[13px] font-medium ${aba === id ? "border-texto text-texto" : "text-texto-2 hover:text-texto border-transparent"}`}
+              className={`flex h-10 items-center gap-1.5 px-2 text-[13px] font-medium ${aba === id ? "text-texto" : "text-texto-2 hover:text-texto"}`}
             >
               {rotulo}
               {id === "atividade" && !!comentarios && <span className="valor bg-superficie-3 rounded px-1.5 text-[12px]">{comentarios}</span>}

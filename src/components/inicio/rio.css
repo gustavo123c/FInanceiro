@@ -27,35 +27,58 @@
 .rio-leito {
   position: relative;
 }
+/* O rio corre da nascente até a foz ao chegar: a janela entra pela esquerda e o desenho anda ao contrário, na mesma medida,
+   então ele fica parado e só vai sendo descoberto. */
+.rio-cortina {
+  width: calc(100% - 118px);
+  height: 100%;
+  overflow: hidden;
+  animation: rio-descobre 520ms var(--sai) 80ms backwards;
+}
+.rio-cortina > div {
+  height: 100%;
+  animation: rio-segura 520ms var(--sai) 80ms backwards;
+}
+@keyframes rio-descobre {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes rio-segura {
+  from {
+    transform: translateX(100%);
+  }
+}
 .rio-leito svg {
   display: block;
-  width: calc(100% - 118px);
+  width: 100%;
   height: 100%;
 }
 .rio-braco {
   cursor: pointer;
-  transition: opacity 240ms ease;
+  transition: opacity 200ms var(--sai);
   -webkit-tap-highlight-color: transparent;
 }
-.rio-agua,
-.rio-corrente {
-  transition: d 300ms var(--sai);
-}
-/* A água corre devagar: mostra o sentido do dinheiro. Fora ela, só a água do pote (planejar.css) se mexe sem parar. */
-.rio-corrente {
-  fill: none;
-  stroke: var(--fundo);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 12 40;
-  vector-effect: non-scaling-stroke;
-  opacity: 0.3;
+/* A luz passa devagar sobre a água: mostra o sentido do dinheiro. Fora ela, só a água do pote (planejar.css) se mexe sem parar. */
+.rio-luz {
   pointer-events: none;
-  animation: rio-corre 3s linear infinite;
+}
+.rio-corrente {
+  animation: rio-corre 4.5s linear infinite;
 }
 @keyframes rio-corre {
   to {
-    stroke-dashoffset: -52;
+    transform: translateX(150px);
+  }
+}
+/* Os nomes surgem quando a água chega neles */
+.rio-leito .rio-nome {
+  animation: rio-nome 200ms var(--sai) backwards;
+  animation-delay: calc(260ms + var(--i, 0) * 50ms);
+}
+@keyframes rio-nome {
+  from {
+    opacity: 0;
   }
 }
 .rio-nome {
@@ -106,9 +129,4 @@
   .rio-nome:hover .rio-rotulo {
     color: var(--texto);
   }
-}
-
-:root[data-movimento="reduzido"] :is(.rio-agua, .rio-corrente, .rio-braco) {
-  animation: none;
-  transition: none;
 }

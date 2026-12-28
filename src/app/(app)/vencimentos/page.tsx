@@ -6,6 +6,7 @@ import { EsqueletoPagina } from "@/components/Esqueleto";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
 import { Destaque } from "@/components/ui/Destaque";
 import { Recolher } from "@/components/ui/Recolher";
+import { TrilhoAbas } from "@/components/ui/TrilhoAbas";
 import { BotaoNovaConta, ListaContas } from "@/components/vencimentos/ListaContas";
 import { exigirComDados, lerTransacoes, saldosDasContas } from "@/lib/dados";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -84,7 +85,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
         <BotaoNovaConta tipo={tipo} hoje={hoje} />
       </div>
 
-      <nav aria-label="Tipo" className="bg-superficie-2 grid max-w-xs grid-cols-2 gap-1 rounded-[10px] p-1">
+      <TrilhoAbas rotulo="Tipo" atual={tipo} marca="pilula" className="bg-superficie-2 grid max-w-xs grid-cols-2 gap-1 rounded-[10px] p-1">
         {(
           [
             ["pagar", "A pagar", tipo === "saida"],
@@ -95,12 +96,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
             key={v}
             href={link({ tipo: v })}
             aria-current={ativo ? "page" : undefined}
-            className={`flex h-11 items-center justify-center rounded-lg text-[14px] font-medium md:h-9 ${ativo ? "bg-superficie text-texto shadow-sm" : "text-texto-2 hover:text-texto"}`}
+            className={`relative flex h-11 items-center justify-center rounded-lg text-[14px] font-medium md:h-9 ${ativo ? "text-texto" : "text-texto-2 hover:text-texto"}`}
           >
             {r}
           </Link>
         ))}
-      </nav>
+      </TrilhoAbas>
 
       <Destaque rotulo="Em aberto" centavos={total(emAberto)}>
         {vencidas.length > 0 ? (

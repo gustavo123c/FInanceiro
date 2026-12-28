@@ -39,11 +39,7 @@ export function AbasFilas({ fila }: { fila: Fila | null }) {
   if (filas.length < 2) return null;
   return (
     <nav ref={abas} aria-label="Visões" className="trilho relative -mx-4 mb-4 flex gap-1 overflow-x-auto px-4 md:-mx-3 md:px-0">
-      <span
-        ref={sublinhado}
-        className="indicador-deslizante sublinhado-marca pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full opacity-0"
-        aria-hidden
-      />
+      <span ref={sublinhado} className="indicador-deslizante indicador-linha" aria-hidden />
       {filas.map((f) => {
         const ativa = f.id === fila;
         return (
@@ -58,7 +54,7 @@ export function AbasFilas({ fila }: { fila: Fila | null }) {
               e.currentTarget.setAttribute("data-alvo-ativo", "true");
               setToqueAba((n) => n + 1);
             }}
-            className={`-mb-px flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14px] font-medium transition-colors md:h-10 ${
+            className={`-mb-px flex h-11 shrink-0 items-center gap-1.5 px-3 text-[14px] font-medium md:h-10 ${
               ativa ? "text-texto" : "text-texto-2 hover:text-texto"
             }`}
           >

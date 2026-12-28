@@ -222,7 +222,7 @@ export function BarraInferior() {
     >
       <div ref={caixa} className="relative flex items-center px-1">
         {/* Uma pílula só, que desliza até a aba tocada */}
-        <span ref={pilula} className="indicador-deslizante bg-marca-suave pointer-events-none absolute top-0 left-0 rounded-full opacity-0" aria-hidden />
+        <span ref={pilula} className="indicador-deslizante bg-marca-suave rounded-full" aria-hidden />
         <Aba t={inicio} rotulo="Início" />
         <Aba t={lancamentos} />
         {podeEditar ? (

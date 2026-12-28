@@ -17,20 +17,12 @@
   .fab-marca {
     background: var(--marca);
     color: var(--marca-texto);
-    transition: transform 140ms var(--sai);
-  }
-  .fab-marca:active {
-    transform: scale(0.96);
   }
 
   /* Aviso (toast) */
   .aviso-toast {
     background: var(--tinta);
     color: var(--tinta-texto);
-  }
-
-  .sublinhado-marca {
-    background: var(--texto);
   }
 
   /* "Pergunte": conversa sobre os próprios números */
@@ -49,14 +41,12 @@
     padding: 8px 10px;
     text-align: left;
     font-size: 14.5px;
-    transition: background-color 160ms var(--ease-suave);
   }
   .pergunta-pronta:hover {
     background: var(--superficie-2);
   }
   .pergunta-seta {
     color: var(--texto-3);
-    transition: color 160ms var(--ease-suave);
   }
   .pergunta-pronta:hover .pergunta-seta {
     color: var(--marca);

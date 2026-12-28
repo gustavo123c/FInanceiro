@@ -258,14 +258,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorios
           <BotaoImprimir />
         </div>
       </div>
-      <TrilhoAbas rotulo="Relatório" atual={rel} className="nao-imprimir trilho -mx-4 flex gap-5 overflow-x-auto px-4 md:mx-0 md:px-0">
+      <TrilhoAbas rotulo="Relatório" atual={rel} marca="linha" className="nao-imprimir trilho -mx-4 flex gap-5 overflow-x-auto px-4 md:mx-0 md:px-0">
         {Object.entries(RELATORIOS).map(([id, rotulo]) => (
           <Link
             key={id}
             href={link("/relatorios", id)}
             scroll={false}
             aria-current={id === rel ? "page" : undefined}
-            className={`flex min-h-11 shrink-0 items-center text-[15px] font-medium underline-offset-8 ${id === rel ? "text-texto decoration-marca underline decoration-2" : "text-texto-2 hover:text-texto"}`}
+            className={`flex min-h-11 shrink-0 items-center text-[15px] font-medium ${id === rel ? "text-texto" : "text-texto-2 hover:text-texto"}`}
           >
             {rotulo}
           </Link>

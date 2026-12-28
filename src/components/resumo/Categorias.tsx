@@ -33,7 +33,7 @@ export function Categorias({
             <span className="tabular text-texto-3 w-9 text-right text-[13px]">{pct(c.participacao)}</span>
           </span>
           <span className="mt-2 mr-12 block h-1.5" aria-hidden>
-            <span className="bg-marca block h-full rounded-full" style={{ width: `${Math.max(1, (c.total / maxCat) * 100)}%` }} />
+            <span className="bg-marca barra-cresce block h-full rounded-full" style={{ width: `${Math.max(1, (c.total / maxCat) * 100)}%` }} />
           </span>
         </Link>
       </li>

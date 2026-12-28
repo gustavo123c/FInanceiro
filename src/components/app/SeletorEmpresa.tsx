@@ -51,7 +51,7 @@ export function SeletorEmpresa({ aoTrocar }: { aoTrocar?: () => void }) {
         onClick={() => setAberto(!aberto)}
         aria-expanded={aberto}
         aria-haspopup="menu"
-        className="hover:bg-superficie-2 flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors"
+        className="hover:bg-superficie-2 flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left"
       >
         <LogoEmpresa nome={dados.empresa.nome} logoUrl={dados.empresa.logo_url} tamanho={28} />
         <span className="min-w-0 flex-1">

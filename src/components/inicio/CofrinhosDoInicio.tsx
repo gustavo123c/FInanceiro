@@ -21,7 +21,7 @@ export function CofrinhosDoInicio({ cofrinhos, hoje }: { cofrinhos: CofrinhoComS
               </div>
               <div className="bg-superficie-2 mt-1.5 h-1.5 rounded-full" aria-hidden>
                 <div
-                  className="h-full rounded-full"
+                  className="barra-cresce h-full rounded-full"
                   style={{ width: `${Math.max(2, s.fracao * 100)}%`, background: s.ritmo === "completo" ? "var(--entrada)" : "var(--marca)" }}
                 />
               </div>

@@ -4,6 +4,7 @@ import { useId } from "react";
 import type { DadosApp, Prioridade, StatusLancamento, TransacaoVista } from "@/lib/tipos-app";
 import type { FormaPagamento, TipoMovimento } from "@/lib/financas/tipos";
 import type { DadosLancamento } from "@/lib/acoes-comum";
+import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import { CATEGORIA_CARTAO } from "@/lib/financas/categorias";
 
 export interface EstadoLancamento {
@@ -131,8 +132,10 @@ export function aoTrocarConta(
 }
 
 export function AbasTipo({ tipo, onTipo }: { tipo: TipoMovimento; onTipo: (t: TipoMovimento) => void }) {
+  const { caixa, indicador } = useIndicadorDeslizante<HTMLDivElement>(tipo, true, '[aria-selected="true"]');
   return (
-    <div role="tablist" aria-label="Tipo de lançamento" className="bg-superficie-2 grid grid-cols-4 gap-1 rounded-[10px] p-1">
+    <div ref={caixa} role="tablist" aria-label="Tipo de lançamento" className="bg-superficie-2 relative grid grid-cols-4 gap-1 rounded-[10px] p-1">
+      <span ref={indicador} className="indicador-deslizante indicador-pilula" aria-hidden />
       {TIPOS.map((t) => (
         <button
           key={t.valor}
@@ -140,8 +143,8 @@ export function AbasTipo({ tipo, onTipo }: { tipo: TipoMovimento; onTipo: (t: Ti
           role="tab"
           aria-selected={tipo === t.valor}
           onClick={() => onTipo(t.valor)}
-          className={`h-11 truncate rounded-lg px-1 text-[14px] font-medium transition-colors duration-150 md:h-9 md:text-[13px] ${
-            tipo === t.valor ? "bg-superficie text-texto shadow-sm" : "text-texto-2 hover:text-texto"
+          className={`relative h-11 truncate rounded-lg px-1 text-[14px] font-medium md:h-9 md:text-[13px] ${
+            tipo === t.valor ? "text-texto" : "text-texto-2 hover:text-texto"
           }`}
         >
           {t.rotulo}

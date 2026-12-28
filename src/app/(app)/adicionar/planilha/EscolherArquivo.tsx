@@ -19,7 +19,7 @@ export function EscolherArquivo({ lendo, onEscolher: escolher }: { lendo: boolea
           setArrastando(false);
           escolher(e.dataTransfer.files[0]);
         }}
-        className={`flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center transition-colors duration-150 ${arrastando ? "border-marca bg-marca-suave" : "border-borda-forte"}`}
+        className={`flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center ${arrastando ? "border-marca bg-marca-suave" : "border-borda-forte"}`}
       >
         <Upload className="text-texto-2 size-7" aria-hidden />
         <span className="text-lg font-semibold">{lendo ? "Lendo o arquivo…" : "Escolher arquivo"}</span>

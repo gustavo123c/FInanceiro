@@ -279,3 +279,13 @@ Escolhidos entre nove ideias mostradas antes de mudar o site.
 - **Menu do computador:** as três telas do dia a dia à vista e as outras recolhidas por assunto; o grupo da tela aberta abre sozinho.
 - **Barra de cima do computador** só com mês, Buscar, Pergunte e Novo. O nome da tela já está nela e no menu; compartilhar fica em Empresa → Equipe e acesso. Menu e página têm o mesmo fundo, sem linha entre eles.
 - Seguiu as regras da taste-skill (um foco por tela, sem cartão dentro de cartão, ação junto do que ela muda). Rio, Fios, Pote e Bolhas ficaram: foram escolha de quem usa.
+
+## 28/12/2026: camada de movimento
+
+- **Só `transform` e `opacity`.** Cor, borda e tamanho mudam na hora. O fundo que acende sob o mouse é uma camada própria que muda de opacidade. Exceção: a página inicial pública ainda usa `clip-path` em duas cenas.
+- **Uma curva** (`--sai`, `cubic-bezier(0.22, 1, 0.36, 1)`) e **150 a 220 ms** no que responde à pessoa. Só o que chega uma vez passa disso: o número da tela (480 ms), as barras (420 ms) e o Rio (520 ms).
+- **Chegada em cascata** (10 px, 50 ms entre um e outro) só nos quatro primeiros blocos. Quando os blocos são colunas, `data-chegar` na grade leva a cascata para elas.
+- **Abrir um detalhe não anima altura:** o espaço muda de uma vez, o conteúdo surge e o que está abaixo desliza até o novo lugar (`DetalhesSuaves` e `anotarVizinhos`). A linha cancelada com o dedo usa o mesmo.
+- **Abas:** um indicador só, que desliza e estica até a escolhida (`useIndicadorDeslizante`; em página do servidor, `TrilhoAbas` com `marca`).
+- **O Rio** se descobre da nascente até a foz e tem uma luz que passa pela água, no lugar dos tracinhos.
+- **Movimento reduzido:** nada anda, e janelas e avisos só esmaecem. No computador, quem está assim por causa do sistema recebe um aviso, uma única vez, com o botão para ligar.

@@ -40,7 +40,6 @@
     border-radius: 10px;
     font-size: 16px;
     font-weight: 500;
-    transition: background-color 150ms ease;
   }
   .dobra > summary > h2 {
     min-width: 0;
@@ -62,21 +61,12 @@
     height: 16px;
     flex: none;
     color: var(--texto-3);
-    transition: transform 200ms var(--sai);
   }
   .dobra[open] > summary {
     font-weight: 600;
   }
-  .dobra[open] > summary > .dobra-seta {
-    transform: rotate(180deg);
-  }
   .dobra-corpo {
     padding: 4px 0 28px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .dobra > summary:hover {
-      background: var(--superficie);
-    }
   }
 
   /* A explicação de uma conta */

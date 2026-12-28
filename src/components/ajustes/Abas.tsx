@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 
 export interface Aba {
   id: string;
@@ -13,6 +14,8 @@ export interface Aba {
 /** Ajustes por assunto. A aba vem do endereço: /ajustes#metas abre "Lançamentos", abre Metas e rola até lá. */
 export function AbasAjustes({ abas }: { abas: Aba[] }) {
   const [ativa, setAtiva] = useState(abas[0].id);
+
+  const { caixa, indicador } = useIndicadorDeslizante<HTMLDivElement>(ativa, false, '[aria-selected="true"]');
 
   useEffect(() => {
     const ir = (hash: string) => {
@@ -63,8 +66,10 @@ export function AbasAjustes({ abas }: { abas: Aba[] }) {
       <div
         role="tablist"
         aria-label="Assuntos"
-        className="trilho fundo-barra sticky top-16 z-20 -mx-4 mt-4 flex gap-5 overflow-x-auto px-4 md:mx-0 md:px-0 lg:top-14"
+        className="trilho fundo-barra sticky top-16 z-20 -mx-4 mt-4 flex gap-5 overflow-x-auto px-4 md:mx-0 md:px-0"
+        ref={caixa}
       >
+        <span ref={indicador} className="indicador-deslizante indicador-linha" aria-hidden />
         {abas.map((a, i) => (
           <button
             key={a.id}
@@ -84,7 +89,7 @@ export function AbasAjustes({ abas }: { abas: Aba[] }) {
               escolher(proxima);
               document.getElementById(`aba-${proxima}`)?.focus();
             }}
-            className={`h-12 shrink-0 border-b-2 text-[15px] whitespace-nowrap ${a.id === ativa ? "border-marca font-semibold" : "text-texto-2 hover:text-texto border-transparent"}`}
+            className={`h-12 shrink-0 text-[15px] whitespace-nowrap ${a.id === ativa ? "font-semibold" : "text-texto-2 hover:text-texto"}`}
           >
             {a.rotulo}
           </button>

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { DadosApp, TransacaoVista } from "@/lib/tipos-app";
 import type { TipoMovimento } from "@/lib/financas/tipos";
 import { cancelarLancamentos, duplicarLancamento, reabrirLancamentos } from "@/app/acoes-lancamentos";
-import { alternarPrivado } from "@/lib/preferencias";
+import { alternarPrivado, aplicarMovimento, avisarMovimentoParado } from "@/lib/preferencias";
 import { Contexto, type AvisoToast, type ContextoApp } from "./contexto";
 import { Toasts, type ToastAtivo } from "./Toasts";
 import { BarraInferior, Header } from "./Header";
@@ -16,6 +16,7 @@ import { BarraTopo, Lateral } from "./Lateral";
 import { NavegacaoFluida } from "./NavegacaoFluida";
 import { BancosEmDia } from "./BancosEmDia";
 import { Conexao } from "./Conexao";
+import { DetalhesSuaves } from "./DetalhesSuaves";
 import { TransicaoMes } from "./TransicaoMes";
 import { PuxarAtualizar } from "./PuxarAtualizar";
 import { semQueda } from "@/lib/acao-cliente";
@@ -136,6 +137,16 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
     setAdicionar({ aberta: true, tipo: preenchido?.lido?.tipo ?? "saida", voz: falar, preenchido });
   }, [dados.papel]);
 
+  // No computador é comum o sistema desligar as animações sem a pessoa saber: diz uma vez por que o site está parado.
+  useEffect(() => {
+    if (avisarMovimentoParado())
+      toast({
+        mensagem: "As animações estão paradas porque este computador pede menos movimento.",
+        duracao: 15000,
+        acao: { rotulo: "Ligar no Saldo", executar: () => aplicarMovimento("completo") },
+      });
+  }, [toast]);
+
   // Atalhos globais
   useEffect(() => {
     const ao = (e: KeyboardEvent) => {
@@ -190,6 +201,7 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         </div>
         <BarraInferior />
         <TransicaoMes />
+        <DetalhesSuaves />
         <PuxarAtualizar />
         <BancosEmDia />
         {(livre || compartilhar) && <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />}

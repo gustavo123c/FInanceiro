@@ -85,7 +85,7 @@ export function AnexosDoRegistro({ tipo, id, onContagem }: NonNullable<Vinculo> 
             )}
           </p>
           <div className="bg-superficie-3 mt-1.5 h-1.5 overflow-hidden rounded-full">
-            <div className="bg-marca h-full rounded-full transition-[width]" style={{ width: `${Math.max(4, Math.round(envio.parte * 100))}%` }} />
+            <div className="bg-marca h-full rounded-full" style={{ width: `${Math.max(4, Math.round(envio.parte * 100))}%` }} />
           </div>
         </div>
       )}

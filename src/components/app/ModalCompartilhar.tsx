@@ -114,7 +114,7 @@ function Convidar({ onCriado }: { onCriado: (acesso: { usuario: string; senha: s
           {ORDEM_PAPEIS.map((p) => (
             <label
               key={p}
-              className={`cursor-pointer rounded-lg border p-2.5 transition-colors ${papel === p ? "border-texto bg-superficie-2" : "border-borda-forte hover:bg-superficie-2"}`}
+              className={`cursor-pointer rounded-lg border p-2.5 ${papel === p ? "border-texto bg-superficie-2" : "border-borda-forte hover:bg-superficie-2"}`}
             >
               <input type="radio" name="papel" value={p} checked={papel === p} onChange={() => setPapel(p)} className="sr-only" />
               <span className="flex items-center gap-1.5 text-[13px] font-medium">

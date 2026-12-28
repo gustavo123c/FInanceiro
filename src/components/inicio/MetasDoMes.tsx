@@ -20,7 +20,10 @@ function Barra({ m, mes }: { m: MetaDoMes; mes: string }) {
         </span>
       </div>
       <div className="bg-superficie-2 mt-1.5 h-1.5 rounded-full">
-        <div className={`h-full rounded-full ${batida ? "meta-batida" : ""}`} style={{ width: `${Math.max(2, Math.min(1, f) * 100)}%`, background: cor }} />
+        <div
+          className={`barra-cresce h-full rounded-full ${batida ? "meta-batida" : ""}`}
+          style={{ width: `${Math.max(2, Math.min(1, f) * 100)}%`, background: cor }}
+        />
       </div>
       {(estourou || perto || batida || !limite) && (
         <p

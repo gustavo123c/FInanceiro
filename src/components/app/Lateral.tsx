@@ -117,7 +117,7 @@ export function Lateral({ onAtalhos }: { onAtalhos: () => void }) {
       </div>
 
       <nav ref={caixa} aria-label="Principal" className="relative flex-1 space-y-1 overflow-y-auto px-2.5 py-2">
-        <span ref={indicador} className="nav-marca indicador-deslizante pointer-events-none absolute top-0 left-0 opacity-0" aria-hidden />
+        <span ref={indicador} className="nav-marca indicador-deslizante" aria-hidden />
         {grupos.map((g) => (
           <Grupo key={g.titulo} titulo={g.titulo} aberto={g.telas.some((t) => t.ativa)} espera={g.telas.reduce((s, t) => s + t.contagem, 0)}>
             {g.telas.map((t) => (

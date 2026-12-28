@@ -153,7 +153,7 @@ function Categorias({ estado, dados, escolher }: { estado: EstadoLancamento; dad
               type="button"
               aria-pressed={sel}
               onClick={() => escolher({ categoriaId: sel ? null : c.id, categoriaManual: true })}
-              className={`toque flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-1.5 text-center text-[12.5px] leading-tight transition-colors duration-150 ${
+              className={`toque flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-1.5 text-center text-[12.5px] leading-tight ${
                 sel ? "bg-marca-suave text-texto ring-marca ring-2" : "text-texto-2 hover:bg-superficie-2"
               }`}
             >

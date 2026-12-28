@@ -1,16 +1,164 @@
 /* Tudo o que anda na tela, e o que acontece quando a pessoa prefere menos movimento. */
 @layer components {
-  /* Destaque breve na linha recém-criada */
-  @keyframes destaque {
-    0% {
-      background: var(--marca-suave);
-    }
-    100% {
-      background: transparent;
+  /* Regras da casa: só transform e opacity andam; uma curva (--sai); 150 a 220ms no que responde à pessoa.
+     O movimento mostra para onde olhar ou de onde a coisa veio. Se não faz uma das duas, não entra. */
+
+  /* ---------- Responder ao toque: botões, abas, etiquetas e linhas ---------- */
+  .btn,
+  .chip,
+  .toque,
+  .fab-marca,
+  [role="tab"] {
+    transition:
+      transform 160ms var(--sai),
+      opacity 160ms var(--sai);
+  }
+  .btn:active:not(:disabled),
+  .chip:active,
+  .fab-marca:active {
+    transform: scale(0.96);
+  }
+  .toque:active,
+  [role="tab"]:active {
+    transform: scale(0.985);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled, :active),
+    .chip:hover:not(:active) {
+      transform: translateY(-1px);
     }
   }
-  .recem-criado {
-    animation: destaque 1.8s var(--ease-suave);
+
+  /* O fundo que acende sob o mouse é uma camada própria: muda a opacidade dela, e não a cor da linha. */
+  .linha-toque,
+  .linha,
+  .pergunta-pronta,
+  .dobra > summary {
+    position: relative;
+    isolation: isolate;
+  }
+  .linha-toque::before,
+  .linha::before,
+  .pergunta-pronta::before,
+  .dobra > summary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--superficie-2);
+    opacity: 0;
+    transition: opacity 150ms var(--sai);
+    pointer-events: none;
+  }
+  .linha-toque > svg:last-child,
+  .linha-resumo > svg:last-child,
+  .nav-item > svg:first-child,
+  .pergunta-seta,
+  .dobra-seta {
+    transition: transform 200ms var(--sai);
+  }
+  .dobra[open] > summary > .dobra-seta {
+    transform: rotate(180deg);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.linha-toque, .linha, .pergunta-pronta):hover::before {
+      opacity: 1;
+    }
+    .dobra > summary:hover::before {
+      opacity: 0.6;
+    }
+    /* A seta aponta para onde o clique leva. */
+    :is(.linha-toque, .linha-resumo):hover > svg:last-child,
+    .nav-item:hover > svg:first-child,
+    .pergunta-pronta:hover .pergunta-seta {
+      transform: translateX(2px);
+    }
+    .dobra:not([open]) > summary:hover > .dobra-seta {
+      transform: translateY(2px);
+    }
+  }
+  @media (hover: none) {
+    :is(.linha-toque, .linha, .pergunta-pronta):active::before {
+      opacity: 1;
+    }
+  }
+
+  /* ---------- Chegar: os primeiros blocos da tela, um depois do outro ---------- */
+  @keyframes chegar {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  #conteudo > div:not([aria-busy]) > :nth-child(-n + 4):not([data-chegar]),
+  #conteudo > div:not([aria-busy]) > [data-chegar] > :nth-child(-n + 4) {
+    animation: chegar 220ms var(--sai) backwards;
+  }
+  #conteudo > div > :nth-child(2):not([data-chegar]),
+  [data-chegar] > :nth-child(1) {
+    animation-delay: 50ms !important;
+  }
+  #conteudo > div > :nth-child(3),
+  [data-chegar] > :nth-child(2) {
+    animation-delay: 100ms !important;
+  }
+  #conteudo > div > :nth-child(4) {
+    animation-delay: 150ms !important;
+  }
+
+  /* O número da tela rola até o valor uma vez, ao chegar */
+  @keyframes rolar {
+    from {
+      transform: none;
+    }
+  }
+  .numero-chega .numero-fita {
+    animation: rolar 480ms var(--sai) 60ms backwards;
+  }
+
+  /* Barra de proporção: cresce da esquerda */
+  @keyframes crescer {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .barra-cresce {
+    transform-origin: left;
+    animation: crescer 420ms var(--sai) 80ms backwards;
+  }
+
+  /* Detalhes que se abrem: o conteúdo surge enquanto o resto desliza (DetalhesSuaves.tsx) */
+  @keyframes revelar {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+  details[open] > summary ~ * {
+    animation: revelar 200ms var(--sai) 40ms backwards;
+  }
+  /* Troca de aba dentro da mesma tela */
+  [role="tabpanel"]:not([hidden]) {
+    animation: chegar 200ms var(--sai);
+  }
+
+  /* Linha recém-criada: acende e apaga */
+  @keyframes acender {
+    from {
+      opacity: 1;
+    }
+  }
+  .recem-criado::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--marca-suave);
+    opacity: 0;
+    animation: acender 1.8s var(--sai);
+    pointer-events: none;
   }
 
   @keyframes entrar-baixo {
@@ -23,9 +171,15 @@
       opacity: 1;
     }
   }
+  @keyframes folha-sobe {
+    from {
+      transform: translateY(48px);
+      opacity: 0;
+    }
+  }
   @keyframes entrar-direita {
     from {
-      transform: translateX(24px);
+      transform: translateX(48px);
       opacity: 0;
     }
     to {
@@ -45,12 +199,10 @@
     animation: entrar-baixo 220ms var(--ease-suave);
   }
 
-  /* ---------------------------------------------------------------- movimento
-     Curvas: saída rápida e pouso suave (--ease-saida); telas, listas e gráficos aparecem prontos; só anda o que muda de valor ou de lugar. */
   @keyframes descer-sair {
     to {
       opacity: 0;
-      transform: translateY(24px);
+      transform: translateY(48px);
     }
   }
   @keyframes sumir {
@@ -84,34 +236,26 @@
     background: var(--perigo);
     animation: onda 1.1s var(--ease-saida) infinite;
   }
-  @keyframes pilula {
-    from {
-      transform: scaleX(0.4);
-      opacity: 0;
-    }
-  }
-
-  /* Linha excluída deslizando: some e o espaço fecha */
-  .linha-saindo {
-    max-height: 96px;
-    animation: linha-fecha 260ms var(--ease-suave) 120ms forwards;
-  }
-  @keyframes linha-fecha {
-    to {
-      opacity: 0;
-      max-height: 0;
-      margin-block: 0;
-    }
-  }
-
-  /* Pílula/sublinhado que desliza até a aba ativa (ver Indicador.tsx) */
+  /* Pílula ou sublinhado que desliza até a aba ativa: quem anda é Indicador.tsx */
   .indicador-deslizante {
-    transition:
-      transform 280ms var(--sai),
-      width 280ms var(--sai),
-      height 280ms var(--sai),
-      opacity 200ms linear;
-    will-change: transform;
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transform-origin: 0 0;
+    transition: opacity 150ms linear;
+    pointer-events: none;
+  }
+  .indicador-linha {
+    top: auto;
+    bottom: 0;
+    height: 2px;
+    background: var(--marca);
+  }
+  .indicador-pilula {
+    border-radius: 8px;
+    background: var(--superficie);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
   }
 
   /* Nome do mês no topo: entra pelo lado para onde você foi */
@@ -169,11 +313,6 @@
     background-color: var(--entrada) !important;
   }
 
-  /* Barra inferior: a pílula da aba ativa "abre" */
-  .aba-pilula[data-ativa="true"] {
-    animation: pilula 260ms var(--ease-saida);
-  }
-
   /* Navegando: barra de progresso no topo e a tela atual esmaece (só se demorar) */
   .barra-progresso {
     position: fixed;
@@ -210,10 +349,10 @@
 
   /* Janelas também animam ao fechar (ver Folha.tsx) */
   dialog.folha[data-fechando] {
-    animation: descer-sair 200ms var(--ease-suave) forwards;
+    animation: descer-sair 180ms var(--sai) forwards;
   }
   dialog.folha[data-fechando]::backdrop {
-    animation: sumir 200ms var(--ease-suave) forwards;
+    animation: sumir 180ms var(--sai) forwards;
   }
   @media (min-width: 768px) {
     dialog.folha-centro[data-fechando] {
@@ -223,42 +362,39 @@
       animation: zoom-sair 140ms var(--ease-suave) forwards;
     }
     dialog.folha-lado[data-fechando] {
-      animation: sair-direita 200ms var(--ease-suave) forwards;
+      animation: sair-direita 180ms var(--sai) forwards;
     }
   }
 
   /* Movimento reduzido: vem do aparelho ou da opção "Animações" (ver preferencias.ts).
-     Nada desliza, gira ou cresce; as coisas só esmaecem. */
+     Nada desliza, rola ou cresce; janelas, menus e avisos só esmaecem. */
   :root[data-movimento="reduzido"] {
+    :where(.area-principal, aside, nav, dialog.folha) *,
+    :where(.area-principal, aside, nav, dialog.folha) *::before,
+    :where(.area-principal, aside, nav, dialog.folha) *::after {
+      animation: none !important;
+      transition-property: opacity, display !important;
+    }
+    .btn:is(:hover, :active),
+    .chip:is(:hover, :active),
+    .toque:active,
+    .fab-marca:active,
+    [role="tab"]:active,
+    :is(.linha-toque, .linha-resumo):hover > svg:last-child,
+    .nav-item:hover > svg:first-child,
+    .pergunta-pronta:hover .pergunta-seta,
+    .dobra:not([open]) > summary:hover > .dobra-seta {
+      transform: none !important;
+    }
     .anim-baixo,
     .menu,
-    dialog.folha[open] {
-      animation-name: aparecer !important;
-      animation-duration: 180ms !important;
+    dialog.folha[open],
+    dialog.folha[open]::backdrop {
+      animation: aparecer 180ms linear !important;
     }
-    dialog.folha[data-fechando] {
-      animation-name: sumir !important;
-    }
-    .mes-rotulo,
-    .aba-pilula[data-ativa="true"],
-    .esqueleto {
-      animation: none !important;
-    }
-    .btn,
-    .fab-marca,
-    .toque {
-      transition-property: background-color, border-color, color, opacity;
-    }
-    .btn:active:not(:disabled),
-    .fab-marca:active,
-    .toque:active {
-      transform: none;
-    }
-    .numero-fita {
-      transition: none;
-    }
-    .indicador-deslizante {
-      transition: opacity 150ms linear !important;
+    dialog.folha[data-fechando],
+    dialog.folha[data-fechando]::backdrop {
+      animation: sumir 180ms linear forwards !important;
     }
   }
 }

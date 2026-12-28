@@ -115,7 +115,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
         {d.ultimoMes && <MesAnterior {...d.ultimoMes} className="w-full text-[15px]" />}
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-12">
+      <div data-chegar className="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
           <RioDoMes nomeMes={mes} totais={r} maiores={d.top}>
             {d.comparacao && (

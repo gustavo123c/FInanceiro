@@ -272,7 +272,7 @@ export function Atividade({ transacaoId, onContagem }: { transacaoId: string; on
 
       {podeEditar && (
         <form
-          className="border-borda-forte focus-within:border-marca bg-superficie flex items-end gap-2 rounded-lg border p-2 transition-colors"
+          className="border-borda-forte focus-within:border-marca bg-superficie flex items-end gap-2 rounded-lg border p-2"
           onSubmit={(e) => {
             e.preventDefault();
             enviar();

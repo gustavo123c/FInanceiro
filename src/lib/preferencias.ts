@@ -69,3 +69,11 @@ export function aplicarMovimento(m: Movimento) {
 export function movimentoReduzido(): boolean {
   return document.documentElement.dataset.movimento === "reduzido";
 }
+
+/** Verdadeiro uma única vez por navegador: no computador, com as animações desligadas pelo sistema e sem escolha feita no site. */
+export function avisarMovimentoParado(): boolean {
+  if (!movimentoReduzido() || !matchMedia("(min-width: 1024px)").matches) return false;
+  if (localStorage.getItem("movimento") || localStorage.getItem("movimento-avisado")) return false;
+  localStorage.setItem("movimento-avisado", "1");
+  return true;
+}

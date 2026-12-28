@@ -21,7 +21,7 @@ export function SeletorModoCartao({ valor, aoMudar, nome }: { valor: Modo; aoMud
       {OPCOES_CARTAO.map((o) => (
         <label
           key={o.valor}
-          className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors duration-150 ${
+          className={`flex cursor-pointer gap-3 rounded-xl border p-4 ${
             valor === o.valor ? "border-marca bg-marca-suave" : "border-borda-forte hover:bg-superficie-2"
           }`}
         >
