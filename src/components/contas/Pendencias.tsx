@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
 import { conciliarPares, ignorarItens, reabrirItens, rejeitarSugestao, voltarSugestao } from "@/app/acoes-contas";
 import { useApp } from "@/components/app/contexto";
+import { Dobra } from "@/components/ui/Dobra";
 import { ValorLiquido } from "@/components/ui/Valor";
 import type { DadosConciliacao } from "@/lib/dados";
 import { efeitoNoPar, sugerirPares } from "@/lib/financas/conciliacao";
@@ -64,22 +65,22 @@ export function PendenciasDaConta({
     );
 
   return (
-    <section aria-label={conta.nome} className="solta">
-      <Link href={`/contas/${conta.id}`} className="linha-toque border-borda flex items-center gap-3 border-b py-3">
+    <section aria-label={conta.nome}>
+      <Link href={`/contas/${conta.id}`} className="linha-toque flex items-center gap-3 py-3">
         <span className="min-w-0 flex-1">
           <h2 className="titulo-secao truncate">{conta.nome}</h2>
           <span className="text-texto-2 block text-[13px]">
             {pendentes.length} {pendentes.length === 1 ? "item" : "itens"} do extrato para conciliar{pares.length > 0 && `, ${pares.length} com sugestão`}
           </span>
         </span>
-        <span className="text-marca text-[13px] font-medium">Abrir conta</span>
+        <span className="sr-only">Abrir conta</span>
         <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
       </Link>
       {podeEditar && antigos.length > 0 && (
         <DeAntes quantos={antigos.length} desde={desde!} ocupado={ocupado} onIgnorar={() => ignorar(antigos.map((i) => i.id))} />
       )}
       {podeEditar && certos.length > 1 && (
-        <div className="border-borda flex flex-wrap items-center justify-between gap-3 border-b py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           <p className="text-texto-2 min-w-0 flex-1 basis-52 text-[13px]">{certos.length} já estão nos seus lançamentos, com o mesmo valor e data próxima.</p>
           <button type="button" className="btn btn-primario btn-sm" disabled={ocupado} onClick={() => confirmar(certos)}>
             <Check className="size-4" aria-hidden /> Confirmar {quais(certos.length, pares.length)}
@@ -104,21 +105,27 @@ export function PendenciasDaConta({
             }
           />
         ))}
-        {soltos.slice(0, MOSTRAR).map((i) => (
-          <li key={i.id} className="flex flex-wrap items-baseline gap-x-3 py-3 text-[14px]">
-            <span className="min-w-0 flex-1 truncate">{descricaoLimpa(i.descricao)}</span>
-            <ValorLiquido centavos={i.valorCentavos} className="font-medium" />
-            <span className="text-texto-3 w-full text-[12.5px]">{dataCurta(i.data)} · Sem lançamento parecido</span>
-          </li>
-        ))}
       </ul>
-      {(pares.length > MOSTRAR || soltos.length > 0) && (
-        <Link
-          href={`/contas/${conta.id}`}
-          className="text-marca border-borda flex min-h-11 items-center justify-center border-t px-4 text-center text-[13px] font-medium"
-        >
-          {pares.length > MOSTRAR ? `Ver as ${pares.length} sugestões e o resto em ${conta.nome}` : `Lançar o que falta em ${conta.nome}`}
+      {pares.length > MOSTRAR && (
+        <Link href={`/contas/${conta.id}`} className="text-marca flex min-h-11 items-center text-[15px] font-medium hover:underline">
+          Ver as {pares.length} sugestões
         </Link>
+      )}
+      {soltos.length > 0 && (
+        <Dobra titulo="Sem lançamento parecido" valor={soltos.length} aberta={!pares.length && !antigos.length}>
+          <ul>
+            {soltos.slice(0, MOSTRAR).map((i) => (
+              <li key={i.id} className="flex items-baseline gap-3 py-2.5 text-[15px]">
+                <span className="text-texto-3 w-12 shrink-0 text-[13px]">{dataCurta(i.data)}</span>
+                <span className="min-w-0 flex-1 truncate">{descricaoLimpa(i.descricao)}</span>
+                <ValorLiquido centavos={i.valorCentavos} className="font-medium" />
+              </li>
+            ))}
+          </ul>
+          <Link href={`/contas/${conta.id}`} className="text-marca flex min-h-11 items-center text-[15px] font-medium hover:underline">
+            Lançar o que falta em {conta.nome}
+          </Link>
+        </Dobra>
       )}
     </section>
   );

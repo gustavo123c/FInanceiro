@@ -1,4 +1,7 @@
 /* Impressão / PDF dos relatórios: só o conteúdo, em papel branco */
+.somente-impressao {
+  display: none;
+}
 @media print {
   :root,
   :root[data-theme="dark"] {
@@ -15,6 +18,12 @@
   .nao-imprimir,
   [role="toolbar"] {
     display: none !important;
+  }
+  .somente-impressao {
+    display: block;
+  }
+  .dobra-seta {
+    display: none;
   }
   .area-principal {
     padding-left: 0 !important;

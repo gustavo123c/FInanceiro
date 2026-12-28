@@ -4,7 +4,14 @@ import { useState } from "react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { ALTURA_DOS_FIOS, type Fio, type FiosDoCartao } from "@/lib/financas/fios";
 
-const CORES = ["#2b98a4", "#8f70d8", "#c9568f", "#3f7fe0", "#7d8f2e"];
+/** Tons da mesma terra, bem separados no claro e no escuro. O nome de cada fio está no botão embaixo. */
+const CORES = [
+  "color-mix(in oklab, var(--marca) 58%, var(--fundo))",
+  "color-mix(in oklab, var(--tinta) 62%, var(--fundo))",
+  "color-mix(in oklab, var(--marca) 45%, var(--tinta))",
+  "color-mix(in oklab, var(--tinta) 34%, var(--fundo))",
+  "var(--tinta)",
+];
 
 /** Cada compra parcelada é um fio que segue pelos meses e acaba quando termina de pagar. */
 export function FiosDasParcelas({ dados, nomes, comprometido }: { dados: FiosDoCartao; nomes: string[]; comprometido: number }) {

@@ -2,34 +2,35 @@
 
 import { useTransition } from "react";
 import { useApp } from "@/components/app/contexto";
+import { Dobra } from "@/components/ui/Dobra";
 import { semQueda } from "@/lib/acao-cliente";
 
+/** Um assunto dos Ajustes, recolhido até ser tocado. Um link com #id abre o assunto (ver Abas.tsx). */
 export function Secao({
   id,
   titulo,
   descricao,
   acao,
+  aberta,
   children,
 }: {
   id: string;
   titulo: string;
   descricao?: string;
   acao?: React.ReactNode;
+  aberta?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`t-${id}`} className="painel scroll-mt-36">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={`t-${id}`} className="text-[20px] font-semibold tracking-tight">
-            {titulo}
-          </h2>
-          {descricao && <p className="text-texto-2 mt-0.5 text-[13px]">{descricao}</p>}
+    <Dobra id={id} titulo={titulo} aberta={aberta} className="scroll-mt-36">
+      {(descricao || acao) && (
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          {descricao && <p className="text-texto-2 max-w-[60ch] min-w-0 text-[15px] text-pretty">{descricao}</p>}
+          {acao}
         </div>
-        {acao}
-      </div>
+      )}
       {children}
-    </section>
+    </Dobra>
   );
 }
 

@@ -30,10 +30,9 @@ async function Conteudo() {
   const saldo = comSaldo.length ? comSaldo.reduce((s, c) => s + c.saldo, 0) : calcularResumo(filtrarPeriodo(movs, inicioDoMes(hoje), hoje), modo).saldo;
   const base = baseDoPlano(movs, recorrencias, hoje, modo);
   return (
-    <div className="mx-auto max-w-[760px] space-y-6">
+    <div className="mx-auto max-w-[760px] space-y-10">
       <div>
         <h1 className="titulo-pagina">Plano para o azul</h1>
-        <p className="text-texto-2 text-[13px]">Uma conta feita com os seus próprios gastos.</p>
       </div>
       {base ? (
         <PlanoParaOAzul base={base} saldo={saldo} doMes={!comSaldo.length} hoje={hoje} sugerido={corteQueBasta(base, saldo, hoje)} />

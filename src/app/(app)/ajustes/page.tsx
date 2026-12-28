@@ -121,12 +121,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     {
       id: "aba-empresa",
       rotulo: "Empresa",
-      secoes: [
-        ["empresa", "Dados da empresa"],
-        ["equipe", "Equipe e permissões"],
-        ["empreendimentos", "Empreendimentos"],
-        ["centros", "Centros de custo"],
-      ],
+      secoes: ["empresa", "equipe", "empreendimentos", "centros"],
       conteudo: (
         <>
           <SecaoEmpresa />
@@ -139,15 +134,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     {
       id: "aba-lancamentos",
       rotulo: "Lançamentos",
-      secoes: [
-        ["categorias", "Categorias"],
-        ["contas", "Contas e cartões"],
-        ["recorrencias", "Contas fixas"],
-        ["metas", "Metas"],
-        ["pessoas", "Pessoas"],
-        ["cartao", "Cartão de crédito"],
-        ["pix", "Pix para cobrar"],
-      ],
+      secoes: ["categorias", "contas", "recorrencias", "metas", "pessoas", "cartao", "pix"],
       conteudo: (
         <>
           <SecaoCategorias categorias={categorias.map((c) => ({ ...c, usos: nUsos.get(c.id) ?? 0 }))} />
@@ -163,11 +150,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     {
       id: "aba-conta",
       rotulo: "Conta e segurança",
-      secoes: [
-        ["conta", "Minha conta"],
-        ["seguranca", "Segurança"],
-        ["notificacoes", "Notificações"],
-      ],
+      secoes: ["conta", "seguranca", "notificacoes"],
       conteudo: (
         <>
           <SecaoConta />
@@ -179,20 +162,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/ajustes">[
     {
       id: "aba-integracoes",
       rotulo: "Integrações",
-      secoes: [
-        ["chaves", "Chaves de acesso"],
-        ["como-usar", "Como usar"],
-      ],
+      secoes: ["chaves", "como-usar"],
       conteudo: <SecaoIntegracoes chaves={chavesV} pedirSenha={pedirSenha} site={ENDERECO} />,
     },
     {
       id: "aba-dados",
       rotulo: "Aparência e dados",
-      secoes: [
-        ["aparencia", "Aparência"],
-        ["dados", "Seus dados"],
-        ["perigo", "Excluir conta"],
-      ],
+      secoes: ["aparencia", "dados", "perigo"],
       conteudo: (
         <>
           <SecaoAparencia />

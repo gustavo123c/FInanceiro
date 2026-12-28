@@ -266,3 +266,15 @@ Escolhidos entre nove ideias mostradas antes de mudar o site.
 - **Fios (Cartão):** cada compra parcelada segue pelos meses; quem acaba depois fica por cima. Mostra até seis meses e quatro ou cinco compras; o resto vira "Outras parcelas" e "Depois de…", sem perder valor (`fios.ts`).
 - **Pote (Cofrinhos):** grande quando há um só, pequeno ao lado do texto quando há vários. O desenho não diz nada que o texto não diga.
 - **Bolhas (Calendário):** a área é o dinheiro que se mexeu. Abaixo de 15% do maior dia, a cor fica clara, para salário e contas se destacarem. O aro rosa é saldo negativo. A sobra do dia aparece ao tocar.
+
+## 28/12/2026: menos na tela ("documento alinhado")
+
+- **Um número por tela.** `Destaque` (ou o Rio, na Visão geral) é o único número grande. O nome da tela é pequeno: só localiza.
+- **O resto numa linha.** `Dobra` mostra o nome do assunto e a resposta curta à direita ("Limites e metas · Tudo dentro") e abre ao tocar. É um `<details>` comum: funciona sem JavaScript, sai aberto na impressão, e nos Ajustes o endereço com `#id` abre o assunto certo.
+- **Explicações em `ComoFunciona`.** Nada sumiu, mas quem confia no número não precisa ler como ele foi feito.
+- **Período e filtros num botão (`Recolher`)**, com o que está valendo escrito nele. Em Lançamentos, os dez filtros ficam na janela "Filtrar" também no computador, e só os que estão em uso aparecem na tela.
+- **Espaço no lugar de linhas.** Saíram a linha forte de cada bloco, os contornos dos botões e o quadradinho colorido de cada lançamento. Linha fina só entre dias e em tabela.
+- **Uma cor de destaque.** A terracota marca a ação principal, a seleção e os desenhos (as categorias são tons dela). Verde é só dinheiro que entra, e rosa é só problema. As cores das categorias continuam nos cadastros e nos filtros.
+- **Fonte Instrument Sans** no lugar da Geist, com peso médio nos títulos.
+- **Menu do computador:** as três telas do dia a dia à vista e as outras recolhidas por assunto; o grupo da tela aberta abre sozinho.
+- Seguiu as regras da taste-skill (um foco por tela, sem cartão dentro de cartão, ação junto do que ela muda). Rio, Fios, Pote e Bolhas ficaram: foram escolha de quem usa.

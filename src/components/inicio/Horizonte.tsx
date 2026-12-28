@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { rotuloDiaLongo } from "@/lib/financas/periodo";
 import { comCompra, pontoMaisBaixo, type DiaHorizonte } from "@/lib/financas/horizonte";
+import { ComoFunciona, Dobra } from "@/components/ui/Dobra";
 import { GraficoHorizonte } from "@/components/graficos/GraficoHorizonte";
 
 const PARCELAS = [1, 2, 3, 4, 5, 6, 8, 10, 12];
@@ -31,40 +32,41 @@ export function Horizonte({ dias, origem, gastoPorDia }: { dias: DiaHorizonte[];
   const aperto = (iso: string) => (iso === hoje ? "O dia mais apertado é hoje:" : `No dia mais apertado, ${dia(iso)},`);
 
   return (
-    <section className="painel" aria-labelledby="titulo-horizonte">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 id="titulo-horizonte" className="titulo-secao">
-          Próximos {alcance} dias
-        </h2>
-        <div role="group" aria-label="Até quando" className="flex gap-1.5">
+    <Dobra
+      titulo="Próximos dias"
+      valor={vistos[0].saldo < 0 ? "Já no vermelho" : agora.negativo ? `Dá até ${dia(agora.negativo.data)}` : "O dinheiro dá"}
+      tom={agora.negativo ? "text-perigo" : ""}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div role="group" aria-label="Até quando" className="order-last flex gap-1.5">
           {[30, 90].map((n) => (
             <button key={n} type="button" className="chip" aria-pressed={alcance === n} data-ativo={alcance === n} onClick={() => setAlcance(n)}>
               {n} dias
             </button>
           ))}
         </div>
+        <p className="text-[16px] text-pretty">
+          {vistos[0].saldo < 0 ? (
+            <>
+              O saldo já está negativo em <b className="valor text-perigo font-semibold">{formatarBRL(-vistos[0].saldo)}</b>.
+            </>
+          ) : agora.negativo ? (
+            <>
+              O dinheiro acaba <b className="text-perigo font-semibold">{quando(agora.negativo.data)}</b>.
+            </>
+          ) : (
+            <>
+              O dinheiro dá. {aperto(agora.menor.data)} sobram <b className="valor font-semibold">{formatarBRL(agora.menor.saldo)}</b>.
+            </>
+          )}
+        </p>
       </div>
-      <p className="mt-2 text-[16px] text-pretty">
-        {vistos[0].saldo < 0 ? (
-          <>
-            O saldo já está negativo em <b className="valor text-perigo font-semibold">{formatarBRL(-vistos[0].saldo)}</b>.
-          </>
-        ) : agora.negativo ? (
-          <>
-            O dinheiro acaba <b className="text-perigo font-semibold">{quando(agora.negativo.data)}</b>.
-          </>
-        ) : (
-          <>
-            O dinheiro dá. {aperto(agora.menor.data)} sobram <b className="valor font-semibold">{formatarBRL(agora.menor.saldo)}</b>.
-          </>
-        )}
-      </p>
 
       <div className="mt-4">
         <GraficoHorizonte dias={vistos} compra={compra} />
       </div>
 
-      <div className="border-borda mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-t pt-4">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
         <label htmlFor={ids.valor} className="rotulo">
           E se eu comprar algo de
         </label>
@@ -94,9 +96,7 @@ export function Horizonte({ dias, origem, gastoPorDia }: { dias: DiaHorizonte[];
         </select>
       </div>
       <p aria-live="polite" className="mt-3 min-h-[1.5em] text-[14px] text-pretty">
-        {!depois ? (
-          <span className="text-texto-2">Veja o efeito antes de gastar. Nada é salvo.</span>
-        ) : depois.negativo ? (
+        {!depois ? null : depois.negativo ? (
           <>
             Não cabe. O dinheiro acaba <b className="text-perigo font-semibold">{quando(depois.negativo.data)}</b>, e chega a faltar{" "}
             <b className="valor font-semibold">{formatarBRL(-depois.menor.saldo)}</b>.
@@ -108,16 +108,16 @@ export function Horizonte({ dias, origem, gastoPorDia }: { dias: DiaHorizonte[];
           </>
         )}
       </p>
-      <p className="text-texto-3 mt-2 text-[12px]">
+      <ComoFunciona>
         Parte {origem === "contas" ? "do saldo das suas contas" : "do saldo deste mês"}, com as contas em aberto e as contas fixas
         {gastoPorDia > 0 && (
           <>
             , mais <span className="valor">{formatarBRL(gastoPorDia)}</span> por dia de outros gastos, a sua média
           </>
         )}
-        . Dinheiro que ainda vai entrar só conta se já estiver lançado.
-      </p>
-      <p className="mt-2 flex flex-wrap gap-x-5">
+        . Dinheiro que ainda vai entrar só conta se já estiver lançado. O que você testa aqui não é salvo.
+      </ComoFunciona>
+      <p className="flex flex-wrap gap-x-5">
         {agora.negativo && (
           <Link href="/plano" className="inline-flex min-h-11 items-center text-[14px] font-medium underline underline-offset-4">
             Montar um plano
@@ -127,6 +127,6 @@ export function Horizonte({ dias, origem, gastoPorDia }: { dias: DiaHorizonte[];
           Ver dia a dia
         </Link>
       </p>
-    </section>
+    </Dobra>
   );
 }

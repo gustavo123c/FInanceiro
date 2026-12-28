@@ -158,21 +158,21 @@ export function TelaTransacoes({
   const todasMarcadas = visiveis.length > 0 && visiveis.every((t) => sel.has(t.id));
 
   return (
-    // Com filtros em uso, a barra do celular cresce uma linha, e os dias da lista param mais embaixo.
-    <div className={`mx-auto max-w-[1040px] ${quantosFiltros > 0 ? "max-md:[--topo-lista:11.75rem]" : ""}`}>
+    // Com filtros em uso, a barra cresce uma linha, e os dias da lista param mais embaixo.
+    <div className={`mx-auto max-w-[1040px] ${quantosFiltros > 0 ? "[--topo-lista:11.75rem]" : ""}`}>
       <div className="mb-2 flex items-end justify-between gap-3 md:mb-4">
         <div>
           <h1 className="titulo-pagina">{fila ? infoFila.rotulo : "Lançamentos"}</h1>
-          <p className="text-texto-2 text-[13px]">{fila ? infoFila.descricao : rotuloMes}</p>
+          {fila && <p className="text-texto-2 max-w-[60ch] text-[14px]">{infoFila.descricao}</p>}
         </div>
         <button
           type="button"
-          className="btn btn-secundario max-md:btn-icone md:btn-sm shrink-0 max-md:size-11"
+          className="btn btn-fantasma btn-icone size-11 shrink-0"
           onClick={async () => baixar(`lancamentos-${fila ?? mes}.xlsx`, await paraXLSX(filtradas))}
           disabled={!filtradas.length}
           title="Baixa os lançamentos desta tela, com os filtros aplicados, para abrir no Excel"
         >
-          <Download className="size-4" aria-hidden /> <span className="max-md:sr-only">Baixar planilha</span>
+          <Download className="size-4" aria-hidden /> <span className="sr-only">Baixar planilha</span>
         </button>
       </div>
 
@@ -193,7 +193,7 @@ export function TelaTransacoes({
       />
 
       <h2 className="sr-only">Lista de lançamentos</h2>
-      <div className="text-texto-2 mb-2 flex items-center gap-x-4 gap-y-1 text-[13px] md:mb-3 md:flex-wrap md:px-3">
+      <div className="text-texto-2 mb-2 flex items-center gap-x-4 gap-y-1 text-[14px] md:mb-4 md:flex-wrap">
         <label className="flex items-center gap-2">
           <input
             type="checkbox"

@@ -62,7 +62,6 @@ export async function carregarResumo(sp: Record<string, string | string[] | unde
   const rotuloAnt =
     periodo === "mes" ? `${nomeMes(anterior.meses[0])}${anterior.ate ? ` até o dia ${Number(anterior.ate.slice(8))}` : ""}` : "o período anterior";
   const categorias = compararCategorias(r, ra);
-  const cores = new Map(todas.filter((t) => t.categoria).map((t) => [t.categoria!, t.categoriaCor ?? "var(--texto-3)"]));
   const pessoas = totaisPorPessoa(doAtual).slice(0, 6);
   const insights = gerarInsights(doAtual, doAnterior, modo, rotuloAnt);
   const todosOsMeses = resumoPorMes(todas, mesesBarras, modo);
@@ -125,7 +124,6 @@ export async function carregarResumo(sp: Record<string, string | string[] | unde
     ra,
     rotuloAnt,
     categorias,
-    cores,
     pessoas,
     insights,
     mensal,

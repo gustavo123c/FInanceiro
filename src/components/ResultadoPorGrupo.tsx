@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { resultadoPorGrupo } from "@/lib/financas/calculos";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { NENHUM } from "@/lib/financas/recorte";
+import { Dobra } from "@/components/ui/Dobra";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import type { TransacaoVista } from "@/lib/tipos-app";
 
@@ -18,7 +19,6 @@ export function ResultadoPorGrupo({
   modo,
   link,
   limite,
-  className = "",
 }: {
   por: keyof typeof GRUPOS;
   movs: TransacaoVista[];
@@ -26,7 +26,6 @@ export function ResultadoPorGrupo({
   /** endereço da mesma tela mostrando só aquele grupo */
   link: (id: string) => string;
   limite?: number;
-  className?: string;
 }) {
   const idDe = (t: TransacaoVista) => (por === "empreendimento" ? t.empreendimentoId : t.centroCustoId);
   const nomes = new Map(movs.map((t) => [idDe(t), por === "empreendimento" ? t.empreendimento : t.centroCusto]));
@@ -38,11 +37,7 @@ export function ResultadoPorGrupo({
   const largura = (v: number) => ({ width: v > 0 ? `${Math.max(1.5, (v / maior) * 100)}%` : 0 });
 
   return (
-    <section aria-labelledby={`titulo-por-${por}`} className={`painel min-w-0 ${className}`}>
-      <h2 id={`titulo-por-${por}`} className="titulo-secao">
-        {t.titulo}
-      </h2>
-      <p className="text-texto-2 mt-0.5 mb-3 text-[13px]">Entradas menos gastos e investimentos. Toque em um para ver só ele.</p>
+    <Dobra titulo={t.titulo} valor={grupos.length}>
       <ul className="-mx-2">
         {mostrados.map((g) => (
           <li key={g.id ?? NENHUM}>
@@ -70,6 +65,6 @@ export function ResultadoPorGrupo({
           Mostrando {mostrados.length} de {grupos.length}. A lista completa está em Relatórios.
         </p>
       )}
-    </section>
+    </Dobra>
   );
 }

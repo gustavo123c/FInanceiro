@@ -7,6 +7,8 @@ import { Download, FileBarChart } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { Filtros } from "@/components/gerencial/Filtros";
 import { TabelaLancamentos } from "@/components/gerencial/TabelaLancamentos";
+import { Destaque } from "@/components/ui/Destaque";
+import { ComoFunciona } from "@/components/ui/Dobra";
 import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
 import { exigirComDados, modoDoCartao } from "@/lib/dados";
 import { hojeISO } from "@/lib/financas/datas";
@@ -28,19 +30,23 @@ function Vazio() {
   );
 }
 
-function Totais({ itens }: { itens: [string, number | null][] }) {
+/** O total que o relatório responde em destaque; os outros, numa linha embaixo. */
+function Totais({ principal, itens }: { principal: [string, number]; itens: [string, number | null][] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 pb-4 md:grid-cols-4">
-      {itens.map(
-        ([r, v]) =>
-          v !== null && (
-            <div key={r} className="min-w-0">
-              <dt className="text-texto-2 text-[12.5px]">{r}</dt>
-              <dd className="valor mt-0.5 text-[19px] font-medium break-words md:text-[22px]">{formatarBRL(v)}</dd>
-            </div>
-          ),
-      )}
-    </dl>
+    <div className="pb-8">
+      <Destaque rotulo={principal[0]} centavos={principal[1]} tom={principal[1] < 0 ? "text-perigo" : ""}>
+        <ul className="flex flex-wrap gap-x-5 gap-y-1">
+          {itens.map(
+            ([r, v]) =>
+              v !== null && (
+                <li key={r}>
+                  {r} <span className="valor text-texto">{formatarBRL(v)}</span>
+                </li>
+              ),
+          )}
+        </ul>
+      </Destaque>
+    </div>
   );
 }
 
@@ -118,10 +124,7 @@ function Tabela({
             // Um dia com um movimento só cabe numa linha: data, movimento e saldo.
             const curta = l.nome.length <= 8 && feito.length + previsto.length === 1 && feito.length === 1;
             return (
-              <li
-                key={i}
-                className={`${curta ? "py-2.5" : "py-3"} ${i === linhas.length ? "border-t-[1.5px] border-[var(--texto)]" : "border-borda border-t"}`}
-              >
+              <li key={i} className={`${curta ? "py-2.5" : "py-3"} ${i === linhas.length ? "border-borda-forte border-t" : "border-borda border-t"}`}>
                 <p className={`flex items-baseline justify-between gap-4 text-[15px] ${i === linhas.length ? "font-semibold" : "font-medium"}`}>
                   <span className="min-w-0 break-words">
                     {l.nome}
@@ -151,11 +154,13 @@ function Corpo({ rel, d, hoje }: { rel: Relatorio; d: DadosGerenciais; hoje: str
     return (
       <>
         <Totais
+          principal={
+            fluxo.saldoFinal === null ? ["Entradas menos saídas", comPrevisto(e) - comPrevisto(s)] : ["Saldo no fim, com o previsto", fluxo.saldoFinal]
+          }
           itens={[
-            ["Saldo no início", fluxo.saldoInicial],
-            ["Entradas", e.realizado + e.previsto],
-            ["Saídas", s.realizado + s.previsto],
-            ["Saldo no fim, com o previsto", fluxo.saldoFinal],
+            ["Começou com", fluxo.saldoInicial],
+            ["Entradas", comPrevisto(e)],
+            ["Saídas", comPrevisto(s)],
           ]}
         />
         <Tabela
@@ -165,10 +170,10 @@ function Corpo({ rel, d, hoje }: { rel: Relatorio; d: DadosGerenciais; hoje: str
           linhas={comMovimento.map((f) => ({ nome: f.rotulo, entrou: f.entradas, saiu: f.saidas, saldo: f.saldo }))}
           total={{ nome: "Total", entrou: e, saiu: s, saldo: fluxo.saldoFinal }}
         />
-        <p className="text-texto-3 border-borda border-t py-3 text-[12.5px]">
+        <ComoFunciona>
           É o dinheiro que passou pelas contas correntes e carteiras do filtro. Compra no cartão só aparece quando a fatura é paga, por isso o total pode ser
           diferente do de despesas. Conta vencida e não paga entra no dia de hoje.
-        </p>
+        </ComoFunciona>
       </>
     );
   }
@@ -180,11 +185,11 @@ function Corpo({ rel, d, hoje }: { rel: Relatorio; d: DadosGerenciais; hoje: str
     return (
       <>
         <Totais
+          principal={["Total", lista.reduce((x, t) => x + t.valorCentavos, 0)]}
           itens={[
             ["Vencidas", soma("vencida")],
             ["A vencer", soma("aberta")],
             [rel === "pagar" ? "Pagas" : "Recebidas", soma("paga")],
-            ["Total", lista.reduce((x, t) => x + t.valorCentavos, 0)],
           ]}
         />
         <TabelaLancamentos key={rel} hoje={hoje} itens={lista.map((t) => ({ t, tipo: "", valor: t.valorCentavos }))} />
@@ -193,11 +198,11 @@ function Corpo({ rel, d, hoje }: { rel: Relatorio; d: DadosGerenciais; hoje: str
   }
   const totais = (
     <Totais
+      principal={["Resultado", r.resultado.realizado]}
       itens={[
-        ["Receitas realizadas", r.receitas.realizado],
-        ["Despesas realizadas", r.despesas.realizado],
-        ["Resultado realizado", r.resultado.realizado],
-        ["Resultado com o previsto", r.resultado.realizado + r.resultado.previsto],
+        ["Receitas", r.receitas.realizado],
+        ["Despesas", r.despesas.realizado],
+        ["Com o previsto", comPrevisto(r.resultado)],
       ]}
     />
   );
@@ -238,37 +243,37 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorios
     return `${base}?${q}`;
   };
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-[1000px] space-y-2">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Relatórios</h1>
-          <p className="text-texto-2 text-[13px]">
+          <p className="somente-impressao">
             {empresa.nome} · {lido.rotulo}
           </p>
         </div>
         <div className="nao-imprimir flex gap-2">
-          <a href={link("/relatorios/csv", rel)} className="btn btn-secundario btn-sm" download>
-            <Download className="size-4" aria-hidden /> Exportar CSV
+          <a href={link("/relatorios/csv", rel)} className="btn btn-fantasma btn-sm" download>
+            <Download className="size-4" aria-hidden /> <span className="max-md:sr-only">Exportar CSV</span>
           </a>
           <BotaoImprimir />
         </div>
       </div>
-      <TrilhoAbas rotulo="Relatório" atual={rel} className="nao-imprimir trilho border-borda -mx-4 flex gap-5 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
+      <TrilhoAbas rotulo="Relatório" atual={rel} className="nao-imprimir trilho -mx-4 flex gap-5 overflow-x-auto px-4 md:mx-0 md:px-0">
         {Object.entries(RELATORIOS).map(([id, rotulo]) => (
           <Link
             key={id}
             href={link("/relatorios", id)}
             scroll={false}
             aria-current={id === rel ? "page" : undefined}
-            className={`flex min-h-11 shrink-0 items-center border-b-2 text-[14px] font-medium ${id === rel ? "border-marca text-texto" : "text-texto-2 hover:text-texto border-transparent"}`}
+            className={`flex min-h-11 shrink-0 items-center text-[15px] font-medium underline-offset-8 ${id === rel ? "text-texto decoration-marca underline decoration-2" : "text-texto-2 hover:text-texto"}`}
           >
             {rotulo}
           </Link>
         ))}
       </TrilhoAbas>
       <Filtros rota="/relatorios" lido={lido} manter={{ rel }} vazio={!d.linhas.length} />
-      <section aria-label={RELATORIOS[rel]} className="solta">
-        <h2 className="titulo-secao pt-4 pb-4">{RELATORIOS[rel]}</h2>
+      <section aria-label={RELATORIOS[rel]} className="pt-6">
+        <h2 className="sr-only print:not-sr-only">{RELATORIOS[rel]}</h2>
         <Corpo rel={rel} d={d} hoje={hoje} />
       </section>
     </div>

@@ -5,18 +5,11 @@ import { Ban, CheckCheck, Copy, Pencil, Repeat, Paperclip } from "lucide-react";
 import type { TransacaoVista } from "@/lib/tipos-app";
 import type { ModoCartao } from "@/lib/financas/tipos";
 import { contaComoSaida } from "@/lib/financas/calculos";
-import { IconeCategoria } from "@/components/Icone";
 import { ValorTransacao } from "@/components/ui/Valor";
 import { useApp } from "@/components/app/contexto";
 import { Avatar, IconePrioridade, SeloStatus } from "@/components/ui/Equipe";
 import { hojeISO, prazo } from "@/lib/financas/datas";
 import { BotaoBaixa } from "@/components/transacoes/BotaoBaixa";
-
-const COR_TIPO: Record<string, string> = {
-  entrada: "var(--entrada)",
-  investimento: "var(--invest)",
-  transferencia: "var(--texto-3)",
-};
 
 /** Quanto arrastar a linha para cancelar (esquerda) ou repetir hoje (direita). */
 const LIMIAR_DESLIZE = 88;
@@ -54,7 +47,6 @@ export function LinhaTransacao({
     if (segurar.current) clearTimeout(segurar.current);
     segurar.current = null;
   };
-  const cor = t.tipo === "saida" ? (t.categoriaCor ?? "var(--texto-3)") : COR_TIPO[t.tipo];
   const faturaIgnorada = t.tipo === "saida" && !contaComoSaida(t, modo);
   const meta = [
     t.tipo === "saida"
@@ -145,7 +137,7 @@ export function LinhaTransacao({
   }
 
   return (
-    <li className={`border-borda relative overflow-hidden border-t ${saindo ? "linha-saindo" : ""}`}>
+    <li className={`relative overflow-hidden rounded-lg ${saindo ? "linha-saindo" : ""}`}>
       {deslizar && dx !== 0 && (
         <div
           aria-hidden
@@ -192,25 +184,19 @@ export function LinhaTransacao({
             onChange={() => {}}
             onClick={(e) => selecao.alternar(t.id, e.shiftKey)}
             aria-label={`Selecionar ${t.descricao}`}
-            className={`size-5 shrink-0 cursor-pointer accent-[var(--marca)] md:size-4 ${selecao.ativa ? "" : "max-md:hidden"}`}
+            className={`size-5 shrink-0 cursor-pointer accent-[var(--marca)] transition-opacity md:size-4 ${selecao.ativa ? "" : "selecao-quieta max-md:hidden"}`}
           />
         )}
         <button
           type="button"
           onClick={aoTocar}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left md:min-h-0"
+          className="flex min-h-13 min-w-0 flex-1 items-center gap-3 text-left md:min-h-0"
           style={{ paddingBlock: "var(--linha-py)" }}
         >
-          <span
-            className="grid size-9 shrink-0 place-items-center rounded-[10px] md:size-8 md:rounded-lg"
-            style={{ background: `color-mix(in srgb, ${cor} 16%, transparent)`, color: cor }}
-          >
-            <IconeCategoria nome={t.categoriaIcone} tipo={t.tipo} className="size-5 md:size-[17px]" />
-          </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-medium md:text-[14px]">{t.descricao}</span>
-            <span className="text-texto-3 block truncate text-[12px]">
-              {/* No celular não cabem os dois: numa conta em aberto, o prazo importa mais (o ícone já diz a categoria). */}
+            <span className="block truncate text-[15px] font-medium">{t.descricao}</span>
+            <span className="text-texto-3 block truncate text-[13px]">
+              {/* No celular não cabem os dois: numa conta em aberto, o prazo importa mais (a categoria está na edição). */}
               {emAberto && t.vencimento && <span className={`md:hidden ${vencido ? "text-perigo" : ""}`}>{textoPrazo}</span>}
               {t.anexos > 0 && (
                 <span title={t.anexos === 1 ? "1 anexo" : `${t.anexos} anexos`}>
@@ -240,11 +226,7 @@ export function LinhaTransacao({
             )}
             {dados.equipe.length > 1 && <Avatar membro={responsavel} tamanho={22} titulo={responsavel ? `Responsável: ${responsavel.nome}` : undefined} />}
           </span>
-          <ValorTransacao
-            tipo={t.tipo}
-            centavos={t.valorCentavos}
-            className={`text-[15px] md:text-[14px] ${faturaIgnorada ? "line-through opacity-60" : ""}`}
-          />
+          <ValorTransacao tipo={t.tipo} centavos={t.valorCentavos} className={`text-[15px] ${faturaIgnorada ? "line-through opacity-60" : ""}`} />
         </button>
         {comBaixa && <BotaoBaixa t={t} />}
         {podeEditar && (

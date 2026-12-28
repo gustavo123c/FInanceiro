@@ -5,23 +5,29 @@ import { useEffect, useState } from "react";
 export interface Aba {
   id: string;
   rotulo: string;
-  /** id e nome de cada seção; o id é o do endereço (/ajustes#id). */
-  secoes: [string, string][];
+  /** id de cada seção: é o do endereço (/ajustes#id). */
+  secoes: string[];
   conteudo: React.ReactNode;
 }
 
-/** Ajustes em quatro assuntos. A aba vem do endereço: /ajustes#metas abre "Lançamentos" e rola até Metas. */
+/** Ajustes por assunto. A aba vem do endereço: /ajustes#metas abre "Lançamentos", abre Metas e rola até lá. */
 export function AbasAjustes({ abas }: { abas: Aba[] }) {
   const [ativa, setAtiva] = useState(abas[0].id);
 
   useEffect(() => {
     const ir = (hash: string) => {
       const id = hash.slice(1);
-      const aba = abas.find((a) => a.id === id || a.secoes.some(([s]) => s === id));
+      const aba = abas.find((a) => a.id === id || a.secoes.includes(id));
       if (!aba) return;
       setAtiva(aba.id);
       // Espera a aba aparecer: um elemento escondido não tem para onde rolar.
-      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView()));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const secao = document.getElementById(id);
+          if (secao instanceof HTMLDetailsElement) secao.open = true;
+          secao?.scrollIntoView();
+        }),
+      );
     };
     // O Link do Next muda o endereço sem avisar por "hashchange", então o clique já diz para onde ir.
     const aoClicar = (e: MouseEvent) => {
@@ -57,7 +63,7 @@ export function AbasAjustes({ abas }: { abas: Aba[] }) {
       <div
         role="tablist"
         aria-label="Assuntos"
-        className="border-borda trilho fundo-barra sticky top-16 z-20 -mx-4 mt-4 flex gap-5 overflow-x-auto border-b px-4 md:mx-0 md:px-0 lg:top-14"
+        className="trilho fundo-barra sticky top-16 z-20 -mx-4 mt-4 flex gap-5 overflow-x-auto px-4 md:mx-0 md:px-0 lg:top-14"
       >
         {abas.map((a, i) => (
           <button
@@ -78,7 +84,7 @@ export function AbasAjustes({ abas }: { abas: Aba[] }) {
               escolher(proxima);
               document.getElementById(`aba-${proxima}`)?.focus();
             }}
-            className={`-mb-px h-12 shrink-0 border-b-2 text-[15px] whitespace-nowrap ${a.id === ativa ? "border-marca font-semibold" : "text-texto-2 hover:text-texto border-transparent"}`}
+            className={`h-12 shrink-0 border-b-2 text-[15px] whitespace-nowrap ${a.id === ativa ? "border-marca font-semibold" : "text-texto-2 hover:text-texto border-transparent"}`}
           >
             {a.rotulo}
           </button>
@@ -86,19 +92,7 @@ export function AbasAjustes({ abas }: { abas: Aba[] }) {
       </div>
       {abas.map((a) => (
         <div key={a.id} role="tabpanel" id={`painel-${a.id}`} aria-labelledby={`aba-${a.id}`} hidden={a.id !== ativa}>
-          {/* Com até três seções, tudo já está perto: um segundo menu só atrapalha. */}
-          {a.secoes.length > 3 ? (
-            <nav aria-label={`Seções de ${a.rotulo}`} className="trilho -mx-4 mt-4 mb-8 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
-              {a.secoes.map(([id, rotulo]) => (
-                <a key={id} href={`#${id}`} className="chip">
-                  {rotulo}
-                </a>
-              ))}
-            </nav>
-          ) : (
-            <div className="h-7" />
-          )}
-          <div className="space-y-12">{a.conteudo}</div>
+          <div className="pt-4">{a.conteudo}</div>
         </div>
       ))}
     </div>

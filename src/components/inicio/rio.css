@@ -9,7 +9,7 @@
 }
 .rio-numero {
   /* Encolhe para caber inteiro na linha (--letras = quantos caracteres o valor tem). */
-  font-size: min(52px, calc(96cqi / (var(--letras) * 0.56)));
+  font-size: min(68px, calc(97cqi / (var(--letras) * 0.56)));
   line-height: 1.2;
 }
 .rio-nota {
@@ -21,8 +21,8 @@
 .rio-nascente {
   display: flex;
   gap: 22px;
-  margin-top: 16px;
-  margin-bottom: 8px;
+  margin-top: 28px;
+  margin-bottom: 10px;
 }
 .rio-leito {
   position: relative;

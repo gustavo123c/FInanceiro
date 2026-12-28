@@ -2,13 +2,23 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
+import { Recolher } from "@/components/ui/Recolher";
 import { nomeAgrupador } from "@/lib/atividade";
 import { CAMPOS_RECORTE, NENHUM, lerRecorte, recorteAtivo, type CampoRecorte } from "@/lib/financas/recorte";
 import { useApp } from "./contexto";
 import { avisarNavegacao } from "./NavegacaoFluida";
 
 /** Filtra a tela por conta, centro de custo etc. O filtro fica no endereço: dá para salvar e mandar o link. */
-export function FiltroRecorte({ className = "", campos = CAMPOS_RECORTE }: { className?: string; campos?: readonly CampoRecorte[] }) {
+export function FiltroRecorte({
+  className = "",
+  campos = CAMPOS_RECORTE,
+  recolhido,
+}: {
+  className?: string;
+  campos?: readonly CampoRecorte[];
+  /** Mostra só um botão, com o nome do que está filtrado; as escolhas abrem ao tocar. */
+  recolhido?: boolean;
+}) {
   const { dados } = useApp();
   const params = useSearchParams();
   const router = useRouter();
@@ -45,7 +55,7 @@ export function FiltroRecorte({ className = "", campos = CAMPOS_RECORTE }: { cla
   const visiveis = campos.map((c) => filtros.find((f) => f.campo === c)!).filter((f) => f.opcoes.length > 0);
   if (!visiveis.length && !ativo) return null;
 
-  return (
+  const escolhas = (
     <div
       role="group"
       aria-label="Filtrar por"
@@ -86,4 +96,10 @@ export function FiltroRecorte({ className = "", campos = CAMPOS_RECORTE }: { cla
       )}
     </div>
   );
+  if (!recolhido) return escolhas;
+  const nomes = visiveis.flatMap((f) => {
+    const v = recorte[f.campo];
+    return v ? [v === NENHUM ? (f.vazio ?? f.rotulo) : (f.opcoes.find((o) => o.id === v)?.nome ?? f.rotulo)] : [];
+  });
+  return <Recolher resumo={nomes.join(", ") || "Filtrar"}>{escolhas}</Recolher>;
 }

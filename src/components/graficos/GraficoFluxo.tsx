@@ -154,7 +154,6 @@ export function GraficoFluxo({ faixas, hoje }: { faixas: FaixaFluxo[]; hoje: str
       titulo={
         <>
           <h2 className="titulo-secao">Fluxo de caixa</h2>
-          <p className="text-texto-2 mt-0.5 text-[13px]">O que entrou e saiu, e o que está previsto.</p>
         </>
       }
       grafico={

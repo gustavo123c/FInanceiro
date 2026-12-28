@@ -1,6 +1,7 @@
 import type { MetaDoMes } from "@/lib/financas/metas";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
+import { Dobra } from "@/components/ui/Dobra";
 import { Comemorar } from "./Comemorar";
 
 function Barra({ m, mes }: { m: MetaDoMes; mes: string }) {
@@ -9,7 +10,7 @@ function Barra({ m, mes }: { m: MetaDoMes; mes: string }) {
   const estourou = limite && f > 1;
   const perto = limite && !estourou && f >= 0.8;
   const batida = !limite && f >= 1;
-  const cor = estourou ? "var(--perigo)" : perto ? "var(--alerta)" : limite ? (m.cor ?? "var(--serie-gasto)") : "var(--entrada)";
+  const cor = estourou ? "var(--perigo)" : perto ? "var(--alerta)" : limite ? "var(--marca)" : "var(--entrada)";
   return (
     <li className="py-2.5">
       <div className="flex items-baseline gap-2 text-[14px]">
@@ -47,18 +48,30 @@ function Barra({ m, mes }: { m: MetaDoMes; mes: string }) {
   );
 }
 
-/** Limites e metas do mês, com o quanto falta. */
+/** Limites e metas do mês. Recolhido, já diz se algum limite passou. */
 export function MetasDoMes({ metas, mes }: { metas: MetaDoMes[]; mes: string }) {
+  const limites = metas.filter((m) => m.tipo === "limite_categoria" && m.valorCentavos > 0);
+  const passaram = limites.filter((m) => m.atual > m.valorCentavos);
+  const perto = limites.filter((m) => m.atual <= m.valorCentavos && m.atual >= m.valorCentavos * 0.8);
   return (
-    <section className="painel" aria-labelledby="titulo-metas">
-      <h2 id="titulo-metas" className="titulo-secao">
-        Limites e metas
-      </h2>
-      <ul className="divide-borda mt-1 divide-y">
+    <Dobra
+      titulo="Limites e metas"
+      valor={
+        passaram.length === 1
+          ? `${passaram[0].nome} passou`
+          : passaram.length
+            ? `${passaram.length} passaram`
+            : perto.length
+              ? `${perto.length} perto do fim`
+              : "Tudo dentro"
+      }
+      tom={passaram.length ? "text-perigo" : perto.length ? "text-alerta" : ""}
+    >
+      <ul>
         {metas.map((m) => (
           <Barra key={m.id} m={m} mes={mes} />
         ))}
       </ul>
-    </section>
+    </Dobra>
   );
 }

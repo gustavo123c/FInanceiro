@@ -11,6 +11,9 @@ import { fraseRitmo } from "@/lib/financas/analise";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { PERIODOS, diasNoMes, rotuloMes, type Periodo } from "@/lib/financas/periodo";
 import { EsqueletoPagina } from "@/components/Esqueleto";
+import { Destaque } from "@/components/ui/Destaque";
+import { Dobra } from "@/components/ui/Dobra";
+import { Recolher } from "@/components/ui/Recolher";
 import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
 import { GraficoMensal } from "@/components/graficos/GraficoMensal";
 import { GraficoRitmo } from "@/components/graficos/GraficoRitmo";
@@ -40,7 +43,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
     ra,
     rotuloAnt,
     categorias,
-    cores,
     pessoas,
     insights,
     mensal,
@@ -68,61 +70,55 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
     .map((x) => `${x}&`)
     .join("");
 
+  const meses = mensal.filter((m) => m.entradas || m.saidas || m.investido).length;
   return (
-    <div className="space-y-5 md:space-y-6">
-      <div className="flex items-center justify-between gap-4 md:items-end">
-        <div className="min-w-0">
+    <div className="mx-auto max-w-[900px] space-y-12">
+      <header>
+        <div className="flex items-center justify-between gap-4">
           <h1 className="titulo-pagina">Resumo do mês</h1>
-          <p className="text-texto-2 text-[13px]">
-            {empresa.nome} · {tituloPeriodo}
-            {rotuloFiltro && <b className="text-texto font-medium"> · {rotuloFiltro}</b>}
-          </p>
-          {!semNada && (
-            <p className="text-texto-3 text-[13px]">
-              {temAnterior ? `Comparado com ${rotuloAnt}` : `Nada lançado em ${periodo === "mes" ? rotuloAnt : "um período anterior"} para comparar`}
-            </p>
-          )}
-        </div>
-        <div className="nao-imprimir flex gap-2">
           <BotaoImprimir />
         </div>
-      </div>
-      <div className="nao-imprimir flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
-        <nav aria-label="Período" className="trilho -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
-          {PERIODOS.map((p) => (
-            <Link
-              key={p.valor}
-              href={link(p.valor)}
-              scroll={false}
-              className="chip"
-              data-ativo={periodo === p.valor}
-              aria-current={periodo === p.valor ? "true" : undefined}
-            >
-              {p.rotulo}
-            </Link>
-          ))}
-        </nav>
-        <FiltroRecorte className="-mx-4 px-4 md:mx-0 md:px-0" />
-      </div>
+        <p className="somente-impressao">
+          {empresa.nome} · {tituloPeriodo}
+          {rotuloFiltro && ` · ${rotuloFiltro}`}
+        </p>
+        <Recolher resumo={[tituloPeriodo, rotuloFiltro].filter(Boolean).join(" · ")} aberto={periodo === "personalizado"}>
+          <nav aria-label="Período" className="trilho -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
+            {PERIODOS.map((p) => (
+              <Link
+                key={p.valor}
+                href={link(p.valor)}
+                scroll={false}
+                className="chip"
+                data-ativo={periodo === p.valor}
+                aria-current={periodo === p.valor ? "true" : undefined}
+              >
+                {p.rotulo}
+              </Link>
+            ))}
+          </nav>
+          {periodo === "personalizado" && (
+            <form className="flex flex-wrap items-end gap-3 py-2" action="/resumo">
+              {typeof sp.mes === "string" && <input type="hidden" name="mes" value={sp.mes} />}
+              <input type="hidden" name="periodo" value="personalizado" />
+              {[...new URLSearchParams(paramsDoRecorte(recorte))].map(([k, v]) => (
+                <input key={k} type="hidden" name={k} value={v} />
+              ))}
+              <label className="rotulo">
+                De
+                <input type="date" name="de" defaultValue={atual.inicio} className="campo mt-1 w-44" required />
+              </label>
+              <label className="rotulo">
+                Até
+                <input type="date" name="ate" defaultValue={atual.fim} className="campo mt-1 w-44" required />
+              </label>
+              <button className="btn btn-primario">Ver período</button>
+            </form>
+          )}
 
-      {periodo === "personalizado" && (
-        <form className="border-borda-forte flex flex-wrap items-end gap-3 border-y py-4" action="/resumo">
-          {typeof sp.mes === "string" && <input type="hidden" name="mes" value={sp.mes} />}
-          <input type="hidden" name="periodo" value="personalizado" />
-          {[...new URLSearchParams(paramsDoRecorte(recorte))].map(([k, v]) => (
-            <input key={k} type="hidden" name={k} value={v} />
-          ))}
-          <label className="rotulo">
-            De
-            <input type="date" name="de" defaultValue={atual.inicio} className="campo mt-1 w-44" required />
-          </label>
-          <label className="rotulo">
-            Até
-            <input type="date" name="ate" defaultValue={atual.fim} className="campo mt-1 w-44" required />
-          </label>
-          <button className="btn btn-primario">Ver período</button>
-        </form>
-      )}
+          <FiltroRecorte className="-mx-4 px-4 md:mx-0 md:px-0" />
+        </Recolher>
+      </header>
 
       {semNada && (
         <div className="solta vazio">
@@ -146,79 +142,86 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/resumo">["
 
       {!semNada && (
         <>
-          <Numeros atual={r} anterior={temAnterior ? ra : null} />
+          <Destaque rotulo={r.saldo < 0 ? "Faltou" : "Sobrou"} centavos={Math.abs(r.saldo)}>
+            <p>
+              Entraram <span className="valor text-texto">{formatarBRL(r.entradas)}</span> e saíram{" "}
+              <span className="valor text-texto">{formatarBRL(r.saidas)}</span>
+              {r.investido > 0 && (
+                <>
+                  , com <span className="valor text-texto">{formatarBRL(r.investido)}</span> investidos
+                </>
+              )}
+              .
+            </p>
+            {insights.length > 0 && <p className="mt-1">{insights[0]}</p>}
+          </Destaque>
 
-          {insights.length > 0 && (
-            <section aria-labelledby="titulo-insights" className="painel">
-              <h2 id="titulo-insights" className="titulo-secao mb-3">
-                O que chamou atenção
-              </h2>
-              <ul className="grid gap-x-8 gap-y-3 md:grid-cols-3">
-                {insights.map((t) => (
-                  <li key={t} className="text-[15px] leading-relaxed text-pretty">
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {ritmo && ritmo.diaReferencia > 0 && (
-            <section className="painel">
-              <GraficoRitmo
-                atual={ritmo.atual}
-                media={ritmo.media}
-                dias={diasNoMes(mes)}
-                frase={fraseRitmo(ritmo)}
-                rotuloMes={rotuloMes(mes)}
-                mesesComparados={ritmo.mesesComparados}
-              />
-            </section>
-          )}
+          <Categorias categorias={categorias} temAnterior={temAnterior} paramMes={paramMes} />
         </>
       )}
 
-      {mensal.filter((m) => m.entradas || m.saidas || m.investido).length > 1 && (
-        <section className="painel">
-          <GraficoMensal meses={mensal} />
-        </section>
-      )}
-
-      {!semNada && (
-        <>
-          {/* Filtrado por um, o próprio quadro dele teria uma linha só: some. */}
-          <div className="grid grid-cols-1 items-start gap-6 empty:hidden lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+      <div>
+        {!semNada && (
+          <Dobra titulo="Entradas, gastos e saldo" valor={temAnterior ? `Comparado com ${rotuloAnt}` : undefined}>
+            <Numeros atual={r} anterior={temAnterior ? ra : null} />
+            {r.faturasIgnoradas > 0 && (
+              <p className="text-texto-2 mt-2 text-[14px]">
+                {formatarBRL(r.faturasIgnoradas)} em pagamento de fatura não entraram nos gastos: você acompanha o cartão por compra (
+                <Link href="/ajustes#cartao" className="underline">
+                  mudar
+                </Link>
+                ).
+              </p>
+            )}
+          </Dobra>
+        )}
+        {insights.length > 1 && !semNada && (
+          <Dobra titulo="O que mais chamou atenção" valor={insights.length - 1}>
+            <ul className="space-y-3">
+              {insights.slice(1).map((t) => (
+                <li key={t} className="text-[15px] text-pretty">
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </Dobra>
+        )}
+        {!semNada && ritmo && ritmo.diaReferencia > 0 && (
+          <Dobra titulo={ritmo.media ? "Estou gastando mais rápido?" : "Como o gasto cresceu no mês"}>
+            <GraficoRitmo
+              atual={ritmo.atual}
+              media={ritmo.media}
+              dias={diasNoMes(mes)}
+              frase={fraseRitmo(ritmo)}
+              rotuloMes={rotuloMes(mes)}
+              mesesComparados={ritmo.mesesComparados}
+            />
+          </Dobra>
+        )}
+        {meses > 1 && (
+          <Dobra titulo="Mês a mês" valor={`${meses} meses`} aberta={semNada}>
+            <GraficoMensal meses={mensal} />
+          </Dobra>
+        )}
+        {!semNada && (
+          <>
+            <Dobra titulo="Em que dias eu gasto">
+              <Calendario dias={dias} hoje={hoje} />
+            </Dobra>
+            {/* Filtrado por um, o próprio quadro dele teria uma linha só: some. */}
             {!recorte.empreendimento && (
               <ResultadoPorGrupo por="empreendimento" movs={doAtual} modo={modo} link={(id) => link(periodo, { empreendimento: id })} />
             )}
             {!recorte.centro && <ResultadoPorGrupo por="centro" movs={doAtual} modo={modo} link={(id) => link(periodo, { centro: id })} />}
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <Categorias categorias={categorias} cores={cores} temAnterior={temAnterior} paramMes={paramMes} />
-
-            <div className="min-w-0 space-y-6 lg:col-span-5">
-              <section className="painel">
-                <Calendario dias={dias} hoje={hoje} />
-              </section>
-
-              <Pessoas pessoas={pessoas} />
-            </div>
-          </div>
-
-          {r.faturasIgnoradas > 0 && (
-            <p className="text-texto-3 text-[12px]">
-              {formatarBRL(r.faturasIgnoradas)} em pagamento de fatura não entraram nos gastos: você acompanha o cartão por compra (
-              <Link href="/ajustes#cartao" className="underline">
-                mudar
-              </Link>
-              ).
-            </p>
-          )}
-        </>
-      )}
-
-      {detetive && <CartaoAssinaturas d={detetive} />}
+            {pessoas.length > 0 && (
+              <Dobra titulo="Quanto foi para cada pessoa" valor={pessoas.length}>
+                <Pessoas pessoas={pessoas} />
+              </Dobra>
+            )}
+          </>
+        )}
+        {detetive && <CartaoAssinaturas d={detetive} />}
+      </div>
     </div>
   );
 }

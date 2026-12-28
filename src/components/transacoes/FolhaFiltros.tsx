@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Folha } from "@/components/ui/Folha";
+import { useFilas } from "./AbasFilas";
 import { lerReais, reais, type GrupoDeFiltro } from "./Filtro";
 
 const CURTO = 8;
@@ -59,7 +61,7 @@ function CampoReais({ rotulo, valor, vazio, onMudar }: { rotulo: string; valor: 
   );
 }
 
-/** Todos os filtros numa janela só, no celular. A lista atrás já muda a cada toque, e o botão diz quantos sobram. */
+/** Todos os filtros numa janela só. A lista atrás já muda a cada toque, e o botão diz quantos sobram. */
 export function FolhaFiltros({
   aberta,
   onFechar,
@@ -76,6 +78,7 @@ export function FolhaFiltros({
   onLimpar: (() => void) | null;
 }) {
   const [limpezas, setLimpezas] = useState(0);
+  const filas = useFilas().filter((f) => f.id);
   return (
     <Folha
       aberta={aberta}
@@ -112,6 +115,21 @@ export function FolhaFiltros({
             <CampoReais rotulo="Até (R$)" vazio="sem limite" valor={valor.max} onMudar={(v) => valor.onMudar(valor.min, v)} />
           </div>
         </fieldset>
+        <nav aria-labelledby="titulo-outras-listas">
+          <h3 id="titulo-outras-listas" className="rotulo">
+            Outras listas
+          </h3>
+          <ul className="mt-1">
+            {filas.map((f) => (
+              <li key={f.id}>
+                <Link href={f.href} onClick={onFechar} className="flex min-h-11 items-center justify-between gap-3 text-[15px]">
+                  {f.rotulo}
+                  {f.quantos > 0 && <span className="valor text-texto-2">{f.quantos}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
     </Folha>
   );

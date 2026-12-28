@@ -39,7 +39,7 @@ export function AvisoSaldoInicial({
       {sugerido ? (
         <button
           type="button"
-          className="btn btn-primario btn-sm"
+          className="btn btn-secundario btn-sm"
           disabled={ocupado}
           onClick={() =>
             rodar(

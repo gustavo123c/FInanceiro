@@ -11,8 +11,8 @@ function imprimir() {
 /** Abre a impressão do navegador; "Salvar como PDF" gera o relatório (estilos em app/estilos/impressao.css). */
 export function BotaoImprimir() {
   return (
-    <button type="button" className="btn btn-secundario btn-sm nao-imprimir" onClick={imprimir}>
-      <Printer className="size-4" aria-hidden /> <span className="max-md:sr-only">Imprimir / PDF</span>
+    <button type="button" className="btn btn-fantasma btn-sm nao-imprimir" onClick={imprimir}>
+      <Printer className="size-4" aria-hidden /> <span className="max-md:sr-only">Imprimir</span>
     </button>
   );
 }

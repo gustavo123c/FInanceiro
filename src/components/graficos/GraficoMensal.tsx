@@ -123,12 +123,7 @@ export function GraficoMensal({ meses }: { meses: Mensal[] }) {
 
   return (
     <GraficoOuTabela
-      titulo={
-        <>
-          <h2 className="titulo-secao">Estou ganhando mais do que gasto?</h2>
-          <p className="text-texto-2 mt-0.5 text-[13px]">Entradas e gastos de cada mês, com o saldo que sobrou.</p>
-        </>
-      }
+      titulo={<p className="text-texto-2 text-[15px]">Entradas e gastos de cada mês, com o saldo que sobrou.</p>}
       grafico={
         <>
           {grafico}

@@ -1,3 +1,5 @@
+import { ComoFunciona } from "@/components/ui/Dobra";
+import { Recolher } from "@/components/ui/Recolher";
 import { TrilhoAbas } from "@/components/ui/TrilhoAbas";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -93,32 +95,37 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
     <div className="mx-auto max-w-[900px] space-y-5">
       <div>
         <h1 className="titulo-pagina">Histórico de alterações</h1>
-        <p className="text-texto-2 text-[13px]">
-          Cada criação, alteração e exclusão em {empresa.nome}, gravada pelo banco de dados. Ninguém (nem administradores) consegue apagar este registro.
-        </p>
       </div>
 
-      <TrilhoAbas rotulo="Filtrar por tipo" atual={tipo ?? ""} className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-        {[
-          undefined,
-          "transacoes",
-          "contas",
-          "titulares",
-          "pessoas",
-          "categorias",
-          "centros_custo",
-          "empreendimentos",
-          "extratos",
-          "extrato_itens",
-          "conexoes_bancarias",
-          "anexos",
-          "membros",
-        ].map((t) => (
-          <Link key={t ?? "tudo"} href={endereco(1, t ?? "")} className="chip shrink-0" data-ativo={t === tipo} aria-current={t === tipo ? "page" : undefined}>
-            {t ? TABELAS[t] : "Tudo"}
-          </Link>
-        ))}
-      </TrilhoAbas>
+      <Recolher resumo={tipo ? TABELAS[tipo] : "Tudo"} aberto={!!tipo}>
+        <TrilhoAbas rotulo="Filtrar por tipo" atual={tipo ?? ""} className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+          {[
+            undefined,
+            "transacoes",
+            "contas",
+            "titulares",
+            "pessoas",
+            "categorias",
+            "centros_custo",
+            "empreendimentos",
+            "extratos",
+            "extrato_itens",
+            "conexoes_bancarias",
+            "anexos",
+            "membros",
+          ].map((t) => (
+            <Link
+              key={t ?? "tudo"}
+              href={endereco(1, t ?? "")}
+              className="chip shrink-0"
+              data-ativo={t === tipo}
+              aria-current={t === tipo ? "page" : undefined}
+            >
+              {t ? TABELAS[t] : "Tudo"}
+            </Link>
+          ))}
+        </TrilhoAbas>
+      </Recolher>
 
       {eventos.length === 0 ? (
         <div className="solta vazio">
@@ -190,6 +197,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ pagina?: str
           )}
         </nav>
       )}
+      <ComoFunciona titulo="Quem pode apagar este registro">
+        Ninguém, nem administradores. Cada criação, alteração e exclusão em {empresa.nome} é gravada pelo próprio banco de dados.
+      </ComoFunciona>
     </div>
   );
 }

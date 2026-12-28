@@ -18,7 +18,7 @@
 .inicio h1,
 .inicio h2 {
   font-weight: 600;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.028em;
   text-wrap: balance;
 }
 .inicio h2 {
@@ -90,7 +90,7 @@
 .ini-abertura h1 {
   font-size: clamp(3.25rem, min(12.3vw, 18.5vh), 11.75rem);
   line-height: 0.88;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.028em;
   margin-left: -0.045em;
   /* Só desliza: visível desde o primeiro quadro. */
   animation: ini-desliza 800ms var(--sai) both;
@@ -149,7 +149,7 @@
   font-family: var(--font-mono);
   font-size: clamp(1.625rem, 4.2vw, 3.5rem);
   font-weight: 500;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.028em;
   line-height: 1.3;
   caret-color: var(--marca);
   outline: none;

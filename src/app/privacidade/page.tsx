@@ -70,7 +70,7 @@ export default function Privacidade() {
         </Link>
       </header>
       <main>
-        <h1 className="mt-12 text-5xl leading-[0.95] font-semibold tracking-[-0.05em] sm:mt-20 sm:text-7xl">O que acontece com os seus dados.</h1>
+        <h1 className="mt-12 text-5xl leading-[0.95] font-semibold tracking-[-0.028em] sm:mt-20 sm:text-7xl">O que acontece com os seus dados.</h1>
         <div className="mt-14 sm:mt-20">
           {PARTES.map(([titulo, itens]) => (
             <section key={titulo} className="border-borda-forte border-t py-8 sm:grid sm:grid-cols-[13rem_1fr] sm:gap-8">

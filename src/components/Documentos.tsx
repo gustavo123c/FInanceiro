@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FileText, Search } from "lucide-react";
 import { CATEGORIAS_ANEXO, LIMITE_EMPRESA, tamanhoLegivel } from "@/lib/anexos";
+import { Recolher } from "@/components/ui/Recolher";
 import { nomeAgrupador } from "@/lib/atividade";
 import { formatarData } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
@@ -46,20 +47,9 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
 
   return (
     <div className="mx-auto max-w-[900px] space-y-4">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <div className="mr-auto">
-          <h1 className="titulo-pagina">Documentos</h1>
-          <p className="text-texto-2 text-[13px]">Contratos, comprovantes, extratos e relatórios da empresa.</p>
-        </div>
-        <div className="md:order-2">
-          <EnviarDocumento />
-        </div>
-        <div className="w-full max-w-52 md:order-1 md:w-40">
-          <p className="text-texto-2 valor text-[12px]">{tamanhoLegivel(usado)} de 500 MB</p>
-          <div className="bg-superficie-3 mt-1 h-1.5 overflow-hidden rounded-full" aria-hidden>
-            <div className={`h-full rounded-full ${parte > 90 ? "bg-perigo" : "bg-marca"}`} style={{ width: `${usado ? Math.max(2, parte) : 0}%` }} />
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="titulo-pagina">Documentos</h1>
+        <EnviarDocumento />
       </div>
 
       {todos.length === 0 ? (
@@ -82,55 +72,57 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
                   setQ(e.target.value);
                   setLimite(PAGINA);
                 }}
-                placeholder="Buscar por arquivo, lançamento, pessoa, conta ou empreendimento"
+                placeholder="Buscar"
                 aria-label="Buscar documentos"
                 className="campo h-11 pl-9"
               />
             </div>
-            <div role="group" aria-label="Filtrar por" className="trilho -mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-              <select
-                aria-label="Tipo de documento"
-                className={SELECT}
-                data-ativo={!!categoria}
-                value={categoria}
-                onChange={(e) => setCategoria(e.target.value)}
-              >
-                <option value="">Tipo: todos</option>
-                {Object.entries(CATEGORIAS_ANEXO).map(([id, rotulo]) => (
-                  <option key={id} value={id}>
-                    {rotulo}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Ligado a" className={SELECT} data-ativo={!!ligado} value={ligado} onChange={(e) => setLigado(e.target.value)}>
-                <option value="">Ligado a: todos</option>
-                <option value="transacao">Lançamentos</option>
-                <option value="conta">Contas</option>
-                <option value="pessoa">Clientes e fornecedores</option>
-                <option value="titular">Titulares</option>
-                <option value="empreendimento">Empreendimentos</option>
-                <option value="solto">Sem registro</option>
-              </select>
-              {dados.empreendimentos.length > 0 && (
+            <Recolher resumo={categoria || ligado || empreendimento ? `${filtrados.length} com esse filtro` : "Filtrar"}>
+              <div role="group" aria-label="Filtrar por" className="trilho -mx-4 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
                 <select
-                  aria-label="Empreendimento"
+                  aria-label="Tipo de documento"
                   className={SELECT}
-                  data-ativo={!!empreendimento}
-                  value={empreendimento}
-                  onChange={(e) => setEmpreendimento(e.target.value)}
+                  data-ativo={!!categoria}
+                  value={categoria}
+                  onChange={(e) => setCategoria(e.target.value)}
                 >
-                  <option value="">Empreendimento: todos</option>
-                  {dados.empreendimentos.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {nomeAgrupador(e)}
+                  <option value="">Tipo: todos</option>
+                  {Object.entries(CATEGORIAS_ANEXO).map(([id, rotulo]) => (
+                    <option key={id} value={id}>
+                      {rotulo}
                     </option>
                   ))}
                 </select>
-              )}
-              <span className="text-texto-2 ml-auto shrink-0 text-[13px] max-md:sr-only" aria-live="polite">
-                {filtrados.length} {filtrados.length === 1 ? "documento" : "documentos"}
-              </span>
-            </div>
+                <select aria-label="Ligado a" className={SELECT} data-ativo={!!ligado} value={ligado} onChange={(e) => setLigado(e.target.value)}>
+                  <option value="">Ligado a: todos</option>
+                  <option value="transacao">Lançamentos</option>
+                  <option value="conta">Contas</option>
+                  <option value="pessoa">Clientes e fornecedores</option>
+                  <option value="titular">Titulares</option>
+                  <option value="empreendimento">Empreendimentos</option>
+                  <option value="solto">Sem registro</option>
+                </select>
+                {dados.empreendimentos.length > 0 && (
+                  <select
+                    aria-label="Empreendimento"
+                    className={SELECT}
+                    data-ativo={!!empreendimento}
+                    value={empreendimento}
+                    onChange={(e) => setEmpreendimento(e.target.value)}
+                  >
+                    <option value="">Empreendimento: todos</option>
+                    {dados.empreendimentos.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {nomeAgrupador(e)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <span className="text-texto-2 ml-auto shrink-0 text-[13px] max-md:sr-only" aria-live="polite">
+                  {filtrados.length} {filtrados.length === 1 ? "documento" : "documentos"}
+                </span>
+              </div>
+            </Recolher>
           </div>
           {filtrados.length === 0 ? (
             <p className="text-texto-2 py-10 text-center text-[14px]">Nenhum documento com esses filtros.</p>
@@ -177,6 +169,9 @@ export function Documentos({ documentos, usado, cortado }: { documentos: Documen
           )}
         </>
       )}
+      <p className={`text-[14px] ${parte > 90 ? "text-perigo" : "text-texto-3"}`}>
+        <span className="valor">{tamanhoLegivel(usado)}</span> de 500 MB usados
+      </p>
     </div>
   );
 }

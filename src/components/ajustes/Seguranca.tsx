@@ -138,7 +138,7 @@ export function SecaoSeguranca({ duasEtapas, temCodigos, recuperada, pedirSenha 
   );
 
   return (
-    <Secao id="seguranca" titulo="Segurança" descricao="Proteja a conta mesmo que alguém descubra sua senha.">
+    <Secao id="seguranca" titulo="Segurança" aberta={recuperada} descricao="Proteja a conta mesmo que alguém descubra sua senha.">
       <div className="space-y-5">
         {recuperada && !duasEtapas && (
           <p role="status" className="bg-alerta-suave rounded-lg px-3 py-2 text-[13px]">

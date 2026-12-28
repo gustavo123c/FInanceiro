@@ -22,7 +22,7 @@
 .cena-negocio dt {
   font-size: clamp(1.75rem, 3.7vw, 3.25rem);
   font-weight: 550;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.028em;
   line-height: 1.05;
 }
 /* A folha terracota abre até as bordas conforme entra. Sem suporte, ela só já está aberta. */

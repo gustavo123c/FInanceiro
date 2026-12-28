@@ -1,0 +1,114 @@
+/* O número da tela e o que fica recolhido: Destaque.tsx, Dobra.tsx e Recolher.tsx. */
+@layer components {
+  .destaque {
+    container-type: inline-size;
+  }
+  .destaque h2 {
+    font-size: 15px;
+    color: var(--texto-2);
+  }
+  .destaque-numero {
+    /* Encolhe para caber inteiro na linha (--letras = quantos caracteres o valor tem). */
+    font-size: min(60px, calc(97cqi / (var(--letras) * 0.56)));
+    font-weight: 540;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+  .destaque-nota {
+    margin-top: 2px;
+    font-size: 15px;
+    color: var(--texto-2);
+    text-wrap: pretty;
+  }
+
+  :is(.dobra, .como, .recolher) > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  :is(.dobra, .como, .recolher) > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* Assunto recolhido numa linha: nome à esquerda, resposta curta à direita */
+  .dobra > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    margin-inline: -12px;
+    padding-inline: 12px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 500;
+    transition: background-color 150ms ease;
+  }
+  .dobra > summary > h2 {
+    min-width: 0;
+    flex: 1;
+  }
+  .dobra-valor {
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .dobra-valor:not([class*="text-"]) {
+    color: var(--texto-2);
+  }
+  .dobra-seta {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--texto-3);
+    transition: transform 200ms var(--sai);
+  }
+  .dobra[open] > summary {
+    font-weight: 600;
+  }
+  .dobra[open] > summary > .dobra-seta {
+    transform: rotate(180deg);
+  }
+  .dobra-corpo {
+    padding: 4px 0 28px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .dobra > summary:hover {
+      background: var(--superficie);
+    }
+  }
+
+  /* A explicação de uma conta */
+  .como > summary {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    font-size: 14px;
+    color: var(--texto-2);
+    text-decoration: underline;
+    text-decoration-color: var(--borda-forte);
+    text-underline-offset: 4px;
+  }
+  .como > div {
+    max-width: 62ch;
+    padding-bottom: 8px;
+    font-size: 14px;
+    color: var(--texto-2);
+    text-wrap: pretty;
+  }
+
+  /* Período e filtros */
+  .recolher > summary {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--texto-2);
+  }
+  .recolher[open] > summary {
+    color: var(--texto);
+  }
+}

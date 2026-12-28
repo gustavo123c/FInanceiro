@@ -4,11 +4,12 @@ import type { Metadata } from "next";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import "@/components/planejar/planejar.css";
 import { CalendarioDoDinheiro } from "@/components/planejar/CalendarioDoDinheiro";
+import { ComoFunciona } from "@/components/ui/Dobra";
 import { exigirComDados, lerTransacoes, listarRecorrencias, transacoesDoPeriodo } from "@/lib/dados";
 import { calendarioDoMes } from "@/lib/financas/calendario";
 import { hojeISO } from "@/lib/financas/datas";
 import { STATUS_ABERTOS } from "@/lib/financas/gerencial";
-import { limitesDoMes, mesSelecionado, rotuloMes } from "@/lib/financas/periodo";
+import { limitesDoMes, mesSelecionado } from "@/lib/financas/periodo";
 
 export const metadata: Metadata = { title: "Calendário" };
 
@@ -36,11 +37,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/calendario
     <div className="mx-auto max-w-[1000px] space-y-6">
       <div>
         <h1 className="titulo-pagina">Calendário</h1>
-        <p className="text-texto-2 text-[13px]">
-          O que entra, o que sai e quanto sobra de {rotuloMes(mes).toLowerCase()} em cada dia. Só conta o que está lançado e as contas fixas.
-        </p>
       </div>
       <CalendarioDoDinheiro key={mes} {...calendario} hoje={hoje} />
+      <ComoFunciona titulo="O que entra no calendário">
+        Só o que está lançado e as contas fixas. Hoje está sublinhado, e quanto maior e mais forte a bolha, mais dinheiro.
+      </ComoFunciona>
     </div>
   );
 }

@@ -13,8 +13,8 @@
   /* Número que rola: só os algarismos que mudaram andam (ver Numero.tsx) */
   .numero {
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    letter-spacing: -0.035em;
+    font-weight: 540;
+    letter-spacing: -0.03em;
     white-space: nowrap;
   }
   .numero-visor {
@@ -72,45 +72,12 @@
     }
   }
 
-  /* Seção sem caixa: uma linha forte em cima, como no papel */
+  /* Um bloco da página. Sem caixa e sem linha: o que separa é o espaço de quem o contém. */
   .painel {
-    padding-top: 16px;
-    border-top: 1.5px solid var(--texto);
+    min-width: 0;
   }
-  /* Números lado a lado, cada um pendurado na própria linha */
   .faixa {
     gap: 22px clamp(16px, 2vw, 28px);
-  }
-  .faixa > .painel {
-    padding-top: 12px;
-  }
-  .resumo-linhas {
-    border-top: 1.5px solid var(--texto);
-  }
-  .resumo-linhas > li + li {
-    border-top: 1px solid var(--borda-forte);
-  }
-  @media (max-width: 63.99rem) {
-    .resumo-linhas {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-    }
-    .resumo-linhas > li:not(.metade) {
-      grid-column: 1 / -1;
-    }
-    .resumo-linhas > .metade > .linha-resumo {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 2px;
-    }
-    .resumo-linhas > .metade + .metade {
-      border-left: 1px solid var(--borda-forte);
-      padding-left: 16px;
-    }
-  }
-  /* Lista solta: pendurada numa linha forte, sem caixa em volta */
-  .solta {
-    border-top: 1.5px solid var(--texto);
   }
   .medidor-envio {
     display: block;
@@ -132,10 +99,6 @@
   .medidor-envio::-moz-progress-bar {
     background: var(--marca);
   }
-  /* Bloco que abre e fecha: a mesma ideia, com a linha fina */
-  .dobra {
-    border-top: 1px solid var(--borda-forte);
-  }
   /* Linha que responde ao toque: o fundo passa um pouco do texto, que continua alinhado com o resto da página */
   .linha-toque {
     width: calc(100% + 24px);
@@ -153,8 +116,8 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 64px;
-    padding-block: 10px;
+    min-height: 52px;
+    padding-block: 6px;
   }
 
   .btn {
@@ -184,29 +147,21 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
-  /* Teclas: a ação principal e a secundária têm espessura e afundam ao apertar. */
+  /* A ação principal é o único botão com a cor de destaque. As outras são um fundo discreto, sem contorno. */
   .btn-primario {
-    background: var(--tinta);
-    color: var(--tinta-texto);
+    background: var(--marca);
+    color: var(--marca-texto);
     font-weight: 600;
-    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--tinta-texto) 26%, var(--tinta));
   }
   .btn-primario:hover:not(:disabled) {
-    background: var(--tinta-hover);
+    background: color-mix(in srgb, var(--marca) 88%, var(--texto));
   }
   .btn-secundario {
-    background: var(--superficie);
+    background: var(--superficie-2);
     color: var(--texto);
-    border: 1px solid var(--borda-forte);
-    box-shadow: inset 0 -2px 0 var(--borda);
   }
   .btn-secundario:hover:not(:disabled) {
-    background: var(--superficie-2);
-  }
-  .btn-primario:active:not(:disabled),
-  .btn-secundario:active:not(:disabled) {
-    transform: translateY(1.5px);
-    box-shadow: inset 0 0 0 transparent;
+    background: var(--superficie-3);
   }
   .btn-fantasma {
     color: var(--texto-2);
@@ -281,7 +236,7 @@
     height: 28px;
     padding: 0 10px;
     border-radius: 8px;
-    border: 1px solid var(--borda-forte);
+    background: var(--superficie-2);
     font-size: 12.5px;
     font-weight: 500;
     color: var(--texto-2);
@@ -289,13 +244,12 @@
     transition: background-color 150ms var(--ease-suave);
   }
   .chip:hover {
-    background: var(--superficie-2);
+    background: var(--superficie-3);
     color: var(--texto);
   }
   .chip[aria-pressed="true"],
   .chip[data-ativo="true"] {
     background: var(--tinta);
-    border-color: transparent;
     color: var(--tinta-texto);
   }
   .chip[data-ativo="true"]::-webkit-calendar-picker-indicator {

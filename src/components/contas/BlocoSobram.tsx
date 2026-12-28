@@ -15,6 +15,7 @@ export function BlocoSobram({ sobram, contaId, de, ate }: { sobram: TransacaoVis
   return (
     <Bloco
       titulo="Só está no site"
+      quantos={sobram.length}
       descricao={`Lançado nesta conta entre ${formatarData(de)} e ${formatarData(ate)}, mas o banco não mostra. Pode ser de outra conta, repetido ou com valor errado.`}
     >
       <ul className="divide-borda divide-y">

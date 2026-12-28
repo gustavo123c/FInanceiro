@@ -18,39 +18,22 @@ import { Horizonte } from "@/components/inicio/Horizonte";
 import { EstadoVazio, MesAnterior } from "@/components/inicio/Interativos";
 import { CofrinhosDoInicio } from "@/components/inicio/CofrinhosDoInicio";
 import { MetasDoMes } from "@/components/inicio/MetasDoMes";
+import { Dobra } from "@/components/ui/Dobra";
 import { SEM_CATEGORIA } from "@/lib/financas/lista";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
-/** Uma linha do resumo: o que é, o detalhe embaixo e o valor à direita. */
-function LinhaResumo({
-  rotulo,
-  valor,
-  contexto,
-  href,
-  tom = "",
-  metade,
-}: {
-  rotulo: string;
-  valor: string;
-  contexto: string;
-  href?: string;
-  tom?: string;
-  /** No celular, divide a linha com a vizinha: o valor desce para baixo do nome. */
-  metade?: boolean;
-}) {
+/** Uma linha de número: o que é e o valor à direita. */
+function LinhaResumo({ rotulo, valor, href, tom = "" }: { rotulo: string; valor: string; href?: string; tom?: string }) {
   const conteudo = (
     <>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium">{rotulo}</span>
-        <span className={`text-texto-3 block text-[13px] ${metade ? "max-lg:hidden" : ""}`}>{contexto}</span>
-      </span>
-      <span className={`valor text-[20px] font-medium ${tom}`}>{valor}</span>
-      {href && <ChevronRight className={`text-texto-3 -mr-1 size-4 shrink-0 ${metade ? "max-lg:hidden" : ""}`} aria-hidden />}
+      <span className="min-w-0 flex-1 text-[15px]">{rotulo}</span>
+      <span className={`valor text-[17px] font-medium ${tom}`}>{valor}</span>
+      {href && <ChevronRight className="text-texto-3 -mr-1 size-4 shrink-0" aria-hidden />}
     </>
   );
   return (
-    <li className={metade ? "metade" : ""}>
+    <li>
       {href ? (
         <Link href={href} className="linha-resumo toque">
           {conteudo}
@@ -71,37 +54,28 @@ function PodeGastar({ p, entrou }: { p: Projecao; entrou: boolean }) {
     ["Livre para gastar", formatarBRL(p.livre)],
     ["Dias que faltam, contando hoje", String(p.diasRestantes)],
   ];
+  const porque =
+    p.porDia > 0
+      ? p.diasRestantes === 1
+        ? "Hoje é o último dia do mês."
+        : `Nos ${p.diasRestantes} dias que faltam no mês.`
+      : p.aPagar > 0
+        ? "As contas já passam do que sobrou."
+        : entrou
+          ? "O que entrou no mês já foi usado."
+          : "Ainda não entrou dinheiro neste mês.";
   return (
-    <li>
-      <details className="group">
-        <summary className="linha-resumo toque cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-medium">Pode gastar por dia</span>
-            <span className="text-texto-3 block text-[13px]">
-              {p.porDia === 0
-                ? p.aPagar > 0
-                  ? "As contas já passam do que sobrou"
-                  : entrou
-                    ? "O que entrou no mês já foi usado"
-                    : "Ainda não entrou dinheiro neste mês"
-                : p.diasRestantes === 1
-                  ? "Hoje é o último dia do mês"
-                  : `Nos ${p.diasRestantes} dias que faltam no mês`}
-            </span>
-          </span>
-          <span className={`valor text-[20px] font-medium ${p.porDia === 0 ? "text-alerta" : "text-entrada"}`}>{formatarBRL(p.porDia)}</span>
-          <ChevronRight className="text-texto-3 -mr-1 size-4 shrink-0 transition-transform duration-200 group-open:rotate-90" aria-hidden />
-        </summary>
-        <dl className="pb-4 text-[14px]">
-          {linhas.map(([rotulo, valor]) => (
-            <div key={rotulo} className="flex justify-between gap-4 py-1">
-              <dt className="text-texto-2">{rotulo}</dt>
-              <dd className="valor">{valor}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-    </li>
+    <Dobra titulo="Pode gastar por dia" valor={formatarBRL(p.porDia)} tom={p.porDia === 0 ? "text-alerta" : "text-entrada"}>
+      <p className="text-texto-2 mb-2 text-[15px]">{porque}</p>
+      <dl className="text-[15px]">
+        {linhas.map(([rotulo, valor]) => (
+          <div key={rotulo} className="flex justify-between gap-4 py-1.5">
+            <dt className="text-texto-2">{rotulo}</dt>
+            <dd className="valor">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+    </Dobra>
   );
 }
 
@@ -124,49 +98,42 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
   };
   const fila = (f: string) => `/transacoes?fila=${f}${paramRecorte && `&${paramRecorte}`}`;
 
+  const emAberto = (
+    <ul>
+      {d.saldoContas !== null && <LinhaResumo rotulo="Nas contas hoje" valor={formatarBRL(d.saldoContas)} href="/contas" />}
+      <LinhaResumo rotulo="A pagar" valor={formatarBRL(d.aPagar)} href="/vencimentos" />
+      <LinhaResumo rotulo="A receber" valor={formatarBRL(d.aReceber)} href="/vencimentos?tipo=receber" />
+    </ul>
+  );
+
+  // Um número só (o Rio) e o que pede ação. O resto fica numa linha com a resposta curta, e abre ao tocar.
   return (
-    <div className="grid grid-cols-1 items-start gap-x-14 gap-y-10 lg:grid-cols-12">
-      <div className="min-w-0 max-lg:contents lg:col-span-5 lg:space-y-10">
-        <header className="max-lg:order-1">
-          <h1 className="titulo-pagina">Visão geral</h1>
-          <p className="text-texto-2 mt-1 text-[14px]">
-            {d.empresa.nome} · {rotuloMes(d.mes)}
-            {d.rotuloFiltro && <b className="text-texto font-medium"> · {d.rotuloFiltro}</b>}
-          </p>
-          {d.ultimoMes && <MesAnterior {...d.ultimoMes} className="mt-1 text-[14px]" />}
-          <FiltroRecorte className="-mx-4 mt-3 w-[calc(100%+2rem)] px-4 lg:mx-0 lg:w-full lg:px-0" />
-        </header>
+    <div>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-x-4 lg:mb-10">
+        <h1 className="titulo-pagina">Visão geral</h1>
+        <FiltroRecorte recolhido />
+        {d.ultimoMes && <MesAnterior {...d.ultimoMes} className="w-full text-[15px]" />}
+      </header>
 
-        <section aria-label="Números que importam hoje" className="max-lg:order-3 lg:mt-7">
-          <ul className="resumo-linhas">
-            {projecao && (
-              <>
-                <PodeGastar p={projecao} entrou={r.entradas > 0} />
-                <LinhaResumo
-                  rotulo={`${mes[0].toUpperCase()}${mes.slice(1)} deve fechar com`}
-                  valor={formatarBRL(projecao.saldoFinal)}
-                  tom={projecao.saldoFinal < 0 ? "text-perigo" : ""}
-                  contexto={
-                    Number(d.hoje.slice(8)) < 7
-                      ? `No gasto de costume${projecao.aReceber > 0 ? "" : ", sem novas entradas"}`
-                      : projecao.aReceber > 0
-                        ? "Se você seguir no ritmo de agora"
-                        : "Neste ritmo, se não entrar mais nada"
-                  }
-                />
-              </>
+      <div className="grid grid-cols-1 items-start gap-x-20 gap-y-12 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7">
+          <RioDoMes nomeMes={mes} totais={r} maiores={d.top}>
+            {d.comparacao && (
+              <span className="tabular inline-flex items-start gap-1.5">
+                {d.subiu ? (
+                  <ArrowUp className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
+                ) : (
+                  <ArrowDown className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
+                )}
+                {d.comparacao}
+              </span>
             )}
-            {d.saldoContas !== null && (
-              <LinhaResumo rotulo="Nas contas" valor={formatarBRL(d.saldoContas)} contexto={d.nomesContas.slice(0, 3).join(", ")} href="/contas" />
-            )}
-            <LinhaResumo rotulo="A pagar" valor={formatarBRL(d.aPagar)} contexto="Tudo o que está em aberto" href="/vencimentos" metade />
-            <LinhaResumo rotulo="A receber" valor={formatarBRL(d.aReceber)} contexto="Tudo o que está em aberto" href="/vencimentos?tipo=receber" metade />
-          </ul>
-        </section>
+          </RioDoMes>
+        </div>
 
-        <div className="space-y-10 max-lg:order-4">
+        <div className="min-w-0 space-y-10 lg:col-span-5">
           {d.risco && (
-            <p role="alert" className="flex gap-3 text-[14px]">
+            <p role="alert" className="flex gap-3 text-[15px]">
               <AlertTriangle className="text-alerta mt-0.5 size-5 shrink-0" aria-hidden />
               <span>
                 Você lançou compras no crédito <b>e</b> o pagamento da fatura: o gasto pode estar contado duas vezes.{" "}
@@ -189,84 +156,67 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/">["search
               semCategoria: comMes("/transacoes", `categoria=${encodeURIComponent(SEM_CATEGORIA)}`),
             }}
           />
-          {d.metas.length > 0 && <MetasDoMes metas={d.metas} mes={d.mes} />}
-          {d.ehMesAtual && d.cofrinhos.length > 0 && <CofrinhosDoInicio cofrinhos={d.cofrinhos} hoje={d.hoje} />}
-        </div>
-      </div>
 
-      <div className="min-w-0 max-lg:contents lg:col-span-7 lg:space-y-10">
-        <div className="min-w-0 max-lg:order-2">
-          <RioDoMes nomeMes={mes} totais={r} maiores={d.top}>
-            {d.comparacao && (
-              <span className="tabular inline-flex items-start gap-1.5">
-                {d.subiu ? (
-                  <ArrowUp className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
-                ) : (
-                  <ArrowDown className="mt-[0.32em] size-3.5 shrink-0" aria-hidden />
-                )}
-                {d.comparacao}
-              </span>
+          <div>
+            {projecao && <PodeGastar p={projecao} entrou={r.entradas > 0} />}
+            {projecao ? (
+              <Dobra titulo="Como o mês deve fechar" valor={formatarBRL(projecao.saldoFinal)} tom={projecao.saldoFinal < 0 ? "text-perigo" : ""}>
+                <p className="text-texto-2 mb-1 text-[15px]">
+                  {Number(d.hoje.slice(8)) < 7
+                    ? `No gasto de costume${projecao.aReceber > 0 ? "" : ", sem novas entradas"}.`
+                    : projecao.aReceber > 0
+                      ? "Se você seguir no ritmo de agora."
+                      : "Neste ritmo, se não entrar mais nada."}
+                </p>
+                {emAberto}
+              </Dobra>
+            ) : (
+              <Dobra titulo="Contas e saldos" valor={d.saldoContas !== null ? formatarBRL(d.saldoContas) : undefined}>
+                {emAberto}
+              </Dobra>
             )}
-          </RioDoMes>
-        </div>
-
-        {d.horizonte && (
-          <div className="min-w-0 max-lg:order-5">
-            <Horizonte {...d.horizonte} />
-          </div>
-        )}
-
-        {d.top.length > 0 && (
-          <section className="painel max-lg:order-6" aria-labelledby="titulo-cat">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <h2 id="titulo-cat" className="titulo-secao">
-                Para onde foi
-              </h2>
-              <Link href={comMes("/resumo")} className="text-marca -my-3 flex min-h-11 items-center text-[14px] font-medium hover:underline">
-                Ver resumo
+            {d.horizonte && <Horizonte {...d.horizonte} />}
+            {d.metas.length > 0 && <MetasDoMes metas={d.metas} mes={d.mes} />}
+            {d.ehMesAtual && d.cofrinhos.length > 0 && <CofrinhosDoInicio cofrinhos={d.cofrinhos} hoje={d.hoje} />}
+            {d.top.length > 0 && (
+              <Dobra titulo="Para onde foi" valor={d.top[0].categoria}>
+                <ul>
+                  {d.top.map((c) => {
+                    const rotulo = c.comparacao ? rotuloComparacao(c.comparacao) : null;
+                    return (
+                      <li key={c.categoria}>
+                        <Link
+                          href={comMes("/transacoes", `categoria=${encodeURIComponent(c.categoria)}`)}
+                          className="toque flex min-h-12 items-baseline gap-3 py-3 text-[15px]"
+                        >
+                          <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
+                          {rotulo && <span className={`text-[13px] ${rotulo.tom === "acima" ? "text-alerta" : "text-texto-3"}`}>{rotulo.texto}</span>}
+                          <span className="valor font-medium">{formatarBRL(c.total)}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <Link href={comMes("/resumo")} className="text-marca inline-flex min-h-11 items-center text-[15px] font-medium hover:underline">
+                  Ver o resumo do mês
+                </Link>
+              </Dobra>
+            )}
+            <Dobra titulo="Últimos lançamentos" valor={`${d.doMes.length} no mês`}>
+              {d.doMes.length ? (
+                <ListaTransacoes transacoes={d.doMes.slice(0, 5)} hoje={d.hoje} modo={d.modo} />
+              ) : (
+                <p className="text-texto-2 text-[15px]">
+                  Nenhum lançamento com data em {mes}
+                  {d.filtrado ? " com esse filtro" : ""}.
+                </p>
+              )}
+              <Link href={comMes("/transacoes")} className="text-marca inline-flex min-h-11 items-center text-[15px] font-medium hover:underline">
+                Ver todos
               </Link>
-            </div>
-            <ul>
-              {d.top.map((c) => {
-                const rotulo = c.comparacao ? rotuloComparacao(c.comparacao) : null;
-                const parte = r.saidas > 0 ? c.total / r.saidas : 0;
-                return (
-                  <li key={c.categoria}>
-                    <Link href={comMes("/transacoes", `categoria=${encodeURIComponent(c.categoria)}`)} className="toque block py-2.5">
-                      <span className="flex items-baseline gap-3 text-[15px]">
-                        <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
-                        {rotulo && <span className={`text-[13px] ${rotulo.tom === "acima" ? "text-alerta" : "text-texto-3"}`}>{rotulo.texto}</span>}
-                        <span className="valor font-medium">{formatarBRL(c.total)}</span>
-                      </span>
-                      <span className="bg-superficie-2 mt-2 block h-1.5 rounded-full" aria-hidden>
-                        <span className="block h-full rounded-full" style={{ width: `${Math.max(2, parte * 100)}%`, background: c.cor }} />
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        <section className="min-w-0 max-lg:order-7" aria-labelledby="titulo-ultimos">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 id="titulo-ultimos" className="titulo-secao">
-              Últimos lançamentos
-            </h2>
-            <Link href={comMes("/transacoes")} className="text-marca -my-3 flex min-h-11 items-center text-[14px] font-medium hover:underline">
-              Ver todos ({d.doMes.length})
-            </Link>
+            </Dobra>
           </div>
-          {d.doMes.length ? (
-            <ListaTransacoes transacoes={d.doMes.slice(0, 5)} hoje={d.hoje} modo={d.modo} />
-          ) : (
-            <p className="text-texto-2 text-[14px]">
-              Nenhum lançamento com data em {mes}
-              {d.filtrado ? " com esse filtro" : ""}.
-            </p>
-          )}
-        </section>
+        </div>
       </div>
     </div>
   );

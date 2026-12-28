@@ -10,11 +10,13 @@ const L = 300;
 const FOZ = L - 12;
 
 const COR: Record<ChaveDoMes, string> = {
-  saldo: "var(--marca)",
+  saldo: "var(--entrada)",
   entradas: "var(--entrada)",
-  saidas: "var(--tinta)",
-  investido: "var(--invest)",
+  saidas: "var(--marca)",
+  investido: "color-mix(in oklab, var(--marca) 45%, var(--serie-gasto))",
 };
+/** As categorias são tons da mesma terracota, da maior para a menor: quem distingue é o nome ao lado, não um arco-íris. */
+const TONS = [100, 72, 46, 22].map((p) => `color-mix(in oklab, var(--marca) ${p}%, var(--superficie-3))`);
 
 const pct = (f: number) => `${f > 0 && f < 0.01 ? "menos de 1" : Math.round(f * 100)}%`;
 
@@ -39,8 +41,8 @@ export function RioDoMes({
 }: {
   nomeMes: string;
   totais: TotaisDoMes;
-  /** As maiores categorias de gasto do mês, com a cor de cada uma */
-  maiores: { categoria: string; total: number; cor: string }[];
+  /** As maiores categorias de gasto do mês, da maior para a menor */
+  maiores: { categoria: string; total: number }[];
   children?: ReactNode;
 }) {
   const [escolhida, setEscolhida] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export function RioDoMes({
   const rotulos: Record<string, string> = { saldo: falta > 0 ? "Faltou" : "Sobrou", entradas: "Entrou", saidas: "Gastos", investido: "Investido" };
   const rotulo = (c: string) => rotulos[c] ?? c.slice(4);
   const valor = (c: string) => (c === "saldo" ? Math.abs(totais.saldo) : (bracos.find((b) => b.chave === c)?.valor ?? totais[c as ChaveDoMes]));
-  const cor = (c: string) => COR[c as ChaveDoMes] ?? maiores.find((m) => `cat:${m.categoria}` === c)?.cor ?? "var(--texto-3)";
+  const cor = (c: string) => COR[c as ChaveDoMes] ?? TONS[maiores.findIndex((m) => `cat:${m.categoria}` === c)] ?? "var(--serie-gasto)";
   const tocar = (c: string) => setEscolhida((antes) => (antes === c ? null : c));
 
   let nota: ReactNode = null;

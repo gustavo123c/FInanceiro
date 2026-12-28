@@ -1,5 +1,6 @@
-import { AlertTriangle, Copy, Search, TrendingUp } from "lucide-react";
+import { AlertTriangle, Copy, TrendingUp } from "lucide-react";
 import { formatarBRL } from "@/lib/financas/dinheiro";
+import { Dobra } from "@/components/ui/Dobra";
 import type { Detetive } from "@/lib/financas/assinaturas";
 
 /** Avisos curtos do detetive (aumentos de preço e serviços parecidos). */
@@ -65,17 +66,10 @@ export function CartaoAssinaturas({ d }: { d: Detetive }) {
     );
   };
   return (
-    <section aria-labelledby="titulo-assinaturas" className="painel">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="titulo-assinaturas" className="titulo-secao flex items-center gap-2">
-          <Search className="text-marca size-4" aria-hidden /> Assinaturas e contas fixas
-        </h2>
-        <p className="text-texto-2 text-[13px]">
-          <span className="valor text-texto font-medium">{formatarBRL(d.totalMensal)}</span>/mês ·{" "}
-          <span className="valor">{formatarBRL(d.totalMensal * 12)}</span>/ano
-        </p>
-      </div>
-      <p className="text-texto-3 mt-0.5 text-[12px]">O que aparece todo mês nos seus lançamentos, mais as recorrências de Ajustes.</p>
+    <Dobra titulo="Contas que se repetem" valor={`${formatarBRL(d.totalMensal)} por mês`}>
+      <p className="text-texto-2 text-[15px]">
+        São <span className="valor">{formatarBRL(d.totalMensal * 12)}</span> por ano, contando o que se repete nos lançamentos e o que está em Ajustes.
+      </p>
       <div className="mt-3">
         <AvisosDetetive d={d} limite={6} />
       </div>
@@ -88,6 +82,6 @@ export function CartaoAssinaturas({ d }: { d: Detetive }) {
           <ul className="divide-borda border-borda divide-y border-t">{d.assinaturas.slice(A_VISTA).map(linha)}</ul>
         </details>
       )}
-    </section>
+    </Dobra>
   );
 }

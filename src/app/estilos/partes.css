@@ -13,18 +13,14 @@
     color: var(--marca-texto);
   }
 
-  /* Botão de adicionar da barra de baixo: a mesma tecla, na terracota da marca */
+  /* Botão de adicionar da barra de baixo */
   .fab-marca {
     background: var(--marca);
     color: var(--marca-texto);
-    box-shadow: inset 0 -4px 0 color-mix(in srgb, #000 24%, var(--marca));
-    transition:
-      transform 140ms var(--sai),
-      box-shadow 140ms var(--sai);
+    transition: transform 140ms var(--sai);
   }
   .fab-marca:active {
-    transform: translateY(2px);
-    box-shadow: inset 0 0 0 transparent;
+    transform: scale(0.96);
   }
 
   /* Aviso (toast) */

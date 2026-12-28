@@ -32,7 +32,7 @@ export function ListaTransacoes({
   const comConta = new Set(transacoes.map((t) => t.contaNome)).size > 1;
   const comMes = new Set(grupos.map((g) => g.dia?.slice(0, 7)).filter(Boolean)).size > 1;
   return (
-    <div className="border-borda-forte border-b">
+    <div>
       {grupos.map((g) => {
         const liquido = g.itens.reduce((s, t) => s + efeitoNoSaldo(t, modo), 0);
         // Sem o dia do pagamento, mas com vencimento ou combinado: ainda não aconteceu.
@@ -42,10 +42,10 @@ export function ListaTransacoes({
           <section
             key={g.dia ?? "sem-data"}
             aria-label={rotulo}
-            className="border-borda-forte grid grid-cols-[44px_minmax(0,1fr)] border-t md:grid-cols-[116px_minmax(0,1fr)]"
+            className="border-borda grid grid-cols-[44px_minmax(0,1fr)] py-1.5 not-first:border-t md:grid-cols-[116px_minmax(0,1fr)]"
           >
             <header>
-              <div className="sticky top-[var(--topo-lista,8.25rem)] pt-3 md:pl-2 lg:top-[var(--topo-lista,11rem)]">
+              <div className="sticky top-[var(--topo-lista,8.25rem)] pt-3 lg:top-[var(--topo-lista,8rem)]">
                 <Dia dia={g.dia} hoje={hoje} comMes={comMes} semDia={emAberto ? ["em", "aberto"] : undefined} />
                 <h3 className="sr-only">{rotulo}</h3>
                 {!g.dia
@@ -53,7 +53,7 @@ export function ListaTransacoes({
                   : g.itens.length > 1 && <ValorLiquido centavos={liquido} className="mt-2 block text-[12px] max-md:hidden" />}
               </div>
             </header>
-            <ul className="min-w-0 [&>li:first-child]:border-t-0">
+            <ul className="min-w-0">
               {g.itens.map((t) => (
                 <LinhaTransacao
                   key={t.id}

@@ -83,13 +83,10 @@ export function Calendario({ dias, hoje }: { dias: { data: string; gasto: number
   return (
     <GraficoOuTabela
       titulo={
-        <>
-          <h2 className="titulo-secao">Em que dias eu mais gasto?</h2>
-          <p className="text-texto-2 mt-0.5 text-[13px]">
-            {semGasto} {semGasto === 1 ? "dia" : "dias"} sem gastar
-            {comGasto ? ` · média de ${formatarBRL(Math.round(total / comGasto))} nos dias com gasto` : ""}
-          </p>
-        </>
+        <p className="text-texto-2 text-[15px]">
+          {semGasto} {semGasto === 1 ? "dia" : "dias"} sem gastar
+          {comGasto ? ` · média de ${formatarBRL(Math.round(total / comGasto))} nos dias com gasto` : ""}
+        </p>
       }
       grafico={
         <>

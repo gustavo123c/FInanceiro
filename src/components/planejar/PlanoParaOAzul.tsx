@@ -5,6 +5,8 @@ import Link from "next/link";
 import { salvarLimites } from "@/app/acoes-ajustes";
 import { useAcao } from "@/components/ajustes/comum";
 import { useApp } from "@/components/app/contexto";
+import { Destaque } from "@/components/ui/Destaque";
+import { ComoFunciona, Dobra } from "@/components/ui/Dobra";
 import { formatarData, prazo } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { simularCorte, type BaseDoPlano } from "@/lib/financas/plano";
@@ -41,20 +43,13 @@ export function PlanoParaOAzul({
   const valor = (c: number) => <b className="valor font-semibold whitespace-nowrap">{formatarBRL(c)}</b>;
   return (
     <>
-      <section className="painel" aria-labelledby="titulo-agora">
-        <h2 id="titulo-agora" className="titulo-secao">
-          Onde você está
-        </h2>
-        <p className={`valor mt-2 text-[36px] leading-tight font-semibold tracking-tight ${vermelho ? "text-perigo" : ""}`}>{formatarBRL(saldo)}</p>
-        <p className="text-texto-2 text-[14px]">{doMes ? "é o saldo deste mês" : "é o saldo das suas contas"}</p>
-        <p className="mt-3 text-[16px] text-pretty">
-          {!vermelho
-            ? "Você está no azul. Veja abaixo quanto sobraria a mais com pequenos cortes."
-            : semCorte.volta
-              ? `Gastando como hoje, o saldo volta a ficar positivo em ${formatarData(semCorte.volta)}.`
-              : "Gastando como hoje, o saldo não volta a ficar positivo."}
-        </p>
-      </section>
+      <Destaque rotulo={doMes ? "Saldo deste mês" : "Saldo das suas contas"} centavos={saldo} tom={vermelho ? "text-perigo" : ""}>
+        {!vermelho
+          ? "Você está no azul. Veja quanto sobraria a mais com pequenos cortes."
+          : semCorte.volta
+            ? `Gastando como hoje, o saldo volta a ficar positivo em ${formatarData(semCorte.volta)}.`
+            : "Gastando como hoje, o saldo não volta a ficar positivo."}
+      </Destaque>
 
       {base.cortaveis.length > 0 ? (
         <section className="painel" aria-labelledby="titulo-corte">
@@ -94,20 +89,24 @@ export function PlanoParaOAzul({
             )}
           </div>
 
-          <h3 className="rotulo mt-6">Por mês, em cada categoria</h3>
-          <ul className="divide-borda mt-1 divide-y">
-            {base.cortaveis.slice(0, VISIVEIS).map((c) => (
-              <li key={c.categoria} className="flex min-h-12 items-center gap-3 py-2 text-[15px]">
-                <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
-                <span className="valor text-texto-3 shrink-0 text-[13px] line-through" aria-label={`de ${formatarBRL(c.porMes)}`}>
-                  {formatarBRL(c.porMes)}
-                </span>
-                <span className="valor w-[7.5rem] shrink-0 text-right font-medium" aria-label={`para ${formatarBRL(Math.round(c.porMes * (1 - corte / 100)))}`}>
-                  {formatarBRL(Math.round(c.porMes * (1 - corte / 100)))}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <Dobra className="mt-4" titulo="Quanto fica em cada categoria" valor="por mês">
+            <ul>
+              {base.cortaveis.slice(0, VISIVEIS).map((c) => (
+                <li key={c.categoria} className="flex min-h-12 items-center gap-3 py-2 text-[15px]">
+                  <span className="min-w-0 flex-1 truncate">{c.categoria}</span>
+                  <span className="valor text-texto-3 shrink-0 text-[13px] line-through" aria-label={`de ${formatarBRL(c.porMes)}`}>
+                    {formatarBRL(c.porMes)}
+                  </span>
+                  <span
+                    className="valor w-[7.5rem] shrink-0 text-right font-medium"
+                    aria-label={`para ${formatarBRL(Math.round(c.porMes * (1 - corte / 100)))}`}
+                  >
+                    {formatarBRL(Math.round(c.porMes * (1 - corte / 100)))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Dobra>
           {podeEditar && limites.length > 0 && (
             <div className="mt-4">
               <button
@@ -124,8 +123,7 @@ export function PlanoParaOAzul({
                 Usar como limite do mês
               </button>
               <p className="text-texto-3 mt-2 text-[13px] text-pretty">
-                Arredonda para baixo, de R$ 5 em R$ 5, e troca o limite que a categoria já tiver.{" "}
-                {Number(hoje.slice(8)) > 15 && "Até o mês virar, algum pode já aparecer como passado. "}
+                Troca o limite que a categoria já tiver. {Number(hoje.slice(8)) > 15 && "Até o mês virar, algum pode já aparecer como passado. "}
                 <Link href="/ajustes#metas" className="underline">
                   Ver limites
                 </Link>
@@ -143,11 +141,11 @@ export function PlanoParaOAzul({
         </p>
       )}
 
-      <p className="text-texto-3 text-[13px] text-pretty">
+      <ComoFunciona>
         A conta usa a média dos seus últimos {base.dias} dias e supõe que você continue recebendo {formatarBRL(Math.round(base.rendaPorDia * 30.44))} por mês.
-        Moradia, saúde, educação e contas fixas ficam fora do corte. O que você investe não entra.{" "}
+        Moradia, saúde, educação e contas fixas ficam fora do corte. O que você investe não entra. Os limites são arredondados para baixo, de R$ 5 em R$ 5.{" "}
         {base.dias < 30 && "Com menos de um mês de lançamentos, o resultado ainda pode mudar bastante."}
-      </p>
+      </ComoFunciona>
     </>
   );
 }

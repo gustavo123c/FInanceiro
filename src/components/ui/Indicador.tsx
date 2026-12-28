@@ -16,7 +16,7 @@ export function useIndicadorDeslizante<C extends HTMLElement = HTMLElement>(chav
     if (!c || !ind) return;
     const posicionar = (animar: boolean) => {
       const alvo = c.querySelector<HTMLElement>('[data-alvo-ativo="true"]');
-      if (!alvo) {
+      if (!alvo?.offsetWidth) {
         ind.style.opacity = "0";
         return;
       }
@@ -32,7 +32,13 @@ export function useIndicadorDeslizante<C extends HTMLElement = HTMLElement>(chav
     ind.dataset.pronto = "1";
     const ro = new ResizeObserver(() => posicionar(false));
     ro.observe(c);
-    return () => ro.disconnect();
+    // Um grupo que abre ou fecha move o alvo sem mudar o tamanho da caixa ("toggle" não sobe: só dá para ouvir na descida).
+    const aoAbrir = () => posicionar(false);
+    c.addEventListener("toggle", aoAbrir, true);
+    return () => {
+      ro.disconnect();
+      c.removeEventListener("toggle", aoAbrir, true);
+    };
   }, [chave, cobrir]);
   return { caixa, indicador };
 }

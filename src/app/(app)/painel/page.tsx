@@ -2,31 +2,32 @@ import { io } from "next/cache";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, FileBarChart, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { Filtros } from "@/components/gerencial/Filtros";
 import { GraficoFluxo } from "@/components/graficos/GraficoFluxo";
+import { Destaque } from "@/components/ui/Destaque";
+import { ComoFunciona, Dobra } from "@/components/ui/Dobra";
 import { BotaoImprimir } from "@/components/ui/BotaoImprimir";
 import { exigirComDados, modoDoCartao } from "@/lib/dados";
 import { formatarData, hojeISO } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
-import { agrupar, type Contas, type Folego, type LinhaGrupo, type Par } from "@/lib/financas/gerencial";
+import { agrupar, type Contas, type Folego, type LinhaGrupo } from "@/lib/financas/gerencial";
 import { carregarFolego, carregarGerencial, DIAS_FOLEGO, lerFiltroGerencial } from "@/lib/gerencial-dados";
 
 export const metadata: Metadata = { title: "Painel executivo" };
 
 const contas = (n: number) => `${n} ${n === 1 ? "conta" : "contas"}`;
-const previsto = (p: Par) => (p.previsto ? `Mais ${formatarBRL(p.previsto)} previsto` : "Nada mais previsto");
 
-function Indicador({ rotulo, valor, detalhe, tom = "" }: { rotulo: string; valor: string; detalhe: string; tom?: string }) {
+/** Um total do período: o que já aconteceu e, embaixo, o que ainda está previsto. */
+function Total({ rotulo, valor, detalhe, tom = "" }: { rotulo: string; valor: number; detalhe?: string; tom?: string }) {
   return (
-    <div className="painel min-w-0">
-      {/* O número encolhe com o cartão: um saldo de milhões não pode vazar. */}
-      <div className="@container">
-        <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-        <p className={`valor mt-1 text-[clamp(13px,10.5cqi,26px)] leading-tight font-medium ${tom}`}>{valor}</p>
-        <p className="text-texto-3 mt-1 text-[12px]">{detalhe}</p>
-      </div>
+    <div className="linha-resumo">
+      <dt className="min-w-0 flex-1 text-[15px]">
+        {rotulo}
+        {detalhe && <span className="text-texto-3 valor block text-[13px]">{detalhe}</span>}
+      </dt>
+      <dd className={`valor text-[17px] font-medium ${tom}`}>{formatarBRL(valor)}</dd>
     </div>
   );
 }
@@ -45,40 +46,38 @@ function Vencimento({ titulo, c, href, alerta }: { titulo: string; c: Contas; hr
   );
 }
 
-function Folegos({ cenarios, className = "" }: { cenarios: Folego[]; className?: string }) {
+function Folegos({ cenarios }: { cenarios: Folego[] }) {
   const falta = cenarios.find((c) => c.negativoEm);
   // Sem nada a receber, atraso de cliente não muda o caixa: três linhas iguais viram uma.
   const semEfeito = cenarios.every((c) => c.menor === cenarios[0].menor && c.menorEm === cenarios[0].menorEm);
-  const Icone = falta ? ShieldAlert : ShieldCheck;
   return (
-    <section aria-label="Fôlego do caixa" className={`painel ${className}`}>
-      <h2 className="titulo-secao flex items-center gap-2">
-        <Icone className={`size-5 ${falta ? "text-alerta" : "text-entrada"}`} aria-hidden /> Fôlego do caixa
-      </h2>
-      <p className="text-texto-2 mt-0.5 text-[13px]">
+    <Dobra
+      titulo="Fôlego do caixa"
+      valor={
+        cenarios[0].negativoEm ? `Falta em ${formatarData(cenarios[0].negativoEm).slice(0, 5)}` : falta ? "Falta se atrasarem" : `Aguenta ${DIAS_FOLEGO} dias`
+      }
+      tom={cenarios[0].negativoEm ? "text-perigo" : falta ? "text-alerta" : ""}
+    >
+      <p className="text-texto-2 text-[15px]">
         {cenarios[0].negativoEm
           ? `Com o que está previsto, falta dinheiro a partir de ${formatarData(cenarios[0].negativoEm)}.`
           : falta
             ? `O caixa aguenta os próximos ${DIAS_FOLEGO} dias, mas não se os clientes atrasarem ${falta.atraso} dias.`
             : `O caixa aguenta os próximos ${DIAS_FOLEGO} dias${semEfeito ? "" : ", mesmo se os clientes atrasarem 30 dias"}.`}
       </p>
-      <dl className="divide-borda mt-2 divide-y">
+      <dl className="mt-1">
         {(semEfeito ? cenarios.slice(0, 1) : cenarios).map((c) => (
-          <div key={c.atraso} className="flex min-h-14 items-center justify-between gap-3 py-2">
-            <dt className="text-[14px] font-medium">
-              {semEfeito ? "Menor saldo previsto" : c.atraso ? `Se atrasarem ${c.atraso} dias` : "Se todos pagarem em dia"}
-            </dt>
-            <dd className="text-right">
-              <span className={`valor block text-[16px] font-semibold ${c.menor < 0 ? "text-perigo" : ""}`}>{formatarBRL(c.menor)}</span>
-              <span className="text-texto-3 text-[12px]">
-                {semEfeito ? "Em" : "Menor saldo, em"} {formatarData(c.menorEm)}
-              </span>
-            </dd>
-          </div>
+          <Total
+            key={c.atraso}
+            rotulo={semEfeito ? "Menor saldo previsto" : c.atraso ? `Se atrasarem ${c.atraso} dias` : "Se todos pagarem em dia"}
+            detalhe={`${semEfeito ? "Em" : "Menor saldo, em"} ${formatarData(c.menorEm)}`}
+            valor={c.menor}
+            tom={c.menor < 0 ? "text-perigo" : ""}
+          />
         ))}
       </dl>
-      <p className="text-texto-3 mt-2 text-[12px]">Conta vencida e não paga entra como se fosse hoje. Só vale o que já está lançado.</p>
-    </section>
+      <ComoFunciona>Conta vencida e não paga entra como se fosse hoje. Só vale o que já está lançado.</ComoFunciona>
+    </Dobra>
   );
 }
 
@@ -91,32 +90,25 @@ function Despesas({ titulo, grupos, href }: { titulo: string; grupos: LinhaGrupo
   const maior = Math.max(1, ...lista.map(total));
   const parte = (v: number) => ({ width: `${(Math.max(0, v) / maior) * 100}%` });
   return (
-    <section aria-label={titulo} className="painel">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="titulo-secao">{titulo}</h2>
-        <Link href={href} className="text-marca -my-3 flex min-h-11 items-center text-[13px] font-medium">
-          Ver tudo
-        </Link>
-      </div>
-      {lista.length === 0 ? (
-        <p className="text-texto-2 mt-3 text-[13.5px]">Nenhuma despesa no período.</p>
-      ) : (
-        <ul className="mt-3 space-y-3">
-          {lista.map((g) => (
-            <li key={g.id ?? "sem"}>
-              <p className="flex items-baseline justify-between gap-3 text-[13.5px]">
-                <span className="min-w-0 truncate">{g.nome}</span>
-                <span className="valor shrink-0">{formatarBRL(total(g))}</span>
-              </p>
-              <span className="mt-1 flex h-1.5 gap-0.5" aria-hidden>
-                <span className="h-full rounded-full bg-[var(--serie-gasto)]" style={parte(g.despesas.realizado)} />
-                <span className="h-full rounded-full bg-[var(--serie-gasto)] opacity-40" style={parte(g.despesas.previsto)} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <Dobra titulo={titulo} valor={lista[0]?.nome ?? "Nenhuma"}>
+      <ul className="space-y-3">
+        {lista.map((g) => (
+          <li key={g.id ?? "sem"}>
+            <p className="flex items-baseline justify-between gap-3 text-[15px]">
+              <span className="min-w-0 truncate">{g.nome}</span>
+              <span className="valor shrink-0">{formatarBRL(total(g))}</span>
+            </p>
+            <span className="mt-1.5 flex h-1.5 gap-0.5" aria-hidden>
+              <span className="bg-marca h-full rounded-full" style={parte(g.despesas.realizado)} />
+              <span className="bg-marca h-full rounded-full opacity-40" style={parte(g.despesas.previsto)} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Link href={href} className="text-marca mt-2 inline-flex min-h-11 items-center text-[15px] font-medium hover:underline">
+        Ver no relatório
+      </Link>
+    </Dobra>
   );
 }
 
@@ -148,68 +140,74 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   const temFluxo = d.fluxo.faixas.some((f) => [f.entradas, f.saidas].some((p) => p.realizado || p.previsto));
   const temCentros = porCentro.some((g) => g.id);
 
+  const atrasadas = r.pagarVencidas.quantidade + r.receberVencidas.quantidade + nAntes;
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <div className="mx-auto max-w-[1000px] space-y-12">
+      <header>
+        <div className="flex items-center justify-between gap-4">
           <h1 className="titulo-pagina">Painel executivo</h1>
-          <p className="text-texto-2 text-[13px]">
-            {empresa.nome} · {lido.rotulo}
-          </p>
-        </div>
-        <div className="nao-imprimir flex gap-2">
-          <Link href={relatorio("fluxo")} className="btn btn-secundario btn-sm">
-            <FileBarChart className="size-4" aria-hidden /> Relatórios
-          </Link>
           <BotaoImprimir />
         </div>
-      </div>
-      <Filtros rota="/painel" lido={lido} vazio={!d.linhas.length} />
+        <p className="somente-impressao">
+          {empresa.nome} · {lido.rotulo}
+        </p>
+        <Filtros rota="/painel" lido={lido} vazio={!d.linhas.length} />
+      </header>
 
-      <section aria-label="Números do período" className="faixa grid grid-cols-2 xl:grid-cols-4">
-        <Indicador
-          rotulo="Saldo em caixa hoje"
-          valor={d.saldoHoje === null ? "—" : formatarBRL(d.saldoHoje)}
-          detalhe={
-            d.saldoHoje === null
-              ? "O saldo é da conta inteira. Tire o filtro de categoria, centro ou empreendimento"
-              : d.semSaldoInicial.length
-                ? "Só a soma do que foi lançado"
-                : "Contas correntes e carteiras"
-          }
-        />
-        <Indicador rotulo="Receitas" valor={formatarBRL(r.receitas.realizado)} detalhe={previsto(r.receitas)} />
-        <Indicador rotulo="Despesas" valor={formatarBRL(r.despesas.realizado)} detalhe={previsto(r.despesas)} />
-        <Indicador
-          rotulo="Resultado"
-          valor={formatarBRL(resultado)}
-          detalhe={`${formatarBRL(resultado + r.resultado.previsto)} com o previsto`}
-          tom={resultado < 0 ? "text-perigo" : resultado > 0 ? "text-entrada" : ""}
-        />
+      {d.saldoHoje === null ? (
+        <Destaque rotulo="Resultado do período" centavos={resultado} tom={resultado < 0 ? "text-perigo" : ""}>
+          {formatarBRL(resultado + r.resultado.previsto)} com o previsto. O saldo em caixa é da conta inteira: para ver, tire o filtro.
+        </Destaque>
+      ) : (
+        <Destaque rotulo="Em caixa hoje" centavos={d.saldoHoje} tom={d.saldoHoje < 0 ? "text-perigo" : ""}>
+          {d.semSaldoInicial.length ? "Só a soma do que foi lançado." : "Contas correntes e carteiras."}
+        </Destaque>
+      )}
+
+      <section className="painel" aria-label="Fluxo de caixa">
+        {temFluxo ? (
+          <GraficoFluxo faixas={d.fluxo.faixas} hoje={hoje} />
+        ) : (
+          <>
+            <h2 className="titulo-secao">Fluxo de caixa</h2>
+            <p className="text-texto-2 mt-1 text-[15px]">Nada entrou, saiu ou está previsto neste período.</p>
+          </>
+        )}
       </section>
 
-      <div className="grid gap-x-10 gap-y-9 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="painel min-w-0">
-          {temFluxo ? (
-            <GraficoFluxo faixas={d.fluxo.faixas} hoje={hoje} />
-          ) : (
-            <>
-              <h2 className="titulo-secao">Fluxo de caixa</h2>
-              <p className="text-texto-2 mt-1 text-[13.5px]">Nada entrou, saiu ou está previsto neste período.</p>
-            </>
-          )}
-        </div>
-        <section aria-label="Vencem no período" className="painel self-start">
-          <h2 className="titulo-secao pb-2">Vencem no período</h2>
-          {nVencem === 0 && <p className="text-texto-2 pb-3 text-[13.5px]">Nenhuma conta em aberto vence no período.</p>}
-          <div className="divide-borda divide-y">
-            <Vencimento titulo="A pagar, vencidas" c={r.pagarVencidas} href={relatorio("pagar")} alerta />
-            <Vencimento titulo="A pagar, a vencer" c={r.pagarAVencer} href={relatorio("pagar")} />
-            <Vencimento titulo="A receber, vencidas" c={r.receberVencidas} href={relatorio("receber")} alerta />
-            <Vencimento titulo="A receber, a vencer" c={r.receberAVencer} href={relatorio("receber")} />
-          </div>
+      <div>
+        <Dobra
+          titulo="Resultado"
+          valor={formatarBRL(resultado, { sinal: resultado > 0 })}
+          tom={resultado < 0 ? "text-perigo" : resultado > 0 ? "text-entrada" : ""}
+        >
+          <dl>
+            <Total
+              rotulo="Receitas"
+              valor={r.receitas.realizado}
+              detalhe={r.receitas.previsto ? `Mais ${formatarBRL(r.receitas.previsto)} previsto` : undefined}
+            />
+            <Total
+              rotulo="Despesas"
+              valor={r.despesas.realizado}
+              detalhe={r.despesas.previsto ? `Mais ${formatarBRL(r.despesas.previsto)} previsto` : undefined}
+            />
+            <Total rotulo="Resultado com o previsto" valor={resultado + r.resultado.previsto} />
+          </dl>
+        </Dobra>
+        <Dobra
+          titulo="Contas a vencer"
+          valor={atrasadas ? `${atrasadas} ${atrasadas === 1 ? "vencida" : "vencidas"}` : nVencem || "Nenhuma"}
+          tom={atrasadas ? "text-perigo" : ""}
+        >
+          {nVencem === 0 && <p className="text-texto-2 text-[15px]">Nenhuma conta em aberto vence no período.</p>}
+          <Vencimento titulo="A pagar, vencidas" c={r.pagarVencidas} href={relatorio("pagar")} alerta />
+          <Vencimento titulo="A pagar, a vencer" c={r.pagarAVencer} href={relatorio("pagar")} />
+          <Vencimento titulo="A receber, vencidas" c={r.receberVencidas} href={relatorio("receber")} alerta />
+          <Vencimento titulo="A receber, a vencer" c={r.receberAVencer} href={relatorio("receber")} />
           {nAntes > 0 && (
-            <p className="border-borda text-texto-2 border-t py-3 text-[12.5px]">
+            <p className="text-texto-2 pt-3 text-[14px]">
               Antes deste período ainda há {contas(nAntes)} sem pagamento: {formatarBRL(antes.pagar.total)} a pagar e {formatarBRL(antes.receber.total)} a
               receber.{" "}
               <Link href="/vencimentos?situacao=vencidas" className="text-marca underline">
@@ -217,27 +215,27 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
               </Link>
             </p>
           )}
-        </section>
-      </div>
-
-      <div className="grid items-start gap-x-10 gap-y-9 md:grid-cols-2">
-        {folego && !d.semSaldoInicial.length && <Folegos cenarios={folego} className={temCentros ? "md:col-span-2" : ""} />}
+        </Dobra>
+        {folego && !d.semSaldoInicial.length && <Folegos cenarios={folego} />}
         {folego && d.semSaldoInicial.length > 0 && (
-          <section aria-label="Fôlego do caixa" className={`painel ${temCentros ? "md:col-span-2" : ""}`}>
-            <h2 className="titulo-secao">Fôlego do caixa</h2>
-            <p className="text-texto-2 mt-0.5 text-[13.5px]">Para dizer até quando o dinheiro dura, falta saber quanto havia na conta quando você começou.</p>
+          <Dobra titulo="Fôlego do caixa" valor="Falta o saldo inicial">
+            <p className="text-texto-2 text-[15px]">Para dizer até quando o dinheiro dura, falta saber quanto havia na conta quando você começou.</p>
             <Link
               href={d.semSaldoInicial.length === 1 ? `/contas/${d.semSaldoInicial[0]}` : "/contas"}
-              className="text-marca nao-imprimir inline-flex min-h-11 items-center text-[14px] font-medium hover:underline"
+              className="text-marca nao-imprimir inline-flex min-h-11 items-center text-[15px] font-medium hover:underline"
             >
               Informar o saldo inicial
             </Link>
-          </section>
+          </Dobra>
         )}
         <Despesas titulo="Despesas por categoria" grupos={agrupar(d.linhas, "categoria")} href={relatorio("categorias")} />
         {/* Quem não usa centro de custo veria uma linha só, "Sem centro de custo". */}
         {temCentros && <Despesas titulo="Despesas por centro de custo" grupos={porCentro} href={relatorio("centros")} />}
       </div>
+
+      <Link href={relatorio("fluxo")} className="text-marca nao-imprimir inline-flex min-h-11 items-center text-[15px] font-medium hover:underline">
+        Abrir os relatórios deste período
+      </Link>
     </div>
   );
 }

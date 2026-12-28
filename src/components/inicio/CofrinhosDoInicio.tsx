@@ -2,20 +2,13 @@ import Link from "next/link";
 import type { CofrinhoComSaldo } from "@/lib/dados/cofrinhos";
 import { situacaoDoCofrinho } from "@/lib/financas/cofrinhos";
 import { formatarBRL } from "@/lib/financas/dinheiro";
+import { Dobra } from "@/components/ui/Dobra";
 
 /** Os cofrinhos abertos, com quanto já tem e o que guardar no mês. */
 export function CofrinhosDoInicio({ cofrinhos, hoje }: { cofrinhos: CofrinhoComSaldo[]; hoje: string }) {
   return (
-    <section className="painel" aria-labelledby="titulo-cofrinhos">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="titulo-cofrinhos" className="titulo-secao">
-          Cofrinhos
-        </h2>
-        <Link href="/cofrinhos" className="text-marca -my-3 flex min-h-11 items-center text-[14px] font-medium hover:underline">
-          Ver todos
-        </Link>
-      </div>
-      <ul className="divide-borda mt-1 divide-y">
+    <Dobra titulo="Cofrinhos" valor={formatarBRL(cofrinhos.reduce((s, c) => s + c.guardado, 0))}>
+      <ul>
         {cofrinhos.slice(0, 3).map((c) => {
           const s = situacaoDoCofrinho(c, c.guardado, hoje);
           return (
@@ -45,6 +38,9 @@ export function CofrinhosDoInicio({ cofrinhos, hoje }: { cofrinhos: CofrinhoComS
           );
         })}
       </ul>
-    </section>
+      <Link href="/cofrinhos" className="text-marca inline-flex min-h-11 items-center text-[15px] font-medium hover:underline">
+        Abrir cofrinhos
+      </Link>
+    </Dobra>
   );
 }

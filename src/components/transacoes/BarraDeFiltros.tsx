@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { FiltroOpcoes, FiltroValor, textoDoValor, type GrupoDeFiltro } from "./Filtro";
+import { textoDoValor, type GrupoDeFiltro } from "./Filtro";
 import { FolhaFiltros } from "./FolhaFiltros";
 
-/** Busca e filtros. No computador ficam à vista; no celular, dentro de uma folha, com os que estão em uso embaixo da busca. */
+/** Busca e um botão. As dez escolhas ficam numa janela; na tela, só as que estão em uso. */
 export function BarraDeFiltros({
   q,
   onBusca,
@@ -54,7 +54,7 @@ export function BarraDeFiltros({
             />
             <kbd className="absolute top-1/2 right-3 hidden -translate-y-1/2 md:inline-grid">/</kbd>
           </div>
-          <button type="button" className="btn btn-secundario h-11 shrink-0 md:hidden" aria-haspopup="dialog" onClick={() => setFiltrando(true)}>
+          <button type="button" className="btn btn-secundario h-11 shrink-0" aria-haspopup="dialog" onClick={() => setFiltrando(true)}>
             <SlidersHorizontal className="size-4" aria-hidden /> Filtrar
             {emUso > 0 && (
               <span className="valor bg-marca text-marca-texto grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px]">
@@ -64,14 +64,8 @@ export function BarraDeFiltros({
             )}
           </button>
         </div>
-        <div className="hidden flex-wrap gap-2 pb-0.5 md:flex">
-          {grupos.map((g) => (
-            <FiltroOpcoes key={g.id} rotulo={g.rotulo} opcoes={g.opcoes} marcados={g.marcados} onMudar={g.onMudar} />
-          ))}
-          <FiltroValor key={`${vmin}|${vmax}`} min={vmin} max={vmax} onMudar={mudarValor} />
-        </div>
         {emUso > 0 && (
-          <ul aria-label="Filtros em uso" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:hidden">
+          <ul aria-label="Filtros em uso" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
             {grupos.flatMap((g) =>
               [...g.marcados].map((v) => (
                 <li key={`${g.id}-${v}`}>
@@ -102,7 +96,7 @@ export function BarraDeFiltros({
   );
 }
 
-/** Um filtro em uso, no celular: tocar tira. */
+/** Um filtro em uso: tocar tira. */
 function FiltroEmUso({ texto, onTirar }: { texto: string; onTirar: () => void }) {
   return (
     <button type="button" className="chip whitespace-nowrap" data-ativo aria-label={`Tirar o filtro ${texto}`} onClick={onTirar}>

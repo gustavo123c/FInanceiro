@@ -104,12 +104,7 @@ export function GraficoRitmo({
 
   return (
     <GraficoOuTabela
-      titulo={
-        <>
-          <h2 className="titulo-secao">{media ? "Estou gastando mais rápido que o normal?" : "Como o gasto cresceu no mês"}</h2>
-          <p className="text-texto-2 mt-0.5 text-[13px]">{frase}</p>
-        </>
-      }
+      titulo={<p className="text-texto-2 text-[15px]">{frase}</p>}
       grafico={
         <>
           {grafico}

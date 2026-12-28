@@ -1,7 +1,7 @@
 /* ============================================================
    Saldo — design system
-   Tema Terra. Um tom só por padrão (como um livro-razão): a interface é tinta sobre papel,
-   a terracota só marca foco, seleção e a marca. Cores semânticas (entrada,
+   Tema Terra. Um documento, e não um painel: um número grande por tela, espaço no lugar de linhas e caixas,
+   e a terracota como única cor de destaque (ação principal, seleção e o que importa no desenho). Cores semânticas (entrada,
    alerta, perigo) aparecem apenas quando carregam significado.
    O tema vem de html[data-theme] (definido antes da pintura por um script).
    ============================================================ */
@@ -94,7 +94,7 @@
   --color-perigo-suave: var(--perigo-suave);
   --color-invest: var(--invest);
   --color-serie-gasto: var(--serie-gasto);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-texto);
   --font-mono: var(--font-geist-mono);
   --radius-card: 14px;
   --radius-modal: 18px;
@@ -115,7 +115,6 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
-  font-feature-settings: "cv11", "ss01";
   text-rendering: optimizeLegibility;
 }
 

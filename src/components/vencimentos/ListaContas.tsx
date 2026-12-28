@@ -34,7 +34,7 @@ export function BotaoNovaConta({ tipo, hoje }: { tipo: "saida" | "entrada"; hoje
   if (!podeEditar) return null;
   return (
     <>
-      <button type="button" className="btn btn-primario" onClick={() => setAberta(true)}>
+      <button type="button" className="btn btn-secundario" onClick={() => setAberta(true)}>
         <Plus className="size-4" aria-hidden />
         <span>
           Nova conta<span className="max-md:sr-only"> a {tipo === "saida" ? "pagar" : "receber"}</span>
@@ -104,8 +104,8 @@ export function ListaContas({
     );
 
   return (
-    <section aria-label="Contas" className="solta">
-      <div className="border-borda flex items-center justify-between gap-3 border-b py-2.5">
+    <section aria-label="Contas">
+      <div className="flex items-center justify-between gap-3 py-1">
         <p className="text-texto-2 text-[13px]">
           {contas.length} {contas.length === 1 ? "conta" : "contas"} ·{" "}
           <span className="valor">{formatarBRL(contas.reduce((s, t) => s + t.valorCentavos, 0))}</span>

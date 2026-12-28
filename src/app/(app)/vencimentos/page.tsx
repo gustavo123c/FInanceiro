@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { FiltroRecorte } from "@/components/app/FiltroRecorte";
+import { Destaque } from "@/components/ui/Destaque";
+import { Recolher } from "@/components/ui/Recolher";
 import { BotaoNovaConta, ListaContas } from "@/components/vencimentos/ListaContas";
 import { exigirComDados, lerTransacoes, saldosDasContas } from "@/lib/dados";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
@@ -55,12 +57,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
   const total = (ts: typeof abertas) => ts.reduce((s, t) => s + t.valorCentavos, 0);
   const vencidas = emAberto.filter((t) => situacaoDe(t, hoje) === "vencida");
   const semana = emAberto.filter((t) => ref(t) >= hoje && ref(t) <= somarDias(hoje, 7));
-  const cartoes = [
-    ["Vencidas", vencidas, vencidas.length > 0 ? "text-perigo" : ""],
-    ["Até 7 dias", semana, ""],
-    ["Em aberto", emAberto, ""],
-  ] as const;
-
   const link = (mudar: { tipo?: string; situacao?: string }) => {
     const q = new URLSearchParams(paramsDoRecorte(recorte));
     if (typeof sp.mes === "string") q.set("mes", sp.mes);
@@ -80,16 +76,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
   const porMes = situacao !== "abertas" && situacao !== "vencidas";
 
   return (
-    <div className="mx-auto max-w-[1000px] space-y-4 md:space-y-5">
-      <div className="flex items-center justify-between gap-3 md:items-end">
+    <div className="mx-auto max-w-[900px] space-y-8">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">A pagar e a receber</h1>
-          <p className="text-texto-2 text-[13px] max-md:hidden">O que vence, o que já venceu e o que foi pago.</p>
         </div>
         <BotaoNovaConta tipo={tipo} hoje={hoje} />
       </div>
 
-      <nav aria-label="Tipo" className="bg-superficie-2 grid max-w-sm grid-cols-2 gap-1 rounded-[10px] p-1">
+      <nav aria-label="Tipo" className="bg-superficie-2 grid max-w-xs grid-cols-2 gap-1 rounded-[10px] p-1">
         {(
           [
             ["pagar", "A pagar", tipo === "saida"],
@@ -107,44 +102,54 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/vencimento
         ))}
       </nav>
 
-      <section aria-label="Resumo" className="faixa grid grid-cols-3 max-md:gap-x-3">
-        {cartoes.map(([rotulo, ts, cor]) => (
-          <div key={rotulo} className="painel min-w-0">
-            <p className="text-texto-2 text-[12.5px]">{rotulo}</p>
-            <p className={`valor mt-1 text-[15px] font-medium md:text-[24px] ${cor}`}>{formatarBRL(total(ts))}</p>
-            <p className="text-texto-3 text-[12px]">
-              {ts.length} {ts.length === 1 ? "conta" : "contas"}
-            </p>
-          </div>
-        ))}
-      </section>
+      <Destaque rotulo="Em aberto" centavos={total(emAberto)}>
+        {vencidas.length > 0 ? (
+          <span className="text-perigo">
+            <span className="valor">{formatarBRL(total(vencidas))}</span> já {vencidas.length === 1 ? "venceu" : "venceram"}.
+          </span>
+        ) : semana.length > 0 ? null : (
+          "Nada vence nos próximos 7 dias."
+        )}{" "}
+        {semana.length > 0 && (
+          <>
+            <span className="valor">{formatarBRL(total(semana))}</span> {semana.length === 1 ? "vence" : "vencem"} em até 7 dias.
+          </>
+        )}
+      </Destaque>
 
-      <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
-        <nav aria-label="Situação" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-          {SITUACOES.map((s) => (
-            <Link
-              key={s}
-              href={link({ situacao: s })}
-              scroll={false}
-              className="chip shrink-0"
-              data-ativo={s === situacao}
-              aria-current={s === situacao ? "true" : undefined}
-            >
-              {rotulos[s]}
-            </Link>
-          ))}
-        </nav>
-        <FiltroRecorte campos={CAMPOS_GERENCIAIS} className="-mx-4 px-4 md:mx-0 md:px-0" />
-        {porMes && <p className="text-texto-3 w-full text-[13px]">Mostrando {rotuloMes(mes)}. Troque o mês no alto da página.</p>}
+      <div>
+        <Recolher
+          resumo={[rotulos[situacao], porMes && rotuloMes(mes).toLowerCase(), recorteAtivo(recorte) && "com filtro"].filter(Boolean).join(" · ")}
+          aberto={porMes}
+        >
+          <nav aria-label="Situação" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+            {SITUACOES.map((s) => (
+              <Link
+                key={s}
+                href={link({ situacao: s })}
+                scroll={false}
+                className="chip shrink-0"
+                data-ativo={s === situacao}
+                aria-current={s === situacao ? "true" : undefined}
+              >
+                {rotulos[s]}
+              </Link>
+            ))}
+          </nav>
+          <FiltroRecorte campos={CAMPOS_GERENCIAIS} className="-mx-4 px-4 md:mx-0 md:px-0" />
+          {porMes && <p className="text-texto-2 text-[14px]">Mostrando {rotuloMes(mes)}. Troque o mês no alto da página.</p>}
+        </Recolher>
+
+        <ListaContas
+          contas={lista}
+          tipo={tipo}
+          hoje={hoje}
+          vazio={
+            recorteAtivo(recorte) ? "Nenhuma conta com esses filtros" : situacao === "abertas" ? "Nada em aberto por aqui" : "Nenhuma conta nessa situação"
+          }
+          explicar={!recorteAtivo(recorte) && situacao === "abertas"}
+        />
       </div>
-
-      <ListaContas
-        contas={lista}
-        tipo={tipo}
-        hoje={hoje}
-        vazio={recorteAtivo(recorte) ? "Nenhuma conta com esses filtros" : situacao === "abertas" ? "Nada em aberto por aqui" : "Nenhuma conta nessa situação"}
-        explicar={!recorteAtivo(recorte) && situacao === "abertas"}
-      />
     </div>
   );
 }

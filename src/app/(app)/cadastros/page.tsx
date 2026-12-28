@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building, Landmark, Shapes, Tags } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { ComoFunciona, Dobra } from "@/components/ui/Dobra";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { SecaoClientesFornecedores, type PessoaCadastro } from "@/components/cadastros/ClientesFornecedores";
 import { SecaoTitulares, type TitularCadastro } from "@/components/cadastros/Titulares";
@@ -10,10 +11,10 @@ import { exigirComDados, lerPaginado } from "@/lib/dados";
 export const metadata: Metadata = { title: "Cadastros" };
 
 const OUTROS = [
-  { href: "/ajustes#contas", rotulo: "Contas bancárias", Icone: Landmark },
-  { href: "/ajustes#categorias", rotulo: "Categorias", Icone: Tags },
-  { href: "/ajustes#centros", rotulo: "Centros de custo", Icone: Shapes },
-  { href: "/ajustes#empreendimentos", rotulo: "Empreendimentos", Icone: Building },
+  { href: "/ajustes#contas", rotulo: "Contas bancárias" },
+  { href: "/ajustes#categorias", rotulo: "Categorias" },
+  { href: "/ajustes#centros", rotulo: "Centros de custo" },
+  { href: "/ajustes#empreendimentos", rotulo: "Empreendimentos" },
 ];
 
 async function Conteudo() {
@@ -40,17 +41,22 @@ async function Conteudo() {
     <div className="mx-auto max-w-[900px] space-y-5">
       <div>
         <h1 className="titulo-pagina">Cadastros</h1>
-        <p className="text-texto-2 text-[13px]">Arquivar tira o cadastro das próximas escolhas, sem mexer no que já foi lançado.</p>
       </div>
-      <nav aria-label="Outros cadastros" className="trilho -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-        {OUTROS.map(({ href, rotulo, Icone }) => (
-          <Link key={href} href={href} className="chip shrink-0">
-            <Icone className="text-texto-2 size-4 shrink-0" aria-hidden /> {rotulo}
-          </Link>
-        ))}
-      </nav>
       <SecaoTitulares titulares={lista} />
       <SecaoClientesFornecedores pessoas={pessoas} />
+      <Dobra titulo="Outros cadastros" valor={OUTROS.length}>
+        <ul>
+          {OUTROS.map(({ href, rotulo }) => (
+            <li key={href}>
+              <Link href={href} className="linha-toque flex min-h-12 items-center justify-between gap-3 text-[15px]">
+                {rotulo}
+                <ChevronRight className="text-texto-3 size-4 shrink-0" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Dobra>
+      <ComoFunciona titulo="O que acontece ao arquivar">Arquivar tira o cadastro das próximas escolhas, sem mexer no que já foi lançado.</ComoFunciona>
     </div>
   );
 }

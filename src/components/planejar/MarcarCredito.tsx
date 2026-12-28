@@ -5,6 +5,7 @@ import { mudarFormaEmMassa } from "@/app/acoes-lancamentos";
 import { useApp } from "@/components/app/contexto";
 import { useAcao } from "@/components/ajustes/comum";
 import { semQueda } from "@/lib/acao-cliente";
+import { Dobra } from "@/components/ui/Dobra";
 import { dataCurta } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 
@@ -52,12 +53,11 @@ export function MarcarCredito({ gastos, hoje, aberto }: { gastos: SemForma[]; ho
   }
 
   return (
-    <details className="dobra" open={aberto}>
-      <summary className="flex min-h-12 cursor-pointer items-center text-[15px] font-medium">Marcar compras que foram no crédito</summary>
-      <p className="text-texto-2 text-[14px] text-pretty">
+    <Dobra titulo="Marcar compras no crédito" valor={gastos.length} aberta={aberto}>
+      <p className="text-texto-2 text-[15px] text-pretty">
         Estes gastos estão sem forma de pagamento. Marque os que foram no cartão para entrarem na fatura. O saldo não muda.
       </p>
-      <ul className="divide-borda mt-2 divide-y">
+      <ul className="mt-2">
         {gastos.slice(0, quantos).map((g) => (
           <li key={g.id}>
             <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2 text-[15px]">
@@ -79,6 +79,6 @@ export function MarcarCredito({ gastos, hoje, aberto }: { gastos: SemForma[]; ho
           </button>
         )}
       </div>
-    </details>
+    </Dobra>
   );
 }

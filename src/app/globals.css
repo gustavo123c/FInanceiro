@@ -3,6 +3,7 @@
 @import "tailwindcss";
 @import "./estilos/tema.css";
 @import "./estilos/componentes.css";
+@import "./estilos/recolher.css";
 @import "./estilos/pecas.css";
 @import "./estilos/movimento.css";
 @import "./estilos/janelas.css";

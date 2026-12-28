@@ -10,6 +10,7 @@ import type { ConexaoVista } from "@/components/bancos/tipos";
 import { HistoricoSincronizacoes } from "@/components/contas/Historico";
 import { obterProvedor, provedorAtual } from "@/lib/bancos/indice";
 import { ErroProvedor, type ProvedorBancario } from "@/lib/bancos/tipos";
+import { Dobra } from "@/components/ui/Dobra";
 import { exigirUsuario, listarSincronizacoes, type Cliente } from "@/lib/dados";
 import { FUSO } from "@/lib/financas/datas";
 
@@ -99,12 +100,9 @@ async function Conteudo() {
   if (!provedor) notFound();
   const { vistas, historico, simulado, livres, instituicoes } = await carregar(supabase, provedor, empresa.id);
   return (
-    <div className="mx-auto max-w-[900px] space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">Bancos</h1>
-          <p className="text-texto-2 text-[13px]">Conecte uma instituição, ligue as contas e traga as transações para conciliar.</p>
-        </div>
+    <div className="mx-auto max-w-[900px] space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="titulo-pagina">Bancos</h1>
         {provedor.porCodigo ? <NovaPorCodigo /> : <NovaConexao instituicoes={instituicoes} />}
       </div>
       {simulado && <AvisoSimulado />}
@@ -119,10 +117,9 @@ async function Conteudo() {
       ) : (
         vistas.map((c) => <Conexao key={c.id} c={c} livres={livres} />)
       )}
-      <section aria-label="Histórico" className="solta">
-        <h2 className="titulo-secao border-borda border-b py-3">Histórico de importações e sincronizações</h2>
+      <Dobra titulo="Histórico de importações" valor={historico.length || "Vazio"}>
         <HistoricoSincronizacoes lista={historico} comConta />
-      </section>
+      </Dobra>
     </div>
   );
 }

@@ -55,9 +55,7 @@ export function Cofrinhos({ cofrinhos, hoje }: { cofrinhos: CofrinhoComSaldo[]; 
               <>
                 <span className="valor">{formatarBRL(total)}</span> guardados ao todo.
               </>
-            ) : (
-              "Um objetivo, um valor e um prazo."
-            )}
+            ) : null}
           </p>
         </div>
         {podeEditar && ativos.length > 0 && (

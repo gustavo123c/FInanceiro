@@ -94,7 +94,6 @@ export function CalendarioDoDinheiro({ vazios, dias, pior, hoje }: CalendarioDoM
           <span className="flex items-center gap-1.5">
             <span className="border-perigo size-2.5 rounded-full border-2" aria-hidden /> falta dinheiro
           </span>
-          <span>Hoje está sublinhado. Bolha maior e mais forte, mais dinheiro.</span>
         </p>
       </div>
 

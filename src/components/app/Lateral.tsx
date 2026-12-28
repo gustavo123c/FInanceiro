@@ -3,7 +3,7 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, Eye, EyeOff, Keyboard, LogOut, Plus, Search, Settings, Share2, Sparkles, Users } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Eye, EyeOff, Keyboard, LogOut, Plus, Search, Settings, Share2, Sparkles, Users } from "lucide-react";
 import { sair } from "@/app/acoes-sessao";
 import { limparPaginasOffline } from "@/lib/fila-offline";
 import { alternarPrivado, assinarPreferencias, privadoAtivo } from "@/lib/preferencias";
@@ -83,6 +83,21 @@ function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
   );
 }
 
+/** As telas do dia a dia ficam à vista; as outras, recolhidas por assunto. O grupo da tela atual abre sozinho. */
+function Grupo({ titulo, aberto, espera, children }: { titulo: string | null; aberto: boolean; espera: number; children: React.ReactNode }) {
+  if (!titulo) return <div className="space-y-0.5 pb-3">{children}</div>;
+  return (
+    <details open={aberto} className="group/menu">
+      <summary className="nav-item cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        <span className="flex-1">{titulo}</span>
+        {espera > 0 && <span className="valor text-texto-3 text-[13px] group-open/menu:hidden">{espera}</span>}
+        <ChevronDown className="text-texto-3 size-4 shrink-0 transition-transform duration-200 group-open/menu:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-0.5 pb-2">{children}</div>
+    </details>
+  );
+}
+
 /** Navegação lateral do computador (lg+). No celular/tablet ficam o Header, a BarraInferior e o "Mais". */
 export function Lateral({ onAtalhos }: { onAtalhos: () => void }) {
   const { dados, abrirCompartilhar } = useApp();
@@ -96,17 +111,16 @@ export function Lateral({ onAtalhos }: { onAtalhos: () => void }) {
         <span className="logo-marca size-7 rounded-[7px]">
           <SimboloSaldo className="size-4" />
         </span>
-        <span className="text-[17px] font-semibold tracking-[-0.04em]">Saldo</span>
+        <span className="text-[17px] font-semibold tracking-[-0.02em]">Saldo</span>
       </div>
       <div className="px-2.5 pb-2">
         <SeletorEmpresa />
       </div>
 
-      <nav ref={caixa} aria-label="Principal" className="relative flex-1 space-y-5 overflow-y-auto px-2.5 py-2">
+      <nav ref={caixa} aria-label="Principal" className="relative flex-1 space-y-1 overflow-y-auto px-2.5 py-2">
         <span ref={indicador} className="nav-marca indicador-deslizante pointer-events-none absolute top-0 left-0 opacity-0" aria-hidden />
         {grupos.map((g) => (
-          <div key={g.titulo} className="space-y-0.5">
-            {g.titulo && <p className="sobrelinha px-2.5 pb-1">{g.titulo}</p>}
+          <Grupo key={g.titulo} titulo={g.titulo} aberto={g.telas.some((t) => t.ativa)} espera={g.telas.reduce((s, t) => s + t.contagem, 0)}>
             {g.telas.map((t) => (
               <Link key={t.chave} href={t.href} aria-current={t.ativa ? "page" : undefined} data-alvo-ativo={t.ativa} className="nav-item">
                 <t.Icone className="size-4 shrink-0" aria-hidden strokeWidth={1.9} />
@@ -121,7 +135,7 @@ export function Lateral({ onAtalhos }: { onAtalhos: () => void }) {
                 <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />
               </button>
             )}
-          </div>
+          </Grupo>
         ))}
       </nav>
 
@@ -168,10 +182,10 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
           {mac ? "⌘K" : "Ctrl K"}
         </kbd>
       </button>
-      <button type="button" onClick={abrirAssistente} className="btn btn-secundario btn-sm gap-1.5" data-dica="Perguntar sobre seus gastos">
+      <button type="button" onClick={abrirAssistente} className="btn btn-fantasma btn-sm gap-1.5" data-dica="Perguntar sobre seus gastos">
         <Sparkles className="size-3.5" aria-hidden /> Pergunte
       </button>
-      <button type="button" onClick={abrirCompartilhar} className="btn btn-secundario btn-sm gap-2">
+      <button type="button" onClick={abrirCompartilhar} className="btn btn-fantasma btn-sm gap-2">
         <PilhaAvatares membros={dados.equipe} max={3} tamanho={18} />
         <Share2 className="size-3.5" aria-hidden /> <span className="max-xl:sr-only">Compartilhar</span>
       </button>

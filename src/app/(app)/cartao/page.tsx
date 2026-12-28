@@ -5,6 +5,8 @@ import Link from "next/link";
 import { EsqueletoPagina } from "@/components/Esqueleto";
 import { FiosDasParcelas } from "@/components/planejar/FiosDasParcelas";
 import "@/components/planejar/planejar.css";
+import { Destaque } from "@/components/ui/Destaque";
+import { Dobra } from "@/components/ui/Dobra";
 import { DiasDoCartao } from "@/components/planejar/DiasDoCartao";
 import { ListaTransacoes } from "@/components/transacoes/ListaTransacoes";
 import { MarcarCredito } from "@/components/planejar/MarcarCredito";
@@ -53,100 +55,79 @@ async function Conteudo() {
   const nada = !c.aberta.compras.length && !c.fechada && !c.proximas.length;
 
   return (
-    <div className="mx-auto max-w-[1000px] space-y-7">
-      <div>
-        <h1 className="titulo-pagina">Cartão de crédito</h1>
-        <p className="text-texto-2 text-[13px]">Os gastos marcados como crédito ou lançados numa conta de cartão.</p>
-      </div>
+    <div className="mx-auto max-w-[900px] space-y-12">
+      <h1 className="titulo-pagina">Cartão de crédito</h1>
 
-      <section className="painel" aria-labelledby="titulo-aberta">
-        <h2 id="titulo-aberta" className="titulo-secao">
-          {c.porMes ? `No cartão em ${nomeDa(c.aberta).toLowerCase()}` : "Fatura aberta"}
-        </h2>
-        <p className="valor mt-2 text-[40px] leading-tight font-semibold tracking-tight">{formatarBRL(c.aberta.total)}</p>
+      <Destaque rotulo={c.porMes ? `No cartão em ${nomeDa(c.aberta).toLowerCase()}` : "Fatura aberta"} centavos={c.aberta.total}>
         {!c.porMes && (
-          <p className="text-texto-2 mt-1 text-[14px]">
+          <p>
             Fecha {prazo(c.aberta.fecha, hoje)}, em {dia(c.aberta.fecha)}
             {c.aberta.vence && <>, e vence em {dia(c.aberta.vence)}</>}.
           </p>
         )}
-        {c.aberta.parcelado > 0 && (
-          <p className="text-texto-2 mt-1 text-[14px]">
-            <span className="valor">{formatarBRL(c.aberta.parcelado)}</span> são parcelas.
-          </p>
-        )}
         {c.fechada && (
-          <p className="border-borda mt-4 border-t pt-3 text-[15px]">
-            A fatura que fechou em {dia(c.fechada.fecha)} é de <b className="valor font-semibold">{formatarBRL(c.fechada.total)}</b> e vence{" "}
+          <p className="text-texto mt-1">
+            A que fechou em {dia(c.fechada.fecha)} é de <b className="valor font-semibold">{formatarBRL(c.fechada.total)}</b> e vence{" "}
             {prazo(c.fechada.vence!, hoje)}, em {dia(c.fechada.vence!)}.
           </p>
         )}
-      </section>
-
-      {fechamento && vencimento && (
-        <section className="painel" aria-labelledby="titulo-quando">
-          <h2 id="titulo-quando" className="titulo-secao">
-            Melhor dia para comprar
-          </h2>
-          <p className="mt-2 text-[16px] text-pretty">
-            Comprando hoje, você paga em <b className="font-semibold">{dia(vencimentoDe(fechamentoDe(hoje, fechamento), vencimento))}</b>, daqui a{" "}
-            {prazoParaPagar(hoje, fechamento, vencimento)} dias. A partir de <b className="font-semibold">{dia(c.melhorDia!)}</b>, a compra só vence em{" "}
-            {dia(vencimentoDe(fechamentoDe(c.melhorDia!, fechamento), vencimento))}: {prazoParaPagar(c.melhorDia!, fechamento, vencimento)} dias para pagar.
+        {c.aberta.parcelado > 0 && (
+          <p>
+            <span className="valor">{formatarBRL(c.aberta.parcelado)}</span> são parcelas.
           </p>
-          <p className="text-texto-3 mt-2 text-[12px]">Alguns bancos fecham um dia antes quando cai no fim de semana. Confira no aplicativo do cartão.</p>
+        )}
+      </Destaque>
+
+      {fios && (
+        <section className="painel" aria-labelledby="titulo-proximas">
+          <h2 id="titulo-proximas" className="titulo-secao">
+            Já comprometido nos próximos meses
+          </h2>
+          <FiosDasParcelas dados={fios} nomes={fios.meses.map(nomeDa)} comprometido={c.comprometido} />
         </section>
       )}
 
-      <section className="painel" aria-labelledby="titulo-proximas">
-        <h2 id="titulo-proximas" className="titulo-secao">
-          Já comprometido nos próximos meses
-        </h2>
-        {fios ? (
-          <FiosDasParcelas dados={fios} nomes={fios.meses.map(nomeDa)} comprometido={c.comprometido} />
-        ) : (
-          <p className="text-texto-2 mt-2 text-[14px]">Nenhuma parcela para os próximos meses. Ao lançar uma compra em várias vezes, ela aparece aqui.</p>
+      <div>
+        {semForma.length > 0 && (
+          <MarcarCredito
+            gastos={semForma.map((t) => ({ id: t.id, data: t.data!, descricao: t.descricao, valorCentavos: t.valorCentavos }))}
+            hoje={hoje}
+            aberto={nada}
+          />
         )}
-      </section>
-
-      {semForma.length > 0 && (
-        <MarcarCredito
-          gastos={semForma.map((t) => ({ id: t.id, data: t.data!, descricao: t.descricao, valorCentavos: t.valorCentavos }))}
-          hoje={hoje}
-          aberto={nada}
-        />
-      )}
-
-      <section className="painel" aria-labelledby="titulo-dias">
-        <h2 id="titulo-dias" className="titulo-secao">
-          {fechamento ? "Dias do cartão" : "Diga quando a fatura fecha"}
-        </h2>
-        {!fechamento && (
-          <p className="text-texto-2 mt-1 text-[14px]">Com os dois dias, o site separa as compras por fatura e mostra o melhor dia para comprar.</p>
+        {fechamento && vencimento && (
+          <Dobra titulo="Melhor dia para comprar" valor={dia(c.melhorDia!)}>
+            <p className="text-[16px] text-pretty">
+              Comprando hoje, você paga em <b className="font-semibold">{dia(vencimentoDe(fechamentoDe(hoje, fechamento), vencimento))}</b>, daqui a{" "}
+              {prazoParaPagar(hoje, fechamento, vencimento)} dias. A partir de <b className="font-semibold">{dia(c.melhorDia!)}</b>, a compra só vence em{" "}
+              {dia(vencimentoDe(fechamentoDe(c.melhorDia!, fechamento), vencimento))}: {prazoParaPagar(c.melhorDia!, fechamento, vencimento)} dias para pagar.
+            </p>
+            <p className="text-texto-2 mt-2 text-[14px]">Alguns bancos fecham um dia antes quando cai no fim de semana. Confira no aplicativo do cartão.</p>
+          </Dobra>
         )}
-        <DiasDoCartao key={`${fechamento}-${vencimento}`} />
-      </section>
-
-      <section aria-labelledby="titulo-compras">
-        <h2 id="titulo-compras" className="titulo-secao mb-3">
-          {c.porMes ? "Compras do mês" : "Compras desta fatura"}
-        </h2>
-        {c.aberta.compras.length ? (
-          <ListaTransacoes transacoes={c.aberta.compras.map((x) => porId.get(x.id)!)} hoje={hoje} modo={modo} />
-        ) : (
-          <p className="text-texto-2 text-[14px]">
-            Nenhuma compra no crédito ainda.{" "}
-            {nada && (
-              <>
-                Ao lançar, escolha <b className="font-medium">Crédito</b> na forma de pagamento, ou{" "}
-                <Link href="/contas" className="underline">
-                  use uma conta do tipo cartão
-                </Link>
-                .
-              </>
-            )}
-          </p>
-        )}
-      </section>
+        <Dobra
+          titulo="Dias do cartão"
+          valor={fechamento ? `Fecha dia ${fechamento}${vencimento ? `, vence dia ${vencimento}` : ""}` : "Falta informar"}
+          tom={fechamento ? "" : "text-alerta"}
+          aberta={!fechamento}
+        >
+          {!fechamento && <p className="text-texto-2 text-[15px]">Com os dois dias, o site separa as compras por fatura e mostra o melhor dia para comprar.</p>}
+          <DiasDoCartao key={`${fechamento}-${vencimento}`} />
+        </Dobra>
+        <Dobra titulo={c.porMes ? "Compras do mês" : "Compras desta fatura"} valor={c.aberta.compras.length || "Nenhuma"}>
+          {c.aberta.compras.length ? (
+            <ListaTransacoes transacoes={c.aberta.compras.map((x) => porId.get(x.id)!)} hoje={hoje} modo={modo} />
+          ) : (
+            <p className="text-texto-2 text-[15px]">
+              Ao lançar, escolha <b className="font-medium">Crédito</b> na forma de pagamento, ou{" "}
+              <Link href="/contas" className="underline">
+                use uma conta do tipo cartão
+              </Link>
+              . Compra em várias vezes também aparece aqui, mês a mês.
+            </p>
+          )}
+        </Dobra>
+      </div>
     </div>
   );
 }

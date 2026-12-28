@@ -50,6 +50,7 @@ export function SecaoClientesFornecedores({ pessoas }: { pessoas: PessoaCadastro
 
   return (
     <Secao
+      aberta
       id="pessoas"
       titulo="Clientes e fornecedores"
       descricao="Quem paga você e quem você paga. Nomes usados nos lançamentos aparecem aqui sozinhos."

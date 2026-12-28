@@ -24,6 +24,7 @@ export function SecaoTitulares({ titulares }: { titulares: TitularCadastro[] }) 
   const novo = () => setEd({ nome: "", tipo: "pj", documento: "" });
   return (
     <Secao
+      aberta
       id="titulares"
       titulo="Empresas e titulares"
       descricao="Quem é dono de cada conta bancária: uma empresa (PJ) ou uma pessoa (PF)."
