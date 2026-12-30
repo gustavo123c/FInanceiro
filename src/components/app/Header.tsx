@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Menu, Plus, Search, Settings, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Eye, Keyboard, LogOut, Menu as IconeMais, Plus, Search, Settings, Sparkles } from "lucide-react";
 import { sair } from "@/app/acoes-sessao";
 import { limparPaginasOffline } from "@/lib/fila-offline";
 import { MESES, rotuloMes } from "@/lib/financas/periodo";
 import { alternarPrivado } from "@/lib/preferencias";
 import { SimboloSaldo } from "@/components/ui/Marca";
+import { Menu } from "@/components/ui/Menu";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import { useApp } from "./contexto";
 import { ItemAnimacoes } from "./ItemAnimacoes";
@@ -51,37 +52,35 @@ export function SeletorMes({ compacto }: { compacto?: boolean }) {
       <button type="button" onClick={proximo} className="btn btn-fantasma btn-icone alvo-44 size-9" aria-label="Próximo mês" data-dica="Próximo mês (→)">
         <ChevronRight className="size-4" />
       </button>
-      {aberto && (
-        <div role="dialog" aria-label="Escolher mês" className="menu top-11 left-1/2 w-[264px] -translate-x-1/2 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <button type="button" className="btn btn-fantasma btn-icone alvo-44 size-8" aria-label="Ano anterior" onClick={() => setAno(ano - 1)}>
-              <ChevronLeft className="size-4" />
-            </button>
-            <span className="tabular text-sm font-semibold">{ano}</span>
-            <button type="button" className="btn btn-fantasma btn-icone alvo-44 size-8" aria-label="Próximo ano" onClick={() => setAno(ano + 1)}>
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-3 gap-1">
-            {MESES.map((nome, i) => {
-              const valor = `${ano}-${String(i + 1).padStart(2, "0")}`;
-              return (
-                <button
-                  key={valor}
-                  type="button"
-                  onClick={() => {
-                    irPara(valor);
-                    setAberto(false);
-                  }}
-                  className={`h-11 rounded-lg text-[14px] capitalize md:h-9 md:text-[13px] ${valor === mes ? "bg-marca-suave text-marca font-semibold" : "hover:bg-superficie-2"}`}
-                >
-                  {nome.slice(0, 3)}
-                </button>
-              );
-            })}
-          </div>
+      <Menu aberto={aberto} role="dialog" aria-label="Escolher mês" className="top-11 left-1/2 w-[264px] -translate-x-1/2 p-3">
+        <div className="mb-2 flex items-center justify-between">
+          <button type="button" className="btn btn-fantasma btn-icone alvo-44 size-8" aria-label="Ano anterior" onClick={() => setAno(ano - 1)}>
+            <ChevronLeft className="size-4" />
+          </button>
+          <span className="tabular text-sm font-semibold">{ano}</span>
+          <button type="button" className="btn btn-fantasma btn-icone alvo-44 size-8" aria-label="Próximo ano" onClick={() => setAno(ano + 1)}>
+            <ChevronRight className="size-4" />
+          </button>
         </div>
-      )}
+        <div className="grid grid-cols-3 gap-1">
+          {MESES.map((nome, i) => {
+            const valor = `${ano}-${String(i + 1).padStart(2, "0")}`;
+            return (
+              <button
+                key={valor}
+                type="button"
+                onClick={() => {
+                  irPara(valor);
+                  setAberto(false);
+                }}
+                className={`h-11 rounded-lg text-[14px] capitalize md:h-9 md:text-[13px] ${valor === mes ? "bg-marca-suave text-marca font-semibold" : "hover:bg-superficie-2"}`}
+              >
+                {nome.slice(0, 3)}
+              </button>
+            );
+          })}
+        </div>
+      </Menu>
     </div>
   );
 }
@@ -115,43 +114,41 @@ function MenuUsuario({ onAtalhos }: { onAtalhos: () => void }) {
           {inicial}
         </span>
       </button>
-      {aberto && (
-        <div role="menu" className="menu top-11 right-0">
-          <div className="px-2.5 py-2">
-            <p className="truncate text-sm font-medium">{dados.perfil.nome || "Sua conta"}</p>
-            {dados.email && <p className="text-texto-3 truncate text-[12px]">{dados.email}</p>}
-          </div>
-          <div className="bg-borda my-1 h-px" />
-          <button type="button" role="menuitem" className="menu-item" onClick={() => setPrivado(alternarPrivado())}>
-            {privado ? <Eye className="text-texto-2 size-4" /> : <EyeOff className="text-texto-2 size-4" />}
-            <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
-            <kbd className="max-lg:hidden">⇧H</kbd>
-          </button>
-          <ItemAnimacoes />
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item max-md:hidden"
-            onClick={() => {
-              setAberto(false);
-              onAtalhos();
-            }}
-          >
-            <Keyboard className="text-texto-2 size-4" />
-            <span className="flex-1">Atalhos de teclado</span>
-            <kbd>?</kbd>
-          </button>
-          <Link href="/ajustes#conta" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <Settings className="text-texto-2 size-4" /> Minha conta
-          </Link>
-          <div className="bg-borda my-1 h-px" />
-          <form action={sair} onSubmit={() => void limparPaginasOffline()}>
-            <button type="submit" role="menuitem" className="menu-item">
-              <LogOut className="text-texto-2 size-4" /> Sair
-            </button>
-          </form>
+      <Menu aberto={aberto} role="menu" className="top-11 right-0">
+        <div className="px-2.5 py-2">
+          <p className="truncate text-sm font-medium">{dados.perfil.nome || "Sua conta"}</p>
+          {dados.email && <p className="text-texto-3 truncate text-[12px]">{dados.email}</p>}
         </div>
-      )}
+        <div className="bg-borda my-1 h-px" />
+        <button type="button" role="menuitem" className="menu-item" onClick={() => setPrivado(alternarPrivado())}>
+          {privado ? <Eye className="text-texto-2 size-4" /> : <EyeOff className="text-texto-2 size-4" />}
+          <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
+          <kbd className="max-lg:hidden">⇧H</kbd>
+        </button>
+        <ItemAnimacoes />
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item max-md:hidden"
+          onClick={() => {
+            setAberto(false);
+            onAtalhos();
+          }}
+        >
+          <Keyboard className="text-texto-2 size-4" />
+          <span className="flex-1">Atalhos de teclado</span>
+          <kbd>?</kbd>
+        </button>
+        <Link href="/ajustes#conta" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+          <Settings className="text-texto-2 size-4" /> Minha conta
+        </Link>
+        <div className="bg-borda my-1 h-px" />
+        <form action={sair} onSubmit={() => void limparPaginasOffline()}>
+          <button type="submit" role="menuitem" className="menu-item">
+            <LogOut className="text-texto-2 size-4" /> Sair
+          </button>
+        </form>
+      </Menu>
     </div>
   );
 }
@@ -167,7 +164,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
   );
 
   return (
-    <header className="nao-imprimir border-borda fundo-barra sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] lg:hidden">
+    <header className="nao-imprimir fundo-barra barra-fixa sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:hidden">
       <div className="container-app flex h-16 items-center gap-1 max-[399px]:gap-0 md:gap-4">
         <Link href={link("/")} className="alvo-44 flex items-center gap-2 font-semibold tracking-tight" aria-label="Saldo, início">
           <span className="logo-marca size-8 rounded-lg">
@@ -196,7 +193,7 @@ export function Header({ onBuscar, onAtalhos }: { onBuscar: () => void; onAtalho
         </button>
 
         {podeEditar && (
-          <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario hidden md:inline-flex" data-dica="Adicionar (N)">
+          <button type="button" onClick={() => abrirAdicionar()} data-ima className="btn btn-primario hidden md:inline-flex" data-dica="Adicionar (N)">
             <Plus className="size-4" strokeWidth={2.5} aria-hidden /> Adicionar
           </button>
         )}
@@ -241,7 +238,7 @@ export function BarraInferior() {
         )}
         <Aba t={resumo} rotulo="Resumo" />
         <button type="button" aria-haspopup="dialog" aria-expanded={mais} onClick={() => setMais(true)} className={classeAba(ativa === "mais")}>
-          <Pilula Icone={Menu} ativa={ativa === "mais"} />
+          <Pilula Icone={IconeMais} ativa={ativa === "mais"} />
           Mais
         </button>
       </div>
@@ -253,7 +250,7 @@ export function BarraInferior() {
 const classeAba = (ativa: boolean) =>
   `group flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-medium ${ativa ? "text-marca" : "text-texto-3"}`;
 
-function Pilula({ Icone, ativa }: { Icone: typeof Menu; ativa: boolean }) {
+function Pilula({ Icone, ativa }: { Icone: typeof IconeMais; ativa: boolean }) {
   return (
     <span className="aba-pilula relative grid h-7 w-12 place-items-center rounded-full" data-ativa={ativa} data-alvo-ativo={ativa}>
       <Icone className="size-[22px]" strokeWidth={ativa ? 2.3 : 1.8} aria-hidden />

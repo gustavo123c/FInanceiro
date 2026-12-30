@@ -9,6 +9,7 @@ import { alternarPrivado, assinarPreferencias, privadoAtivo } from "@/lib/prefer
 import { PAPEIS } from "@/lib/atividade";
 import { Avatar, PilhaAvatares } from "@/components/ui/Equipe";
 import { SimboloSaldo } from "@/components/ui/Marca";
+import { Menu } from "@/components/ui/Menu";
 import { useIndicadorDeslizante } from "@/components/ui/Indicador";
 import { ItemAnimacoes } from "./ItemAnimacoes";
 import { useApp } from "./contexto";
@@ -27,43 +28,41 @@ function CartaoUsuario({ onAtalhos }: { onAtalhos: () => void }) {
 
   return (
     <div ref={ref} className="relative">
-      {aberto && (
-        <div role="menu" className="menu bottom-12 left-0 w-[240px]">
-          <div className="px-2.5 py-2">
-            <p className="truncate text-sm font-medium">{eu.nome}</p>
-            {dados.email && <p className="text-texto-3 truncate text-[12px]">{dados.email.replace("@meusgastos.local", "")}</p>}
-          </div>
-          <div className="bg-borda my-1 h-px" />
-          <button type="button" role="menuitem" className="menu-item" onClick={() => alternarPrivado()}>
-            {privado ? <Eye className="text-texto-2 size-4" /> : <EyeOff className="text-texto-2 size-4" />}
-            <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
-            <kbd>⇧H</kbd>
-          </button>
-          <ItemAnimacoes />
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
-              setAberto(false);
-              onAtalhos();
-            }}
-          >
-            <Keyboard className="text-texto-2 size-4" />
-            <span className="flex-1">Atalhos de teclado</span>
-            <kbd>?</kbd>
-          </button>
-          <Link href="/ajustes#conta" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
-            <Settings className="text-texto-2 size-4" /> Minha conta
-          </Link>
-          <div className="bg-borda my-1 h-px" />
-          <form action={sair} onSubmit={() => void limparPaginasOffline()}>
-            <button type="submit" role="menuitem" className="menu-item">
-              <LogOut className="text-texto-2 size-4" /> Sair
-            </button>
-          </form>
+      <Menu aberto={aberto} role="menu" className="menu-acima bottom-12 left-0 w-[240px]">
+        <div className="px-2.5 py-2">
+          <p className="truncate text-sm font-medium">{eu.nome}</p>
+          {dados.email && <p className="text-texto-3 truncate text-[12px]">{dados.email.replace("@meusgastos.local", "")}</p>}
         </div>
-      )}
+        <div className="bg-borda my-1 h-px" />
+        <button type="button" role="menuitem" className="menu-item" onClick={() => alternarPrivado()}>
+          {privado ? <Eye className="text-texto-2 size-4" /> : <EyeOff className="text-texto-2 size-4" />}
+          <span className="flex-1">{privado ? "Mostrar valores" : "Esconder valores"}</span>
+          <kbd>⇧H</kbd>
+        </button>
+        <ItemAnimacoes />
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item"
+          onClick={() => {
+            setAberto(false);
+            onAtalhos();
+          }}
+        >
+          <Keyboard className="text-texto-2 size-4" />
+          <span className="flex-1">Atalhos de teclado</span>
+          <kbd>?</kbd>
+        </button>
+        <Link href="/ajustes#conta" role="menuitem" className="menu-item" onClick={() => setAberto(false)}>
+          <Settings className="text-texto-2 size-4" /> Minha conta
+        </Link>
+        <div className="bg-borda my-1 h-px" />
+        <form action={sair} onSubmit={() => void limparPaginasOffline()}>
+          <button type="submit" role="menuitem" className="menu-item">
+            <LogOut className="text-texto-2 size-4" /> Sair
+          </button>
+        </form>
+      </Menu>
       <button
         type="button"
         onClick={() => setAberto(!aberto)}
@@ -168,7 +167,7 @@ export function BarraTopo({ onBuscar }: { onBuscar: () => void }) {
         <Sparkles className="size-3.5" aria-hidden /> Pergunte
       </button>
       {podeEditar && (
-        <button type="button" onClick={() => abrirAdicionar()} className="btn btn-primario btn-sm" data-dica="Novo lançamento (N)">
+        <button type="button" onClick={() => abrirAdicionar()} data-ima className="btn btn-primario btn-sm" data-dica="Novo lançamento (N)">
           <Plus className="size-4" strokeWidth={2.4} aria-hidden /> Novo
         </button>
       )}

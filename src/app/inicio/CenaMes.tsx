@@ -44,8 +44,8 @@ export function CenaMes() {
   };
 
   return (
-    <section className="cena-mes" aria-labelledby="titulo-mes">
-      <div className="ini-largura mes-topo">
+    <section id="mes" className="cena-mes" aria-labelledby="titulo-mes">
+      <div className="ini-largura mes-topo ao-rolar">
         <div>
           <h2 id="titulo-mes">
             Hoje é dia {HOJE}.
@@ -62,7 +62,7 @@ export function CenaMes() {
         </div>
       </div>
 
-      <div ref={grafico} className="mes-grafico" data-visto={visto ? "" : undefined} onPointerMove={andar} onPointerDown={andar}>
+      <div ref={grafico} className="mes-grafico" data-cursor="Passe pelos dias" data-visto={visto ? "" : undefined} onPointerMove={andar} onPointerDown={andar}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           <path className="mes-real" d={caminho(1, HOJE)} />
           <path className="mes-previsto" d={caminho(HOJE, ULTIMO)} />

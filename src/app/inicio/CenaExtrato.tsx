@@ -24,10 +24,10 @@ export function CenaExtrato() {
   }, []);
 
   return (
-    <section className="cena-extrato ini-largura" aria-label="Do extrato do banco ao resumo do mês">
+    <section id="extrato" className="cena-extrato ini-largura" aria-label="Do extrato do banco ao resumo do mês">
       <div className="extrato-folha" data-passo-atual={passo} aria-hidden>
         <div className="extrato-area">
-          <div className="extrato-giro">
+          <div className="extrato-giro" data-inclina="7">
             <i className="extrato-papel" />
             {EXTRATO.map((l, i) => {
               const grupo = GRUPOS.findIndex((g) => g.nome === l.categoria);

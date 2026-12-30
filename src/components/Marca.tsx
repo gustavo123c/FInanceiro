@@ -7,7 +7,7 @@ export function Marca({ sobreMarca = false }: { sobreMarca?: boolean }) {
       <span className={`grid size-[34px] place-items-center rounded-[10px] ${sobreMarca ? "bg-marca-texto text-marca" : "bg-marca text-superficie"}`}>
         <SimboloSaldo className="size-[21px]" />
       </span>
-      Saldo
+      <span className="marca-nome">Saldo</span>
     </span>
   );
 }

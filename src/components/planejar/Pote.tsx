@@ -7,7 +7,7 @@ const CHEIO = 50;
 export function Pote({ id, fracao, completo, className = "" }: { id: string; fracao: number; completo: boolean; className?: string }) {
   const corte = `vidro-${id}`;
   return (
-    <svg viewBox="0 0 204 230" className={`pote block ${className}`} aria-hidden>
+    <svg viewBox="0 0 204 230" className={`pote block ${className}`} data-inclina="10" aria-hidden>
       <clipPath id={corte}>
         <path d={VIDRO} />
       </clipPath>

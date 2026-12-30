@@ -155,7 +155,48 @@
     border-radius: 14px;
     background: var(--superficie);
     box-shadow: var(--sombra-flutuante);
-    animation: zoom-entrar 150ms var(--ease-suave);
+    transform-origin: 50% 0;
+    animation: menu-abre 200ms var(--sai);
+  }
+  .menu-acima {
+    transform-origin: 50% 100%;
+  }
+  .menu[data-saindo] {
+    animation: menu-fecha 130ms var(--sai) forwards;
+  }
+  @keyframes menu-abre {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes menu-fecha {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  /* As opções chegam uma depois da outra, a partir do botão. */
+  @keyframes opcao-chega {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+  .menu:not([data-saindo]) > * {
+    animation: opcao-chega 200ms var(--sai) backwards;
+  }
+  .menu > :nth-child(2) {
+    animation-delay: 30ms !important;
+  }
+  .menu > :nth-child(3) {
+    animation-delay: 60ms !important;
+  }
+  .menu > :nth-child(4) {
+    animation-delay: 90ms !important;
+  }
+  .menu > :nth-child(n + 5) {
+    animation-delay: 120ms !important;
   }
   .menu-item {
     display: flex;

@@ -289,3 +289,17 @@ Escolhidos entre nove ideias mostradas antes de mudar o site.
 - **Abas:** um indicador só, que desliza e estica até a escolhida (`useIndicadorDeslizante`; em página do servidor, `TrilhoAbas` com `marca`).
 - **O Rio** se descobre da nascente até a foz e tem uma luz que passa pela água, no lugar dos tracinhos.
 - **Movimento reduzido:** nada anda, e janelas e avisos só esmaecem. No computador, quem está assim por causa do sistema recebe um aviso, uma única vez, com o botão para ligar.
+
+## 30/12/2026: dez efeitos no site
+
+Pedidos um a um por quem usa. Ficam em `components/efeitos`, e tudo o que segue o mouse passa por um só componente (`Ponteiro`).
+
+- **Botão magnético** (`data-ima`): até 9 px, usando `translate`, que não briga com o `transform` do hover. Vale mais que o limite de 2 px do hover, que continua para os outros botões.
+- **Holofote:** na página inicial a luz fica atrás do texto e revela linhas de livro-caixa. Por dentro é mais fraca e fica por cima, porque as linhas da lista têm fundo próprio.
+- **Cartão inclinado** (`data-inclina="graus"`): só no extrato da página inicial e no Pote, e só com o mouse em cima. Parado, tudo fica reto: o bloco inclinado da Visão geral foi recusado antes.
+- **Cursor:** o do sistema continua; um anel acompanha, cresce no que é clicável e some onde se escreve e dentro de janelas. `data-cursor` escreve a ação ao lado.
+- **Aparecer ao rolar** (`ao-rolar`): preso à rolagem com `animation-timeline: view()`. Sem suporte, o bloco já está visível. O preenchimento é `backwards`: com `both`, os menus de dentro ficariam atrás do bloco seguinte.
+- **Rolagem suave feita à mão** (`deslizar.ts`): o Chrome ignora `scroll-behavior: smooth` quando o Windows está com as animações desligadas, mesmo com elas ligadas no Saldo.
+- **Voltar ao topo:** aparece depois de uma tela e fica no meio, porque os valores ficam à direita. O aro é redesenhado a cada rolagem (não é `transform`), num desenho de 48 px.
+- **Menus** (`ui/Menu`): as opções chegam em sequência, e o menu só sai da tela depois de fechar.
+- Nada disso existe com as animações desligadas; no toque não há ímã, luz, inclinação nem anel.

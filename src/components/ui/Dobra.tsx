@@ -24,7 +24,7 @@ export function Dobra({
   children: ReactNode;
 }) {
   return (
-    <details id={id} open={aberta} className={`dobra ${className}`}>
+    <details id={id} open={aberta} className={`dobra ao-rolar ${className}`}>
       <summary>
         <h2>{titulo}</h2>
         {valor !== undefined && valor !== null && <span className={`dobra-valor ${tom}`}>{valor}</span>}

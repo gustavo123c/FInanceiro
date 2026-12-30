@@ -1,0 +1,229 @@
+/* Efeitos que seguem o mouse e a rolagem (components/efeitos). Só no computador com mouse, e nunca com as animações
+   desligadas. Na página inicial a luz fica atrás do conteúdo; por dentro, bem fraca por cima dele (as linhas têm fundo
+   próprio e cortariam a luz). O anel fica sobre tudo, sem receber cliques. */
+@layer components {
+  /* ---------- Holofote: a luz anda, o desenho do fundo fica parado ---------- */
+  .holofote {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 1;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms var(--sai);
+  }
+  .holofote::before {
+    content: "";
+    position: absolute;
+    inset: -340px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--marca) 11%, transparent), transparent);
+  }
+  .holofote:has(.holofote-linhas) {
+    z-index: -1;
+    width: 760px;
+    height: 760px;
+    margin: -380px 0 0 -380px;
+    overflow: hidden;
+    border-radius: 50%;
+    mask-image: radial-gradient(closest-side, #000 25%, transparent);
+  }
+  .holofote:has(.holofote-linhas)::before {
+    inset: 0;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--marca) 26%, transparent), transparent);
+  }
+  /* Papel de livro-caixa: só aparece onde a luz bate */
+  .holofote-linhas {
+    position: absolute;
+    top: 380px;
+    left: 380px;
+    width: 100vw;
+    height: 100vh;
+    background:
+      linear-gradient(90deg, transparent 72%, color-mix(in srgb, var(--marca) 60%, transparent) 72%, transparent calc(72% + 1.5px)),
+      repeating-linear-gradient(transparent 0 43px, color-mix(in srgb, var(--texto) 26%, transparent) 43px 44px);
+  }
+  html[data-ponteiro] .holofote {
+    opacity: 1;
+  }
+
+  /* ---------- Cursor: um anel que acompanha, cresce no que é clicável e some onde se escreve ---------- */
+  .cursor-anel {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 80;
+    color: var(--marca);
+    pointer-events: none;
+  }
+  .cursor-anel[data-sobre-marca="true"] {
+    color: var(--marca-texto);
+  }
+  .cursor-anel > i {
+    position: absolute;
+    inset: -17px auto auto -17px;
+    width: 34px;
+    height: 34px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.4);
+    transition:
+      transform 200ms var(--sai),
+      opacity 160ms var(--sai);
+  }
+  .cursor-anel > i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 160ms var(--sai);
+  }
+  html[data-ponteiro="livre"] .cursor-anel > i {
+    opacity: 0.55;
+    transform: none;
+  }
+  html[data-ponteiro] .cursor-anel[data-sobre-marca="true"] > i {
+    opacity: 0.95;
+  }
+  html:is([data-ponteiro="alvo"], [data-ponteiro="nome"]) .cursor-anel > i {
+    opacity: 0.95;
+    transform: scale(1.35);
+  }
+  html:is([data-ponteiro="alvo"], [data-ponteiro="nome"]) .cursor-anel > i::after {
+    opacity: 0.16;
+  }
+  html[data-ponteiro] .cursor-anel[data-apertado] > i {
+    transform: scale(0.8);
+  }
+  .cursor-anel > span {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    padding: 5px 11px;
+    border-radius: 99px;
+    background: var(--marca);
+    color: var(--marca-texto);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    transform: scale(0.8);
+    transform-origin: 0 0;
+    transition:
+      transform 180ms var(--sai),
+      opacity 150ms var(--sai);
+  }
+  html[data-ponteiro="nome"] .cursor-anel > span {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---------- Aparecer ao rolar: preso à própria rolagem, sem JavaScript ---------- */
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+  }
+  @supports (animation-timeline: view()) {
+    @media screen {
+      :root:not([data-movimento="reduzido"]) .ao-rolar {
+        /* "backwards": depois de aparecer o bloco volta a ser comum, e os menus dentro dele ficam por cima. */
+        animation: surgir linear backwards;
+        animation-timeline: view();
+        animation-range: entry 0px entry var(--surgir, 60px);
+      }
+    }
+  }
+
+  /* ---------- Menu fixo: a linha embaixo da barra só existe depois que a página anda ---------- */
+  .barra-fixa::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 1px;
+    background: var(--borda-forte);
+    opacity: 0;
+    transition: opacity 180ms var(--sai);
+    pointer-events: none;
+  }
+  html[data-rolou] .barra-fixa::after {
+    opacity: 1;
+  }
+
+  /* ---------- Voltar ao topo ---------- */
+  .voltar-topo {
+    position: fixed;
+    left: 50%;
+    margin-left: -24px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    z-index: 25;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--superficie-2);
+    color: var(--texto);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(16px);
+    transition:
+      transform 200ms var(--sai),
+      opacity 200ms var(--sai),
+      visibility 0s 200ms;
+  }
+  .voltar-topo[data-visivel] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+  .voltar-topo > svg:first-child {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+  .voltar-topo circle {
+    fill: none;
+    stroke-width: 2.5;
+  }
+  .voltar-trilho {
+    stroke: var(--borda-forte);
+  }
+  .voltar-aro {
+    stroke: var(--marca);
+    stroke-linecap: round;
+  }
+  .voltar-topo > svg:last-child {
+    transition: transform 180ms var(--sai);
+  }
+  .voltar-topo:active > svg:last-child {
+    transform: translateY(-4px);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .voltar-topo:hover > svg:last-child {
+      transform: translateY(-3px);
+    }
+  }
+  @media (min-width: 1024px) {
+    .voltar-topo {
+      /* No meio da área de conteúdo: os valores ficam à direita e não podem ser cobertos. */
+      left: calc(50% + 124px);
+      bottom: 28px;
+    }
+  }
+
+  :root[data-movimento="reduzido"] {
+    :is(.holofote, .cursor-anel) {
+      display: none;
+    }
+    .voltar-topo,
+    .voltar-topo > svg:last-child {
+      transform: none !important;
+      transition: opacity 180ms linear !important;
+    }
+  }
+}

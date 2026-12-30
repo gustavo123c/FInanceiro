@@ -4,6 +4,9 @@ import { Marca } from "@/components/Marca";
 import { Animacoes } from "./Animacoes";
 import { CenaExtrato } from "./CenaExtrato";
 import { CenaMes } from "./CenaMes";
+import { AoRolar } from "@/components/efeitos/AoRolar";
+import { Ponteiro } from "@/components/efeitos/Ponteiro";
+import { MenuInicio } from "./MenuInicio";
 import { LivroVivo, ProvedorLivro, SaldoFinal } from "./Livro";
 import "./inicio.css";
 
@@ -47,15 +50,18 @@ export default function Inicio() {
   return (
     <ProvedorLivro>
       <div className="inicio">
-        <header className="ini-largura ini-topo">
-          <Marca />
-          <nav aria-label="Acesso">
-            <Animacoes soQuandoParado />
-            <Link href="/entrar">Entrar</Link>
-            <Link href="/entrar#criar" className="ini-botao">
-              Criar conta
-            </Link>
-          </nav>
+        <header className="ini-fixo barra-fixa">
+          <div className="ini-largura ini-topo">
+            <Marca />
+            <MenuInicio />
+            <nav aria-label="Acesso">
+              <Animacoes soQuandoParado />
+              <Link href="/entrar">Entrar</Link>
+              <Link href="/entrar#criar" className="ini-botao" data-ima>
+                Criar conta
+              </Link>
+            </nav>
+          </div>
         </header>
 
         <main>
@@ -72,15 +78,15 @@ export default function Inicio() {
           <CenaExtrato />
           <CenaMes />
 
-          <section className="cena-negocio" aria-labelledby="titulo-negocio">
+          <section id="negocio" data-fundo-marca className="cena-negocio" aria-labelledby="titulo-negocio">
             <div className="ini-largura">
-              <h2 id="titulo-negocio">
+              <h2 id="titulo-negocio" className="ao-rolar">
                 Serve para a casa.
                 <br />E para o seu negócio.
               </h2>
               <dl>
                 {NEGOCIO.map(([nome, texto]) => (
-                  <div key={nome}>
+                  <div key={nome} className="ao-rolar">
                     <dt>{nome}</dt>
                     <dd>{texto}</dd>
                   </div>
@@ -89,11 +95,13 @@ export default function Inicio() {
             </div>
           </section>
 
-          <section className="ini-largura cena-dados" aria-labelledby="titulo-dados">
-            <h2 id="titulo-dados">Seus dados, sem letra miúda.</h2>
+          <section id="dados" className="ini-largura cena-dados" aria-labelledby="titulo-dados">
+            <h2 id="titulo-dados" className="ao-rolar">
+              Seus dados, sem letra miúda.
+            </h2>
             <dl>
               {DADOS.map(([nome, texto]) => (
-                <div key={nome}>
+                <div key={nome} className="ao-rolar">
                   <dt>{nome}</dt>
                   <dd>{texto}</dd>
                 </div>
@@ -101,11 +109,13 @@ export default function Inicio() {
             </dl>
           </section>
 
-          <section className="ini-largura cena-perguntas" aria-labelledby="titulo-perguntas">
-            <h2 id="titulo-perguntas">Antes de começar</h2>
+          <section id="perguntas" className="ini-largura cena-perguntas" aria-labelledby="titulo-perguntas">
+            <h2 id="titulo-perguntas" className="ao-rolar">
+              Antes de começar
+            </h2>
             <div>
               {PERGUNTAS.map(([pergunta, resposta]) => (
-                <details key={pergunta} name="perguntas">
+                <details key={pergunta} name="perguntas" className="ao-rolar">
                   <summary>{pergunta}</summary>
                   <p>{resposta}</p>
                 </details>
@@ -118,7 +128,7 @@ export default function Inicio() {
               <SaldoFinal />
               <div className="fecho-convite">
                 <h2 id="titulo-fecho">Agora com os seus números.</h2>
-                <Link href="/entrar#criar" className="ini-botao ini-botao-grande">
+                <Link href="/entrar#criar" className="ini-botao ini-botao-grande" data-ima>
                   Criar conta grátis
                 </Link>
               </div>
@@ -134,6 +144,8 @@ export default function Inicio() {
             <Link href="/entrar">Entrar</Link>
           </nav>
         </footer>
+        <AoRolar className="ini-voltar" />
+        <Ponteiro linhas />
       </div>
     </ProvedorLivro>
   );

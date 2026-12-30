@@ -1,7 +1,7 @@
 "use client";
 
 import { movimentoReduzido } from "@/lib/preferencias";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { hojeISO, somarDias } from "@/lib/financas/datas";
 import { formatarBRL } from "@/lib/financas/dinheiro";
 import { interpretarTexto } from "@/lib/financas/texto-livre";
@@ -140,7 +140,9 @@ export function LivroVivo() {
           enterKeyHint="done"
           aria-describedby="livro-aviso"
         />
-        <button className="ini-botao">Lançar</button>
+        <button className="ini-botao" data-ima>
+          Lançar
+        </button>
       </form>
 
       <p id="livro-aviso" className="livro-dica" role={aviso ? "alert" : undefined}>
@@ -148,18 +150,20 @@ export function LivroVivo() {
           <>
             Funciona de verdade, pode testar:{" "}
             {SUGESTOES.map((s, i) => (
-              <span key={s} className="whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    pararExemplo.current?.();
-                    registrar(s);
-                  }}
-                >
-                  {s}
-                </button>
-                {i < SUGESTOES.length - 1 && ","}{" "}
-              </span>
+              <Fragment key={s}>
+                <span className="whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pararExemplo.current?.();
+                      registrar(s);
+                    }}
+                  >
+                    {s}
+                  </button>
+                  {i < SUGESTOES.length - 1 && ","}
+                </span>{" "}
+              </Fragment>
             ))}
           </>
         )}

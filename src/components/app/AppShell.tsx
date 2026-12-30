@@ -16,6 +16,8 @@ import { BarraTopo, Lateral } from "./Lateral";
 import { NavegacaoFluida } from "./NavegacaoFluida";
 import { BancosEmDia } from "./BancosEmDia";
 import { Conexao } from "./Conexao";
+import { AoRolar } from "@/components/efeitos/AoRolar";
+import { Ponteiro } from "@/components/efeitos/Ponteiro";
 import { DetalhesSuaves } from "./DetalhesSuaves";
 import { TransicaoMes } from "./TransicaoMes";
 import { PuxarAtualizar } from "./PuxarAtualizar";
@@ -202,6 +204,8 @@ export function AppShell({ dados, children }: { dados: DadosApp; children: React
         <BarraInferior />
         <TransicaoMes />
         <DetalhesSuaves />
+        <AoRolar />
+        <Ponteiro />
         <PuxarAtualizar />
         <BancosEmDia />
         {(livre || compartilhar) && <ModalCompartilhar aberta={compartilhar} onFechar={() => setCompartilhar(false)} />}

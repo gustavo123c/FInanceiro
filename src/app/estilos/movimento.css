@@ -25,7 +25,7 @@
   @media (hover: hover) and (pointer: fine) {
     .btn:hover:not(:disabled, :active),
     .chip:hover:not(:active) {
-      transform: translateY(-1px);
+      transform: translateY(-2px);
     }
   }
 
@@ -53,7 +53,9 @@
   }
   .linha-toque > svg:last-child,
   .linha-resumo > svg:last-child,
-  .nav-item > svg:first-child,
+  .nav-item > :is(svg, span),
+  .menu-item > :is(svg, span:first-of-type),
+  .toque > svg:last-child,
   .pergunta-seta,
   .dobra-seta {
     transition: transform 200ms var(--sai);
@@ -70,7 +72,9 @@
     }
     /* A seta aponta para onde o clique leva. */
     :is(.linha-toque, .linha-resumo):hover > svg:last-child,
-    .nav-item:hover > svg:first-child,
+    .nav-item:hover > :is(svg:first-child, span:first-of-type),
+    .menu-item:hover > :is(svg:first-child, span:first-of-type),
+    .toque:hover > svg:last-child,
     .pergunta-pronta:hover .pergunta-seta {
       transform: translateX(2px);
     }
@@ -381,7 +385,9 @@
     .fab-marca:active,
     [role="tab"]:active,
     :is(.linha-toque, .linha-resumo):hover > svg:last-child,
-    .nav-item:hover > svg:first-child,
+    .nav-item:hover > *,
+    .menu-item:hover > *,
+    .toque:hover > svg:last-child,
     .pergunta-pronta:hover .pergunta-seta,
     .dobra:not([open]) > summary:hover > .dobra-seta {
       transform: none !important;
@@ -392,6 +398,10 @@
     dialog.folha[open]::backdrop {
       animation: aparecer 180ms linear !important;
     }
+    .menu > * {
+      animation: none !important;
+    }
+    .menu[data-saindo],
     dialog.folha[data-fechando],
     dialog.folha[data-fechando]::backdrop {
       animation: sumir 180ms linear forwards !important;

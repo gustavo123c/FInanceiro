@@ -143,9 +143,4 @@
   .livro-dica button:hover {
     text-decoration-color: var(--marca);
   }
-  .ini-topo nav > a:not(.ini-botao):hover,
-  .ini-rodape nav > a:hover {
-    text-decoration: underline;
-    text-underline-offset: 5px;
-  }
 }

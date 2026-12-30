@@ -94,7 +94,7 @@ export function RioDoMes({
             {aberto && nome("saidas")}
           </div>
           <div className="rio-leito" style={{ height: altura }}>
-            <div className="rio-cortina">
+            <div className="rio-cortina" data-cursor="Ver">
               <div>
                 <svg viewBox={`0 0 ${L} ${altura}`} preserveAspectRatio="none" aria-hidden>
                   <defs>

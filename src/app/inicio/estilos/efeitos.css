@@ -1,0 +1,163 @@
+/* ---------- topo fixo, menu "Conhecer" e respostas ao mouse ---------- */
+.inicio {
+  --topo: 72px;
+  --surgir: 120px;
+}
+.inicio section[id] {
+  scroll-margin-top: calc(var(--topo) + 24px);
+}
+.inicio section[id]:focus {
+  outline: none;
+}
+.ini-fixo {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-top: env(safe-area-inset-top);
+}
+/* No alto da página o topo é transparente; ao rolar ganha fundo e encolhe um pouco. */
+.ini-fixo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fundo);
+  opacity: 0;
+  transition: opacity 200ms var(--sai);
+}
+html[data-rolou] .ini-fixo::before {
+  opacity: 1;
+}
+.ini-fixo .ini-topo {
+  min-height: var(--topo);
+  padding-block: 0;
+}
+.ini-fixo .ini-topo > :first-child {
+  transform-origin: 0 50%;
+  transition: transform 200ms var(--sai);
+}
+html[data-rolou] .ini-fixo .ini-topo > :first-child {
+  transform: scale(0.88);
+}
+.ini-conhecer {
+  position: relative;
+  margin-right: auto;
+  margin-left: 28px;
+}
+.ini-conhecer > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.ini-conhecer > button > svg {
+  transition: transform 200ms var(--sai);
+}
+.ini-conhecer > button[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.ini-menu {
+  top: 50px;
+  left: -6px;
+  width: 290px;
+  padding: 8px;
+}
+.ini-menu .menu-item {
+  min-height: 56px;
+  line-height: 1.3;
+}
+.ini-menu b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ini-menu small {
+  color: var(--texto-2);
+  font-size: 13px;
+}
+.ini-voltar {
+  right: clamp(16px, 2vw, 28px);
+  left: auto;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+}
+@media (max-width: 760px) {
+  .inicio {
+    --topo: 64px;
+  }
+  .ini-conhecer {
+    margin-left: 6px;
+  }
+}
+/* Com "Ligar animações" no topo não sobra lugar: as partes continuam a um toque de rolagem. */
+@media (max-width: 480px) {
+  /* Só o símbolo, para o topo caber numa linha; o nome continua para quem usa leitor de tela. */
+  .ini-fixo .marca-nome {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ini-fixo nav {
+    flex-wrap: nowrap;
+  }
+  .ini-topo:has(.ini-animacoes) .ini-conhecer {
+    display: none;
+  }
+}
+
+/* O sublinhado cresce da esquerda; a linha escolhida anda na direção da leitura. */
+.ini-topo nav > a:not(.ini-botao),
+.ini-rodape nav > a {
+  position: relative;
+}
+.ini-topo nav > a:not(.ini-botao)::after,
+.ini-rodape nav > a::after {
+  content: "";
+  position: absolute;
+  inset: auto 14px 9px;
+  height: 2px;
+  background: var(--marca);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 200ms var(--sai);
+}
+.cena-negocio dt,
+.cena-perguntas summary {
+  transition: transform 200ms var(--sai);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ini-topo nav > a:not(.ini-botao):hover::after,
+  .ini-rodape nav > a:hover::after {
+    transform: none;
+  }
+  .ini-botao:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+  :root:not([data-movimento="reduzido"]) .cena-negocio dl > div:hover dt {
+    transform: translateX(14px);
+  }
+  :root:not([data-movimento="reduzido"]) .cena-perguntas summary:hover {
+    transform: translateX(6px);
+  }
+}
+:root[data-movimento="reduzido"] {
+  .ini-fixo .ini-topo > :first-child,
+  .ini-conhecer > button > svg,
+  .ini-topo nav > a::after,
+  .ini-rodape nav > a::after {
+    transition: none;
+  }
+  .ini-botao:hover {
+    transform: none;
+  }
+}
+@media (max-width: 900px) {
+  /* A folha do extrato para embaixo do topo fixo. */
+  .extrato-folha {
+    top: calc(var(--topo) + env(safe-area-inset-top));
+  }
+}
